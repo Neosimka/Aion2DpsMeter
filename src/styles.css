@@ -11175,3 +11175,6 @@ html:has(.a2dPaneBody), .a2dPaneBody { margin: 0; height: 100%; overflow: hidden
   border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: rgba(255,255,255,.8);
 }
 .a2dPaneBack:hover { color: #ffd36b; border-color: rgba(255,211,107,.55); background: rgba(255,211,107,.10); }
+/* Liste longue dans une fenêtre détachée : chaque ligne garde sa hauteur, la liste défile. */
+.meter.a2dPane .a2dEvents .a2dEvList { display: block; }
+.meter.a2dPane .a2dEvents .a2dEvList > * { margin-bottom: 3px; }
