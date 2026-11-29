@@ -151,10 +151,15 @@
       <span class="a2dEvWhen"><b>${esc(countdown)}</b><small>${esc(at)}</small></span>
     </li>`;
 
-  function renderEvents(now) {
+  // Boss à horaire fixe (Abysses) : rangés dans l'onglet Boss, pas dans Événements.
+  const isBossEvent = (ev) => ev.kind === "boss";
+  const renderEvents = (now) => eventRows(now, (ev) => !isBossEvent(ev));
+
+  function eventRows(now, keep) {
     const tz = timeZone();
     const s = side();
     const list = DATA.events
+      .filter(keep)
       .filter((ev) => !ev.side || !s || ev.side === s)
       .map((ev) => ({ ev, next: nextOf(ev, tz, now) }))
       .filter((x) => x.next)
@@ -195,7 +200,13 @@
   }
 
   function renderBosses(now) {
-    if (!serverId) return `<p class="a2dEvNote">Connecte-toi en jeu une fois : le meter saura ton serveur et affichera ses boss.</p>`;
+    const fixed = eventRows(now, isBossEvent);
+    const fixedHtml = fixed ? `<li class="a2dEvHead upcoming">Abysses · horaires fixes</li>${fixed}` : "";
+    return `${fixedHtml}${fixedHtml ? `<li class="a2dEvHead upcoming">Boss de terrain</li>` : ""}${renderFieldBosses(now)}`;
+  }
+
+  function renderFieldBosses(now) {
+    if (!serverId) return `<li class="a2dEvNote">Connecte-toi en jeu une fois : le meter saura ton serveur et affichera ses boss.</li>`;
     const s = side();
     const bosses = Object.entries(DATA.fieldBosses)
       .filter(([, b]) => !b.side || !s || b.side === s)
