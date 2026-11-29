@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.37",
+      "date": "2026-11-29",
+      "notes": {
+        "fr": "**Comparer deux joueurs, 24 joueurs, % des PV du boss**\n- **Comparer** (combat de l'historique → Détail → bouton Comparer) : deux joueurs côte à côte (toi et le meilleur de ta classe au départ), qui est devant et de combien, et pourquoi : temps actif, coups par seconde, dégâts par coup, taux (critique, dos, parfait, multi-coups), morts et compétences en cause. Repris d'A2Tools 2.1.5.\n- **Détail jusqu'à 24 joueurs**, 10 affichés par défaut dans le meter.\n- **Historique** : Réglages → Avancé → nombre de combats gardés (500 par défaut, ou 1 000, 2 000, 5 000, sans limite).\n- **% des PV du boss** : contre un boss, le % de chaque joueur est sa part des PV totaux du boss (comme Daevas Power Suite). Réglable dans Apparence ; hors boss, rien ne change.",
+        "en": "**Comparer deux joueurs, 24 joueurs, % des PV du boss**\n- **Comparer** (combat de l'historique → Détail → bouton Comparer) : deux joueurs côte à côte (toi et le meilleur de ta classe au départ), qui est devant et de combien, et pourquoi : temps actif, coups par seconde, dégâts par coup, taux (critique, dos, parfait, multi-coups), morts et compétences en cause. Repris d'A2Tools 2.1.5.\n- **Détail jusqu'à 24 joueurs**, 10 affichés par défaut dans le meter.\n- **Historique** : Réglages → Avancé → nombre de combats gardés (500 par défaut, ou 1 000, 2 000, 5 000, sans limite).\n- **% des PV du boss** : contre un boss, le % de chaque joueur est sa part des PV totaux du boss (comme Daevas Power Suite). Réglable dans Apparence ; hors boss, rien ne change."
+      }
+    },
+    {
       "version": "2.1.36",
       "date": "2026-11-27",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Calculateur de stats**\n- Nouveau bouton 🧮 en haut du meter : tes stats d'attaque, lues dans le jeu (hausse d'ATQ, boosts de DGT, coup parfait, coup puissant, critiques…), et ce que tu changerais (« +3 % Boost de DGT arme, −40 ATQ ») donnent le **gain de dégâts en %**.\n- « Ce qui te rapporte le plus » : le gain pour +1 % de chaque stat, et pour +100 ATQ.\n- Chance de critique et position (dos, face) réglables. Ce que le jeu n'a pas encore envoyé se tape à la main depuis la fenêtre de personnage.\n- Formule reprise de RATmeter (Kuroukihime, GPL v3).",
         "en": "**Calculateur de stats**\n- Nouveau bouton 🧮 en haut du meter : tes stats d'attaque, lues dans le jeu (hausse d'ATQ, boosts de DGT, coup parfait, coup puissant, critiques…), et ce que tu changerais (« +3 % Boost de DGT arme, −40 ATQ ») donnent le **gain de dégâts en %**.\n- « Ce qui te rapporte le plus » : le gain pour +1 % de chaque stat, et pour +100 ATQ.\n- Chance de critique et position (dos, face) réglables. Ce que le jeu n'a pas encore envoyé se tape à la main depuis la fenêtre de personnage.\n- Formule reprise de RATmeter (Kuroukihime, GPL v3)."
-      }
-    },
-    {
-      "version": "2.1.31",
-      "date": "2026-11-24",
-      "notes": {
-        "fr": "**Ludra éternel : les attaques lues en direct**\n- Le meter lit maintenant chaque attaque que Ludra commence (et pas seulement ses PV). Ludra suit un ordre fixe, le même d'un essai à l'autre : le guide s'en sert.\n- **Bingo** annoncé à la seconde : « Bingo dans 5 » dès l'attaque qui le précède toujours, puis « Bingo maintenant » quand Ludra lance la Fulguration violette. Pareil pour le **deuxième Bingo** (Épreuve de Ludra) et les **Couleurs**.\n- « Dernière attaque » sous le guide affiche le vrai nom quand le jeu en donne un (Fulguration violette, Épreuve de Ludra, Secteur de tonnerre…).\n- bossguide.log note aussi ces attaques, pour caler Rahu et Ketu de la même façon.",
-        "en": "**Ludra éternel : les attaques lues en direct**\n- Le meter lit maintenant chaque attaque que Ludra commence (et pas seulement ses PV). Ludra suit un ordre fixe, le même d'un essai à l'autre : le guide s'en sert.\n- **Bingo** annoncé à la seconde : « Bingo dans 5 » dès l'attaque qui le précède toujours, puis « Bingo maintenant » quand Ludra lance la Fulguration violette. Pareil pour le **deuxième Bingo** (Épreuve de Ludra) et les **Couleurs**.\n- « Dernière attaque » sous le guide affiche le vrai nom quand le jeu en donne un (Fulguration violette, Épreuve de Ludra, Secteur de tonnerre…).\n- bossguide.log note aussi ces attaques, pour caler Rahu et Ketu de la même façon."
       }
     }
   ]

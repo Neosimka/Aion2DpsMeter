@@ -1738,6 +1738,8 @@ class DpsApp {
       this.elBossName.classList.toggle("isAllTargets", targetMode === "allTargets");
     }
     this.updateBossHpBar(targetMaxHp, targetTotalDamage, targetCurrentHp, targetStaggerPct);
+    // Aion2DpsMeter : PV totaux du boss, pour la part des dégâts de chaque joueur (meter.js).
+    window.A2dShare = { maxHp: targetIsBoss && Number(targetMaxHp) > 0 ? Number(targetMaxHp) : 0 };
     this.updateTtk(targetIsBoss, targetId, battleTimeMs, targetMaxHp, targetTotalDamage, targetCurrentHp);
     // Aion2DpsMeter : minuteur d'enrage à côté du nom du boss.
     window.A2dEnrage?.update?.(Number(targetMobCode) > 0 ? targetMobCode : 0, battleTimeMs, targetCurrentHp,

@@ -57,3 +57,14 @@
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
+
+// Aion2DpsMeter : réglage « % des PV du boss » (meter.js lit a2d.share.boss).
+(() => {
+  const bind = () => {
+    const cb = document.querySelector(".a2dShareBossCheckbox");
+    if (!cb) return;
+    try { cb.checked = localStorage.getItem("a2d.share.boss") !== "0"; } catch { cb.checked = true; }
+    cb.addEventListener("change", () => { try { localStorage.setItem("a2d.share.boss", cb.checked ? "1" : "0"); } catch {} });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind); else bind();
+})();

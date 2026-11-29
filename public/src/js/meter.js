@@ -351,6 +351,8 @@ const createMeterUI = ({
   const columnWidths = new Map();
 
   const renderRows = (rows, rankById) => {
+    let bossShareHp = 0;
+    try { if (localStorage.getItem("a2d.share.boss") !== "0") bossShareHp = Number(window.A2dShare?.maxHp) || 0; } catch {}
     const now = nowMs();
     const nextVisibleIds = new Set();
 
@@ -571,9 +573,13 @@ const createMeterUI = ({
         view.lastExtraText = extraText;
       }
 
-      const contributionText = `${damageContribution.toFixed(1)}%`;
+      // Aion2DpsMeter : contre un boss, la part se compte sur ses PV totaux
+      // (comme Daevas Power Suite) ; sinon, sur les dégâts du groupe.
+      const shownShare = bossShareHp > 0 ? (Number(row.totalDamage) / bossShareHp) * 100 : damageContribution;
+      const contributionText = `${shownShare.toFixed(1)}%`;
       if (view.lastContributionText !== contributionText) {
         view.dpsContribution.textContent = contributionText;
+        view.dpsContribution.title = bossShareHp > 0 ? "Part des PV du boss" : "Part des dégâts du groupe";
         view.lastContributionText = contributionText;
       }
 
