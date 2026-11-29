@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.39",
+      "date": "2026-11-29",
+      "notes": {
+        "fr": "**Onglets détachables, tous les boss dans Boss**\n- **Détacher un onglet** : le bouton ⧉ à côté des onglets (Événements, Boss, Familiers, Tâches) ouvre l'onglet affiché dans sa propre fenêtre, toujours au-dessus du jeu. Tire-la par sa barre pour la placer, redimensionne-la ; ↩ la remet dans le meter. Elle rouvre à sa place et à sa taille au lancement, au style du meter, et laisse passer les clics quand le meter est verrouillé.\n- Les alertes sonnent toujours depuis le meter (pas en double) ; une cloche allumée dans une fenêtre détachée compte tout de suite.\n- **Boss** : Kaira, Nahma, Agro et Tamasa (Abysses, horaires fixes) passent de l'onglet Événements à l'onglet Boss, au-dessus des boss de terrain. Les alertes déjà mises restent.",
+        "en": "**Onglets détachables, tous les boss dans Boss**\n- **Détacher un onglet** : le bouton ⧉ à côté des onglets (Événements, Boss, Familiers, Tâches) ouvre l'onglet affiché dans sa propre fenêtre, toujours au-dessus du jeu. Tire-la par sa barre pour la placer, redimensionne-la ; ↩ la remet dans le meter. Elle rouvre à sa place et à sa taille au lancement, au style du meter, et laisse passer les clics quand le meter est verrouillé.\n- Les alertes sonnent toujours depuis le meter (pas en double) ; une cloche allumée dans une fenêtre détachée compte tout de suite.\n- **Boss** : Kaira, Nahma, Agro et Tamasa (Abysses, horaires fixes) passent de l'onglet Événements à l'onglet Boss, au-dessus des boss de terrain. Les alertes déjà mises restent."
+      }
+    },
+    {
       "version": "2.1.38",
       "date": "2026-11-29",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Alerte des cubes cachés retirée**\n- Pas assez précise : le jeu n'envoie presque jamais ta position quand tu te déplaces, donc la distance et la direction manquaient le plus souvent. Le reste du meter ne change pas.",
         "en": "**Alerte des cubes cachés retirée**\n- Pas assez précise : le jeu n'envoie presque jamais ta position quand tu te déplaces, donc la distance et la direction manquaient le plus souvent. Le reste du meter ne change pas."
-      }
-    },
-    {
-      "version": "2.1.33",
-      "date": "2026-11-27",
-      "notes": {
-        "fr": "**Cubes cachés**\n- Dès qu'un cube caché entre dans ton champ de vue, une ligne s'affiche sous l'en-tête du meter : **rouge** pour un cube à clé, **doré** pour un cube normal, depuis quand il est là, et barré quand quelqu'un l'ouvre. Une cloche sonne à chaque nouveau cube.\n- Distance, hauteur et direction (comme sur la carte, le nord en haut) quand le jeu a donné ta position dans la minute ; sinon « près de toi ».\n- Réglages → Apparence : alerte, son, et « ignorer les cubes à clé ».\n- Lu dans le réseau uniquement (jamais la mémoire du jeu).",
-        "en": "**Cubes cachés**\n- Dès qu'un cube caché entre dans ton champ de vue, une ligne s'affiche sous l'en-tête du meter : **rouge** pour un cube à clé, **doré** pour un cube normal, depuis quand il est là, et barré quand quelqu'un l'ouvre. Une cloche sonne à chaque nouveau cube.\n- Distance, hauteur et direction (comme sur la carte, le nord en haut) quand le jeu a donné ta position dans la minute ; sinon « près de toi ».\n- Réglages → Apparence : alerte, son, et « ignorer les cubes à clé ».\n- Lu dans le réseau uniquement (jamais la mémoire du jeu)."
       }
     }
   ]
