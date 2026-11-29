@@ -5,7 +5,7 @@
 // jeu n'envoie pas (arènes, champ de bataille, raid) se coche à la main et se
 // décoche tout seul à la remise à zéro.
 (() => {
-  if (window.A2_VIEW && window.A2_VIEW !== "main") return;
+  if (window.A2_VIEW && window.A2_VIEW !== "main" && window.A2_VIEW !== "pane") return;
   const invoke = (...a) => window.__TAURI__?.core?.invoke?.(...a);
   const CHECK_KEY = "a2d.tasks.checks";
   let char = null;

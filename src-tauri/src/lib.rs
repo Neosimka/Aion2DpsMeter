@@ -73,6 +73,8 @@ mod npcap_setup;
 mod app;
 #[cfg(feature = "desktop")]
 mod fp_pin;
+#[cfg(feature = "desktop")]
+mod a2d_panes;
 
 #[cfg(feature = "desktop")]
 mod atomic_file;

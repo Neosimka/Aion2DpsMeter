@@ -37,7 +37,29 @@
   let feedTimer = null;
   let tickTimer = null;
   let open = false;
-  let tab = ["bosses", "pets", "tasks"].includes(store.get(TAB_KEY)) ? store.get(TAB_KEY) : "events";
+  // Fenêtre d'un onglet détaché (a2d-pane.html) : cet onglet seulement.
+  const PANE = window.A2_VIEW === "pane" ? window.A2D_PANE_TAB : null;
+  const IS_MAIN = !PANE && (window.A2_VIEW === undefined || window.A2_VIEW === "main");
+  const TABS = ["events", "bosses", "pets", "tasks"];
+  let tab = PANE || (["bosses", "pets", "tasks"].includes(store.get(TAB_KEY)) ? store.get(TAB_KEY) : "events");
+
+  // ---------- onglets détachés ----------
+  // La liste vit dans localStorage, partagé par le meter et les fenêtres détachées.
+  const PANES_KEY = "a2d.panes";
+  const detached = () => { try { const v = JSON.parse(localStorage.getItem(PANES_KEY) || "[]"); return Array.isArray(v) ? v.filter((t) => TABS.includes(t)) : []; } catch { return []; } };
+  const saveDetached = (list) => store.set(PANES_KEY, JSON.stringify([...new Set(list)]));
+  function detach(t) {
+    if (!TABS.includes(t)) return;
+    saveDetached([...detached(), t]);
+    invoke("a2d_pane_show", { tab: t, on: true })?.catch?.(() => {});
+    render();
+    resize();
+  }
+  function attach(t) {
+    saveDetached(detached().filter((x) => x !== t));
+    invoke("a2d_pane_show", { tab: t, on: false })?.catch?.(() => {});
+    if (!PANE) { render(); resize(); }
+  }
 
   // ---------- alertes ----------
   // Une cloche par ligne : son + popup quelques minutes avant le début.
@@ -259,6 +281,16 @@
     const serverName = serverId ? DATA.servers[String(serverId)] || `serveur ${serverId}` : "";
     const serverClock = new Date(now).toLocaleTimeString("fr-FR", { timeZone: timeZone(), hour: "2-digit", minute: "2-digit" });
     el.querySelector(".a2dEvServer").textContent = `${serverName ? `${serverName} · ` : ""}heure serveur ${serverClock}`;
+    if (!PANE) {
+      const out = detached();
+      if (out.includes(tab)) tab = TABS.find((t) => !out.includes(t)) || tab;
+      el.querySelectorAll(".a2dEvTab").forEach((b) => { b.hidden = out.includes(b.dataset.tab); });
+      el.classList.toggle("isAllDetached", out.length >= TABS.length);
+      if (out.length >= TABS.length) {
+        el.querySelector(".a2dEvList").innerHTML = `<li class="a2dEvNote">Tous les onglets sont détachés : remets-en un avec ↩ dans sa fenêtre.</li>`;
+        return;
+      }
+    }
     el.querySelectorAll(".a2dEvTab").forEach((b) => b.classList.toggle("isActive", b.dataset.tab === tab));
     el.classList.toggle("isPets", tab === "pets" || tab === "tasks");
     el.querySelector(".a2dEvList").innerHTML = tab === "bosses" ? renderBosses(now)
@@ -456,15 +488,30 @@
   function init() {
     const btn = document.querySelector(".a2dEventsBtn");
     const el = panel();
-    if (!btn || !el) return;
-    btn.setAttribute("data-no-drag", "true");
-    btn.addEventListener("click", () => {
-      if (window._dpsApp?.isWindowDragging) return;
-      setOpen(!open);
-    });
-    btn.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(!open); }
-    });
+    if (!el || (!btn && !PANE)) return;
+    if (btn) {
+      btn.setAttribute("data-no-drag", "true");
+      btn.addEventListener("click", () => {
+        if (window._dpsApp?.isWindowDragging) return;
+        setOpen(!open);
+      });
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(!open); }
+      });
+    }
+    if (!PANE) {
+      // ⧉ : l'onglet affiché part dans sa propre fenêtre.
+      const top = el.querySelector(".a2dEvTop");
+      const d = document.createElement("button");
+      d.type = "button";
+      d.className = "a2dEvDetach";
+      d.title = "Détacher cet onglet dans sa fenêtre";
+      d.setAttribute("aria-label", d.title);
+      d.setAttribute("data-no-drag", "true");
+      d.textContent = "⧉";
+      d.addEventListener("click", () => detach(tab));
+      top?.querySelector(".a2dEvTabs")?.after(d);
+    }
     el.querySelector(".a2dEvList").addEventListener("click", (e) => {
       const bs = e.target.closest("[data-boss-shift]");
       if (bs) { setShift(shift + Number(bs.dataset.bossShift)); render(); return; }
@@ -489,7 +536,8 @@
       if (key.startsWith("boss:") && hasBossAlerts()) readFeed();
       render();
     });
-    setInterval(checkAlerts, 5000);
+    // Les alertes sonnent depuis le meter seulement (pas en double dans les fenêtres détachées).
+    if (!PANE) setInterval(checkAlerts, 5000);
     const syncClock = async () => {
       try {
         const t = await invoke("a2d_server_clock");
@@ -509,15 +557,35 @@
     readCharacter().then(() => { if (hasBossAlerts()) readFeed(); });
     setInterval(readCharacter, 5 * 60_000);
     el.querySelectorAll(".a2dEvTab").forEach((b) => b.addEventListener("click", () => {
+      if (PANE) return;
       tab = b.dataset.tab;
       store.set(TAB_KEY, tab);
       if (tab === "tasks") window.A2dTasks?.read?.().then(render);
       render();
       resize();
     }));
+    // Réglages changés dans une autre fenêtre (meter ou onglet détaché).
+    window.addEventListener("storage", (e) => {
+      if (e.key === ALERTS_KEY) {
+        alerts.clear();
+        for (const k of readJson(ALERTS_KEY, [])) alerts.add(k);
+        if (hasBossAlerts()) readFeed();
+      } else if (e.key === LEAD_KEY && LEADS.includes(Number(e.newValue))) lead = Number(e.newValue);
+      else if (e.key === SHIFT_KEY && Number.isFinite(Number(e.newValue))) shift = Number(e.newValue);
+      else if (e.key === SOUND_KEY && SOUNDS[e.newValue]) sound = e.newValue;
+      else if (e.key === VOL_KEY) volume = Math.max(0, Math.min(100, Number(e.newValue) || 0));
+      else if (e.key === LAST_SERVER_KEY && Number(e.newValue) >= 1000 && Number(e.newValue) !== serverId) { serverId = Number(e.newValue); feed = null; readFeed(); }
+      else if (e.key !== PANES_KEY) return;
+      const foot = el.querySelector(".a2dEvFoot");
+      if (foot) { const l = foot.querySelector(".a2dEvLead"); if (l) l.value = String(lead); const v = foot.querySelector(".a2dEvVol"); if (v) v.value = String(volume); const so = foot.querySelector(".a2dEvSoundSel"); if (so) so.value = sound; }
+      if (open) { render(); resize(); }
+    });
+    if (PANE) { setOpen(true); if (PANE === "tasks") window.A2dTasks?.read?.().then(render); }
+    // Au lancement, les onglets détachés rouvrent dans leur fenêtre.
+    if (IS_MAIN) for (const t of detached()) invoke("a2d_pane_show", { tab: t, on: true })?.catch?.(() => {});
   }
 
-  window.A2dEvents = { open: () => setOpen(true), close: () => setOpen(false), toggle: () => setOpen(!open), nextOf, notify, checkAlerts, chime };
+  window.A2dEvents = { open: () => setOpen(true), close: () => setOpen(false), toggle: () => setOpen(!open), nextOf, notify, checkAlerts, chime, detach, attach };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

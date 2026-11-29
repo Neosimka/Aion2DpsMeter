@@ -1268,6 +1268,7 @@ fn update_settings(
         }
         if key == crate::fp_pin::LOCKED_KEY {
             crate::fp_pin::apply_lock(&app);
+            crate::a2d_panes::apply_lock(&app);
         }
         if key == METER_ANCHOR_KEY {
             platform::window::set_main_anchor(platform::meter_anchor::Anchor::from_setting(Some(&value)));
@@ -3810,6 +3811,12 @@ pub fn run() {
             {
                 save_window_geometry(window.app_handle(), window.label(), FIGHT_WINDOW_KEY);
             }
+            // Les onglets détachés rouvrent où ils ont été laissés, à leur taille.
+            if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_))
+                && window.label().starts_with(crate::a2d_panes::PREFIX)
+            {
+                crate::a2d_panes::note_geometry(window);
+            }
             // The flight power pin opens where it was left.
             if let tauri::WindowEvent::Moved(at) = event
                 && window.label() == crate::fp_pin::LABEL
@@ -4758,6 +4765,8 @@ pub fn run() {
             crate::plugins::widgets::plugin_widget_drag,
             crate::fp_pin::fp_pin_show,
             crate::fp_pin::fp_pin_drag,
+            crate::a2d_panes::a2d_pane_show,
+            crate::a2d_panes::a2d_pane_drag,
             crate::plugins::boss_live::plugin_boss_follow,
             crate::plugins::fps::plugin_fps_watch,
             set_run_as_admin,

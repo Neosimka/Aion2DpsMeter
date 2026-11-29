@@ -11143,3 +11143,35 @@ body:not(.noStatColours) .footerBtns .metricToggleBtn[data-metric="hits"] { colo
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== Aion2DpsMeter : onglets détachés (a2d-pane.html, a2d_panes.rs) ===== */
+.a2dEvents .a2dEvTab[hidden] { display: none; }
+.a2dEvents .a2dEvTab:not([hidden]) ~ .a2dEvTab:not([hidden]) { border-left: 1px solid rgba(255,255,255,.12); }
+.a2dEvents .a2dEvDetach {
+  flex: none; width: 24px; height: 22px; padding: 0; margin-right: auto; border-radius: 5px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: rgba(255,255,255,.75); font-size: 13px; line-height: 1;
+}
+.a2dEvents .a2dEvDetach:hover { color: #ffd36b; border-color: rgba(255,211,107,.55); background: rgba(255,211,107,.10); }
+.a2dEvents.isAllDetached .a2dEvTabs, .a2dEvents.isAllDetached .a2dEvDetach, .a2dEvents.isAllDetached .a2dEvFoot { display: none; }
+/* Fenêtre détachée : opaque, la barre en haut, la liste prend toute la place. */
+html:has(.a2dPaneBody), .a2dPaneBody { margin: 0; height: 100%; overflow: hidden; background: #171b22; }
+.meter.a2dPane {
+  position: fixed; inset: 0; width: auto; height: auto; max-height: none; margin: 0;
+  display: flex; flex-direction: column; opacity: 1 !important; clip-path: none; box-shadow: none;
+}
+.meter.a2dPane .a2dEvents { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; border-top: 0; padding: 6px 8px 8px; }
+.meter.a2dPane .a2dEvents .a2dEvTop { display: none; }
+.meter.a2dPane .a2dEvents .a2dEvList { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
+.a2dPaneBar {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 4px 0 9px; cursor: grab; user-select: none;
+  background: rgba(255,255,255,.06); border-bottom: 1px solid rgba(255,255,255,.12); color: var(--hud-name, #eef1f4);
+}
+.a2dPaneBar:active { cursor: grabbing; }
+.a2dPaneGrip { color: rgba(255,255,255,.4); letter-spacing: -2px; font-size: 12px; }
+.a2dPaneTitle { font-size: 12.5px; font-weight: 700; letter-spacing: .02em; }
+.a2dPaneServer { flex: 1; min-width: 0; text-align: right; font-size: 10.5px; color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a2dPaneBack {
+  flex: none; width: 24px; height: 22px; padding: 0; border-radius: 5px; cursor: pointer; font-size: 13px; line-height: 1;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: rgba(255,255,255,.8);
+}
+.a2dPaneBack:hover { color: #ffd36b; border-color: rgba(255,211,107,.55); background: rgba(255,211,107,.10); }

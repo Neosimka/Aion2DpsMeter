@@ -20,6 +20,13 @@ export default defineConfig(async () => ({
     },
   }],
 
+  // Deux pages : le meter, et la fenêtre d'un onglet détaché (a2d_panes.rs).
+  build: {
+    rollupOptions: {
+      input: { main: "index.html", pane: "a2d-pane.html" },
+    },
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors

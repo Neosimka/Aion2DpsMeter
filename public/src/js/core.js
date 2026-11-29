@@ -5926,6 +5926,8 @@ class DpsApp {
     if (skin === "standard") delete root.dataset.a2dSkin;
     else root.dataset.a2dSkin = skin;
     if (persist) this.safeSetSetting(this.storageKeys.a2dSkin, skin);
+    // Le même style pour les onglets détachés (a2d-pane.html).
+    try { if (window.A2_VIEW === "main" || window.A2_VIEW === undefined) localStorage.setItem("a2d.skinMirror", skin); } catch {}
     if (this.a2dSkinDropdownBtn && this.a2dSkinDropdownMenu) {
       this.syncSettingsDropdownSelection(this.a2dSkinDropdownBtn, this.a2dSkinDropdownMenu, skin);
     }

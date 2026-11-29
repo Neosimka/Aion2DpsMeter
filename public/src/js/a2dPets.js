@@ -235,6 +235,8 @@
 
   // Un monstre d'un familier suivi vient d'apparaître : popup + son.
   function checkSpawns() {
+    // L'alerte sonne depuis le meter, pas en double dans la fenêtre détachée.
+    if (window.A2_VIEW === "pane") return;
     for (const n of state.nearby) {
       const before = lastSeenByCode.get(n.code) || 0;
       lastSeenByCode.set(n.code, n.lastSeen);
