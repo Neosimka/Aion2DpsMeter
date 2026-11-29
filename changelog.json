@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.40",
+      "date": "2026-11-29",
+      "notes": {
+        "fr": "**Correctif des onglets détachés**\n- Dans une fenêtre détachée, les longues listes (boss, familiers) s'écrasaient les unes sur les autres : chaque ligne garde maintenant sa hauteur et la liste défile.",
+        "en": "**Correctif des onglets détachés**\n- Dans une fenêtre détachée, les longues listes (boss, familiers) s'écrasaient les unes sur les autres : chaque ligne garde maintenant sa hauteur et la liste défile."
+      }
+    },
+    {
       "version": "2.1.39",
       "date": "2026-11-29",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Guide de boss sans voix**\n- Les annonces vocales du guide de Ludra et de Rahu sont retirées, avec leurs réglages (voix, « seulement ce qui fait wiper », volume).\n- Le guide reste à l'écran : prochaine mécanique, temps estimé, bandeau avec la consigne quand elle tombe. « Bingo dans 5 » s'affiche maintenant en bandeau.",
         "en": "**Guide de boss sans voix**\n- Les annonces vocales du guide de Ludra et de Rahu sont retirées, avec leurs réglages (voix, « seulement ce qui fait wiper », volume).\n- Le guide reste à l'écran : prochaine mécanique, temps estimé, bandeau avec la consigne quand elle tombe. « Bingo dans 5 » s'affiche maintenant en bandeau."
-      }
-    },
-    {
-      "version": "2.1.34",
-      "date": "2026-11-27",
-      "notes": {
-        "fr": "**Alerte des cubes cachés retirée**\n- Pas assez précise : le jeu n'envoie presque jamais ta position quand tu te déplaces, donc la distance et la direction manquaient le plus souvent. Le reste du meter ne change pas.",
-        "en": "**Alerte des cubes cachés retirée**\n- Pas assez précise : le jeu n'envoie presque jamais ta position quand tu te déplaces, donc la distance et la direction manquaient le plus souvent. Le reste du meter ne change pas."
       }
     }
   ]
