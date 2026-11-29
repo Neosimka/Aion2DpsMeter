@@ -10393,6 +10393,208 @@ body:not(.noStatColours) .footerBtns .metricToggleBtn[data-metric="hits"] { colo
 :root[data-a2d-skin="sakura"] .list .item .dps { background: none; margin-right: 0; padding-left: 8px; }
 :root[data-a2d-skin="sakura"] .list .item .fill::after { width: 3px; height: 60%; border-radius: 3px; right: 3px; }
 
+/* ===== Skin AION : Daeva céleste, or et azur ===== */
+:root[data-a2d-skin="aion"] {
+  --hud-bg: 10, 16, 34;
+  --row-fill: #7fb6ff;
+  --isUser-fill: #ffd36b;
+  --dmg-fill-bg: rgba(255, 211, 107, 0.8);
+  --warning-fill: #ffe28a;
+  --error-fill: #ff6b7a;
+  --dps: #fff4d6; --dps-text: #fff4d6;
+  --panel-bg: rgba(12, 18, 38, 0.95);
+  --panel-border: rgba(232, 196, 110, 0.55);
+  --title: #f7e3ad;
+  --indicator-combat: #ffd36b;
+  --hud-name: #f4f1ff; --hud-num: #fff4d6;
+  --hud-sub: rgba(240, 226, 190, 0.66); --hud-faint: rgba(240, 226, 190, 0.40);
+  --hud-hairline: rgba(232, 196, 110, 0.20);
+  --rounded: 4px;
+  --text-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 2px rgba(0,0,20,.9);
+  --dps-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,20,.9), 0 0 10px rgba(255,211,107,.35);
+  --player-name-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,20,.9);
+}
+:root[data-a2d-skin="aion"] .meter {
+  background:
+    radial-gradient(70% 45% at 50% -8%, rgba(255,220,140,.22), transparent 70%),
+    radial-gradient(60% 40% at 50% 110%, rgba(90,140,255,.20), transparent 70%),
+    linear-gradient(180deg, rgba(20,30,64,.92), rgba(8,12,28,.95));
+  border: 1px solid rgba(232,196,110,.75); border-radius: 4px;
+  box-shadow: inset 0 0 0 3px rgba(8,12,28,.9), inset 0 0 0 4px rgba(232,196,110,.35), 0 0 18px rgba(255,211,107,.15), 0 8px 24px rgba(0,0,0,.5);
+}
+:root[data-a2d-skin="aion"] .header { background: linear-gradient(180deg, rgba(255,220,140,.12), transparent); border-bottom: 1px solid rgba(232,196,110,.45); }
+:root[data-a2d-skin="aion"] .header::before { display: none; }
+:root[data-a2d-skin="aion"] .bossName {
+  font-family: "Cinzel", "Trajan Pro", "Palatino Linotype", Georgia, serif; font-size: 14px; font-weight: 700; letter-spacing: .16em;
+  text-transform: uppercase; color: #f7e3ad; text-shadow: 0 0 10px rgba(255,211,107,.55), 0 1px 2px rgba(0,0,0,.9);
+}
+:root[data-a2d-skin="aion"] .bossName::before { content: "⟡ "; color: #ffd36b; }
+:root[data-a2d-skin="aion"] .bossName::after { content: " ⟡"; color: #ffd36b; }
+:root[data-a2d-skin="aion"] .bossHpBar { background: rgba(0,0,15,.6); border: 0; border-top: 1px solid rgba(232,196,110,.3); border-radius: 0; }
+:root[data-a2d-skin="aion"] .bossHpFill { background: linear-gradient(90deg, #8a5a12, #e8b84a 60%, #fff1c2) !important; box-shadow: 0 0 10px rgba(255,211,107,.6); }
+:root[data-a2d-skin="aion"] .list .item {
+  background: linear-gradient(90deg, rgba(120,160,255,.07), rgba(120,160,255,.02)); border-radius: 2px; margin-bottom: 3px;
+  box-shadow: inset 0 0 0 1px rgba(232,196,110,.14);
+}
+:root[data-a2d-skin="aion"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 2px; background: none; }
+:root[data-a2d-skin="aion"] .list .item .fill {
+  /* aile de lumière : azur profond vers or, liseré doré en bout */
+  --bar: hsl(calc(218deg + var(--row-pos, 0) * 6deg) 80% calc(62% - var(--row-pos, 0) * 3%));
+  top: 0; bottom: 0; height: auto; border-radius: 2px; opacity: 1; box-shadow: none;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 50%, rgba(0,0,30,.25)),
+    linear-gradient(90deg, color-mix(in srgb, var(--bar) 12%, transparent), color-mix(in srgb, var(--bar) 62%, transparent) 92%, rgba(255,226,150,.85));
+}
+:root[data-a2d-skin="aion"] .list .item .fill::after { display: none; }
+:root[data-a2d-skin="aion"] .list .item.isUser .fill { --bar: #e8a93a; }
+:root[data-a2d-skin="aion"] .list .item.warning .fill { --bar: var(--warning-fill); }
+:root[data-a2d-skin="aion"] .list .item.error .fill { --bar: var(--error-fill); }
+:root[data-a2d-skin="aion"] .list .item.isUser { box-shadow: inset 0 0 0 1px rgba(255,211,107,.8), 0 0 12px rgba(255,211,107,.25); }
+:root[data-a2d-skin="aion"] .list .item.isUser .name { color: #ffe7a8; }
+:root[data-a2d-skin="aion"] .list .item .rank { font-family: "Cinzel", Georgia, serif; color: #ffd36b; font-weight: 700; }
+:root[data-a2d-skin="aion"] .list .item .name { font-family: "Palatino Linotype", Georgia, serif; letter-spacing: .02em; }
+:root[data-a2d-skin="aion"] .list .item .dps p:first-child { font-weight: 700; }
+:root[data-a2d-skin="aion"] .meterFooter { background: none; border-top: 1px solid rgba(232,196,110,.35); }
+
+/* ===== Skin Manga : planche encrée, trame et traits de vitesse ===== */
+:root[data-a2d-skin="manga"] {
+  --hud-bg: 250, 248, 242;
+  --row-fill: #1a1a1a;
+  --isUser-fill: #e0242c;
+  --dmg-fill-bg: rgba(224, 36, 44, 0.85);
+  --warning-fill: #f2b500;
+  --error-fill: #e0242c;
+  --dps: #111; --dps-text: #111;
+  --panel-bg: rgba(250, 248, 242, 0.98);
+  --panel-border: #111;
+  --title: #111;
+  --indicator-combat: #e0242c;
+  --hud-name: #111; --hud-num: #111;
+  --hud-sub: rgba(17,17,17,.62); --hud-faint: rgba(17,17,17,.40);
+  --hud-hairline: rgba(17,17,17,.25);
+  --rounded: 2px;
+  --text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
+  --dps-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 2px 0 #fff;
+  --player-name-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
+}
+:root[data-a2d-skin="manga"] .meter {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(0,0,0,.13) 1px, transparent 1.3px) 0 0 / 5px 5px,
+    #faf8f2;
+  border: 3px solid #111; border-radius: 2px;
+  box-shadow: 5px 5px 0 #111;
+}
+:root[data-a2d-skin="manga"] .header { background: #111; border-bottom: 3px solid #111; }
+:root[data-a2d-skin="manga"] .header::before { display: none; }
+:root[data-a2d-skin="manga"] .bossName {
+  font-family: "Bangers", "Impact", "Arial Black", sans-serif; font-size: 16px; font-weight: 900; font-style: italic; letter-spacing: .08em;
+  text-transform: uppercase; color: #fff; text-shadow: 2px 2px 0 #e0242c;
+}
+:root[data-a2d-skin="manga"] .bossName::after { content: " !!"; color: #e0242c; text-shadow: none; }
+:root[data-a2d-skin="manga"] .bossHpBar { background: #fff; border: 0; border-top: 2px solid #111; border-bottom: 2px solid #111; border-radius: 0; }
+:root[data-a2d-skin="manga"] .bossHpFill { background: repeating-linear-gradient(-45deg, #e0242c 0 6px, #b5161d 6px 9px) !important; box-shadow: none; }
+:root[data-a2d-skin="manga"] .list .item {
+  background: #fff; border: 2px solid #111; border-radius: 2px; margin-bottom: 4px; box-shadow: 2px 2px 0 #111;
+}
+:root[data-a2d-skin="manga"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 0; background: none; }
+:root[data-a2d-skin="manga"] .list .item .fill {
+  /* trame + traits de vitesse, bout en éclat */
+  top: 0; bottom: 0; height: auto; border-radius: 0; opacity: 1; box-shadow: none;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.55) 3px 4px),
+    radial-gradient(circle at 2px 2px, rgba(0,0,0,.55) 1.3px, transparent 1.6px) 0 0 / 4px 4px,
+    linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.28));
+}
+:root[data-a2d-skin="manga"] .list .item .fill::after { display: none; }
+:root[data-a2d-skin="manga"] .list .item.isUser { border-color: #e0242c; box-shadow: 3px 3px 0 #e0242c; }
+:root[data-a2d-skin="manga"] .list .item.isUser .fill {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.5) 3px 4px),
+    radial-gradient(circle at 2px 2px, rgba(224,36,44,.75) 1.4px, transparent 1.7px) 0 0 / 4px 4px,
+    linear-gradient(90deg, rgba(224,36,44,.05), rgba(224,36,44,.30));
+}
+:root[data-a2d-skin="manga"] .list .item.isUser .name { color: #e0242c; }
+:root[data-a2d-skin="manga"] .list .item .rank {
+  background: #111; color: #fff; font-family: "Impact", "Arial Black", sans-serif; font-style: italic; font-weight: 900;
+  min-width: 18px; text-align: center; border-radius: 0; text-shadow: none; opacity: 1;
+  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+}
+:root[data-a2d-skin="manga"] .list .item.isUser .rank { background: #e0242c; }
+:root[data-a2d-skin="manga"] .list .item .name { font-weight: 900; font-style: italic; }
+:root[data-a2d-skin="manga"] .list .item .dps p:first-child { font-family: "Impact", "Arial Black", sans-serif; font-weight: 900; font-style: italic; }
+:root[data-a2d-skin="manga"] .list .item .classIcon { filter: grayscale(1) contrast(1.3); }
+:root[data-a2d-skin="manga"] .meterFooter { background: #fff; border-top: 3px solid #111; }
+:root[data-a2d-skin="manga"] .list .item .dps, :root[data-a2d-skin="manga"] .list .item .dps * { color: #111 !important; text-shadow: var(--text-shadow) !important; }
+:root[data-a2d-skin="manga"] .list .item.isUser .dps p:first-child, :root[data-a2d-skin="manga"] .list .item.isUser .dps p:first-child * { color: #e0242c !important; }
+:root[data-a2d-skin="manga"] .meterFooter, :root[data-a2d-skin="manga"] .meterFooter * { color: #111; }
+
+/* ===== Skin Fantasy : grimoire arcanique, cuir et runes ===== */
+:root[data-a2d-skin="fantasy"] {
+  --hud-bg: 28, 18, 14;
+  --row-fill: #b48cff;
+  --isUser-fill: #7dffc4;
+  --dmg-fill-bg: rgba(125, 255, 196, 0.8);
+  --warning-fill: #ffcf6b;
+  --error-fill: #ff5f6d;
+  --dps: #f6e7c8; --dps-text: #f6e7c8;
+  --panel-bg: rgba(30, 20, 16, 0.96);
+  --panel-border: rgba(196, 150, 84, 0.6);
+  --title: #f0d9a8;
+  --indicator-combat: #b48cff;
+  --hud-name: #f3e6cc; --hud-num: #f6e7c8;
+  --hud-sub: rgba(240, 217, 168, 0.62); --hud-faint: rgba(240, 217, 168, 0.40);
+  --hud-hairline: rgba(196, 150, 84, 0.22);
+  --rounded: 3px;
+  --text-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 2px rgba(10,0,10,.9);
+  --dps-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(10,0,10,.9), 0 0 10px rgba(180,140,255,.35);
+  --player-name-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(10,0,10,.9);
+}
+:root[data-a2d-skin="fantasy"] .meter {
+  background:
+    radial-gradient(55% 38% at 0% 0%, rgba(180,140,255,.16), transparent 70%),
+    radial-gradient(55% 38% at 100% 100%, rgba(125,255,196,.10), transparent 70%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.015) 0 2px, transparent 2px 7px),
+    linear-gradient(170deg, rgba(58,36,26,.94), rgba(22,14,12,.96));
+  border: 2px solid rgba(196,150,84,.75); border-radius: 3px;
+  box-shadow: inset 0 0 0 2px rgba(22,14,12,.9), inset 0 0 0 3px rgba(196,150,84,.30), inset 0 0 30px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.55);
+}
+:root[data-a2d-skin="fantasy"] .header { background: linear-gradient(180deg, rgba(196,150,84,.14), transparent); border-bottom: 1px solid rgba(196,150,84,.5); }
+:root[data-a2d-skin="fantasy"] .header::before { display: none; }
+:root[data-a2d-skin="fantasy"] .bossName {
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif; font-size: 14px; font-weight: 700; font-style: italic; letter-spacing: .06em;
+  color: #f0d9a8; text-shadow: 0 0 8px rgba(180,140,255,.55), 0 1px 2px rgba(0,0,0,.9);
+}
+:root[data-a2d-skin="fantasy"] .bossName::before { content: "ᛟ "; color: #b48cff; font-style: normal; }
+:root[data-a2d-skin="fantasy"] .bossHpBar { background: rgba(10,4,8,.6); border: 0; border-top: 1px solid rgba(196,150,84,.35); border-radius: 0; }
+:root[data-a2d-skin="fantasy"] .bossHpFill { background: linear-gradient(90deg, #5b1a2a, #c2334a 60%, #ff8a7a) !important; box-shadow: 0 0 10px rgba(255,90,110,.5); }
+:root[data-a2d-skin="fantasy"] .list .item {
+  background: rgba(240,217,168,.05); border-radius: 2px; margin-bottom: 3px;
+  box-shadow: inset 0 0 0 1px rgba(196,150,84,.16);
+}
+:root[data-a2d-skin="fantasy"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 2px; background: none; }
+:root[data-a2d-skin="fantasy"] .list .item .fill {
+  /* flux arcanique : violet vers émeraude selon la place, runes en filigrane */
+  --bar: hsl(calc(268deg - var(--row-pos, 0) * 14deg) 75% 64%);
+  top: 0; bottom: 0; height: auto; border-radius: 2px; opacity: 1; box-shadow: none;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 14px, rgba(255,255,255,.07) 14px 15px, transparent 15px 22px),
+    linear-gradient(180deg, rgba(255,255,255,.12), rgba(0,0,0,0) 50%, rgba(0,0,0,.25)),
+    linear-gradient(90deg, color-mix(in srgb, var(--bar) 10%, transparent), color-mix(in srgb, var(--bar) 60%, transparent));
+}
+:root[data-a2d-skin="fantasy"] .list .item .fill::after { display: none; }
+:root[data-a2d-skin="fantasy"] .list .item.isUser .fill { --bar: #3fd99a; }
+:root[data-a2d-skin="fantasy"] .list .item.warning .fill { --bar: var(--warning-fill); }
+:root[data-a2d-skin="fantasy"] .list .item.error .fill { --bar: var(--error-fill); }
+:root[data-a2d-skin="fantasy"] .list .item.isUser { box-shadow: inset 0 0 0 1px rgba(125,255,196,.7), 0 0 12px rgba(125,255,196,.2); }
+:root[data-a2d-skin="fantasy"] .list .item.isUser .name { color: #b8ffe0; }
+:root[data-a2d-skin="fantasy"] .list .item .rank { font-family: "Palatino Linotype", Georgia, serif; color: #d9b36c; font-weight: 700; font-style: italic; }
+:root[data-a2d-skin="fantasy"] .list .item .name { font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif; }
+:root[data-a2d-skin="fantasy"] .list .item .dps p:first-child { font-weight: 700; }
+:root[data-a2d-skin="fantasy"] .meterFooter { background: none; border-top: 1px solid rgba(196,150,84,.4); }
+
+
 /* Aion2DpsMeter : barre du boss compacte (a2dBossMini.js) */
 .a2dBossRow { display: flex; align-items: center; gap: 10px; padding: 3px 10px 4px; min-width: 0; }
 .a2dBossRow[hidden] { display: none; }

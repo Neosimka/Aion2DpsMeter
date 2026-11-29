@@ -32,7 +32,7 @@ const SETTING_CHOICES = {
   // The meter's font (styles.css, data-font): "meter" is its own (#98).
   font: { allowed: ["meter", "system", "inter", "exo2", "oxanium", "jetbrains", "atkinson", "lexend", "andika"], fallback: "meter" },
   // Aion2DpsMeter : style de l'overlay (styles.css, data-a2d-skin).
-  a2dSkin: { allowed: ["standard", "blason", "verre", "banniere", "givre", "sakura"], fallback: "blason" },
+  a2dSkin: { allowed: ["standard", "blason", "verre", "banniere", "givre", "sakura", "aion", "manga", "fantasy"], fallback: "blason" },
   barTexture: { allowed: ["none", "flames", "crystal", "glacier", "feathers", "wing", "storm", "nebula", "galaxy", "aura"], fallback: "none" },
 };
 // Themes whose bars differ from one another show those colours in the theme
@@ -4457,6 +4457,9 @@ class DpsApp {
         { value: "banniere", label: "Bannière (arène)" },
         { value: "givre", label: "Givre (cristal de glace)" },
         { value: "sakura", label: "Sakura (tout en courbes)" },
+        { value: "aion", label: "Aion (Daeva céleste)" },
+        { value: "manga", label: "Manga (planche encrée)" },
+        { value: "fantasy", label: "Fantasy (grimoire arcanique)" },
         { value: "standard", label: "Standard (A2Tools)" },
       ],
       this.settingsSelections.a2dSkin,
