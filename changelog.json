@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.38",
+      "date": "2026-11-29",
+      "notes": {
+        "fr": "**Trois nouveaux styles d'overlay, calculateur retiré**\n- **Nouveaux styles** (Paramètres → Style de l'overlay) :\n  - **Aion** : cadre ardoise et or, ailes turquoise autour du nom du boss, barres d'éther lumineuses.\n  - **Manga** : encre noire, traits de vitesse, lignes penchées, ta ligne en rouge.\n  - **Fantasy** : grimoire en cuir et laiton, barres arcaniques du violet à l'émeraude.\n- **Calculateur de stats retiré.**",
+        "en": "**Trois nouveaux styles d'overlay, calculateur retiré**\n- **Nouveaux styles** (Paramètres → Style de l'overlay) :\n  - **Aion** : cadre ardoise et or, ailes turquoise autour du nom du boss, barres d'éther lumineuses.\n  - **Manga** : encre noire, traits de vitesse, lignes penchées, ta ligne en rouge.\n  - **Fantasy** : grimoire en cuir et laiton, barres arcaniques du violet à l'émeraude.\n- **Calculateur de stats retiré.**"
+      }
+    },
+    {
       "version": "2.1.37",
       "date": "2026-11-29",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Cubes cachés**\n- Dès qu'un cube caché entre dans ton champ de vue, une ligne s'affiche sous l'en-tête du meter : **rouge** pour un cube à clé, **doré** pour un cube normal, depuis quand il est là, et barré quand quelqu'un l'ouvre. Une cloche sonne à chaque nouveau cube.\n- Distance, hauteur et direction (comme sur la carte, le nord en haut) quand le jeu a donné ta position dans la minute ; sinon « près de toi ».\n- Réglages → Apparence : alerte, son, et « ignorer les cubes à clé ».\n- Lu dans le réseau uniquement (jamais la mémoire du jeu).",
         "en": "**Cubes cachés**\n- Dès qu'un cube caché entre dans ton champ de vue, une ligne s'affiche sous l'en-tête du meter : **rouge** pour un cube à clé, **doré** pour un cube normal, depuis quand il est là, et barré quand quelqu'un l'ouvre. Une cloche sonne à chaque nouveau cube.\n- Distance, hauteur et direction (comme sur la carte, le nord en haut) quand le jeu a donné ta position dans la minute ; sinon « près de toi ».\n- Réglages → Apparence : alerte, son, et « ignorer les cubes à clé ».\n- Lu dans le réseau uniquement (jamais la mémoire du jeu)."
-      }
-    },
-    {
-      "version": "2.1.32",
-      "date": "2026-11-24",
-      "notes": {
-        "fr": "**Calculateur de stats**\n- Nouveau bouton 🧮 en haut du meter : tes stats d'attaque, lues dans le jeu (hausse d'ATQ, boosts de DGT, coup parfait, coup puissant, critiques…), et ce que tu changerais (« +3 % Boost de DGT arme, −40 ATQ ») donnent le **gain de dégâts en %**.\n- « Ce qui te rapporte le plus » : le gain pour +1 % de chaque stat, et pour +100 ATQ.\n- Chance de critique et position (dos, face) réglables. Ce que le jeu n'a pas encore envoyé se tape à la main depuis la fenêtre de personnage.\n- Formule reprise de RATmeter (Kuroukihime, GPL v3).",
-        "en": "**Calculateur de stats**\n- Nouveau bouton 🧮 en haut du meter : tes stats d'attaque, lues dans le jeu (hausse d'ATQ, boosts de DGT, coup parfait, coup puissant, critiques…), et ce que tu changerais (« +3 % Boost de DGT arme, −40 ATQ ») donnent le **gain de dégâts en %**.\n- « Ce qui te rapporte le plus » : le gain pour +1 % de chaque stat, et pour +100 ATQ.\n- Chance de critique et position (dos, face) réglables. Ce que le jeu n'a pas encore envoyé se tape à la main depuis la fenêtre de personnage.\n- Formule reprise de RATmeter (Kuroukihime, GPL v3)."
       }
     }
   ]
