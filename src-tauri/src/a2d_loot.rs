@@ -53,8 +53,10 @@ impl LootEvent {
     }
 }
 
-/// Le kinah, objet du sac.
+/// Le kinah, objet du sac : 930100031 (capture de Nullception, 2026-10-23)
+/// et 930100001 (le sac de Renaud, 2026-12-04 : 26121 en 2 min de farm).
 pub const KINAH_ITEM: u32 = 930_100_031;
+const KINAH_ITEMS: [u32; 2] = [930_100_001, KINAH_ITEM];
 /// Raisons d'ajout d'un objet qui viennent d'un monstre.
 const FARM_REASONS: [u8; 6] = [5, 11, 12, 43, 77, 82];
 
@@ -209,7 +211,7 @@ pub fn item_changes(changes: &[ItemChange], at: i64) {
             if gain == 0 || !FARM_REASONS.contains(&c.increase) {
                 continue;
             }
-            gains.push(if c.item == KINAH_ITEM {
+            gains.push(if KINAH_ITEMS.contains(&c.item) {
                 LootEvent::Kinah { at, gain }
             } else {
                 LootEvent::Item { at, item_id: c.item, count: gain }

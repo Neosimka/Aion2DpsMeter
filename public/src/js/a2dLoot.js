@@ -1,5 +1,5 @@
 // Aion2DpsMeter : onglet Butin du panneau Événements. Le joueur lance un timer
-// (5, 10, 15, 30 ou 60 min) ; pendant ce temps, le meter compte ce que
+// (5, 10, 15, 30 ou 60 min, sans alarme à la fin) ; pendant ce temps, le meter compte ce que
 // rapportent les monstres qu'il tue : monstres, kinah, Points Abyssaux et
 // objets gagnés aux dés (journal : src-tauri/src/a2d_loot.rs).
 //
@@ -74,11 +74,8 @@
     const t = tally(events, run.start, end);
     run = { ...run, end, done: true, stopped, result: t };
     writeJson(RUN_KEY, run);
+    // Pas d'alarme à la fin : le bilan s'affiche dans l'onglet, sans son ni popup.
     record(run);
-    if (!IS_PANE && !stopped) {
-      const mins = Math.round((end - run.start) / 60000);
-      window.A2dEvents?.notify?.({ title: `Butin : ${mins} min terminées`, detail: `${t.kills} monstres · +${fmt(t.kinah)} kinah · +${fmt(t.abyss)} Pts Abyss` });
-    }
   }
 
   /** L'historique est tenu par le meter (une session arrêtée depuis une fenêtre détachée y entre aussi). */
@@ -107,7 +104,6 @@
       const t = run.result, mins = Math.round((run.end - run.start) / 60000);
       const text = `Butin ${mins} min (${hhmm(run.start)} → ${hhmm(run.end)}) : ${t.kills} monstres, +${fmt(t.kinah)} kinah, +${fmt(t.abyss)} Points Abyssaux${t.items.length ? `, ${t.items.reduce((s, i) => s + i.n, 0)} objet(s)` : ""}${t.top ? `. Top : ${t.top.name} (${t.top.kills} tués, ${fmt(t.top.kinah)} kinah)` : ""}.`;
       navigator.clipboard?.writeText(text).catch(() => {});
-      window.A2dEvents?.notify?.({ title: "Résumé copié", detail: text });
     }
   }
 
@@ -133,7 +129,7 @@
       return `<li class="a2dLoot">
         <div class="a2dLootDur">${DURATIONS.map((d) => `<button type="button" data-loot="dur" data-loot-dur="${d}" class="${d === dur ? "isOn" : ""}">${d} min</button>`).join("")}</div>
         <div class="a2dLootClock">${ring(0, 0, clock(dur * 60000))}<div class="a2dLootBtns"><button type="button" class="a2dLootGo" data-loot="start">▶ Démarrer</button>
-          <div class="a2dLootNote">Compte à rebours, alerte à la fin. Seul le <b>butin des monstres tués</b> compte : ni quêtes, ni ventes, ni échanges.</div></div></div>
+          <div class="a2dLootNote">Compte à rebours, le bilan s'affiche à la fin. Seul le <b>butin des monstres tués</b> compte : ni quêtes, ni ventes, ni échanges.</div></div></div>
         ${hist.length ? `<div class="a2dLootH">Dernières sessions</div><table class="a2dLootHist"><tr><th>Quand</th><th>Durée</th><th>Monstres</th><th>Kinah</th><th>Pts Abyss</th></tr>${hist.slice(0, 6).map((h) => `<tr><td>${esc(new Date(h.start).toDateString() === new Date().toDateString() ? hhmm(h.start) : new Date(h.start).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + hhmm(h.start))}</td><td>${Math.round((h.end - h.start) / 60000)} min</td><td class="mob">${h.kills}</td><td class="kin">+${fmt(h.kinah)}</td><td class="ap">+${fmt(h.abyss)}</td></tr>`).join("")}</table>` : ""}
       </li>`;
     }
@@ -146,7 +142,7 @@
     }
     const t = run.result, ms = run.end - run.start;
     return `<li class="a2dLoot isDone">
-      <div class="a2dLootDone">⏰ <b>${Math.round(ms / 60000)} min ${run.stopped ? "(arrêté)" : "terminées"}</b> · ${hhmm(run.start)} → ${hhmm(run.end)}</div>
+      <div class="a2dLootDone"><b>${Math.round(ms / 60000)} min ${run.stopped ? "(arrêté)" : "terminées"}</b> · ${hhmm(run.start)} → ${hhmm(run.end)}</div>
       ${tiles(t, ms)}
       ${t.top ? `<div class="a2dLootNote">Top monstre : <b>${esc(t.top.name)}</b> · ${t.top.kills} tué${t.top.kills > 1 ? "s" : ""} · ${fmt(t.top.kinah)} kinah</div>` : ""}
       ${itemList(t)}
