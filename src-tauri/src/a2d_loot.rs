@@ -354,3 +354,88 @@ mod tests {
         assert_eq!(got, vec![format!("{:?}", LootEvent::Abyss { at: t0 + 4, gain: 913 })]);
     }
 }
+
+// ===== Noms des objets (aion2.gg, avec leur accord, 2026-12-04) =====
+//
+// Le jeu n'envoie que le numéro d'un objet. Son nom français vient de sa
+// fiche sur aion2.gg (`/fr/database/items/<numéro>`, dont le titre est
+// « <nom> — Objet d'Aion 2 | Aion2.gg »), demandée une seule fois par objet
+// et gardée ensuite dans les réglages du meter.
+
+/// Le nom tiré du titre d'une fiche d'aion2.gg.
+pub fn item_name_from_page(html: &str) -> Option<String> {
+    let start = html.find("<title>")? + "<title>".len();
+    let end = start + html[start..].find("</title>")?;
+    let title = html[start..end].trim();
+    let name = title.split(" — ").next()?.trim();
+    let name = name
+        .replace("&#x27;", "'")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&quot;", "\"")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&");
+    (!name.is_empty() && name.len() <= 120 && !name.contains("Aion2.gg")).then_some(name)
+}
+
+#[cfg(feature = "desktop")]
+fn name_key(id: u32) -> String {
+    format!("dpsMeter.itemName.{id}")
+}
+
+/// Le nom français d'un objet : gardé, sinon demandé à aion2.gg.
+#[cfg(all(feature = "desktop", feature = "online"))]
+#[tauri::command]
+pub async fn a2d_item_name(app: tauri::AppHandle, id: u32) -> Result<Option<String>, String> {
+    use tauri::Manager;
+    if !(100_000_000..1_000_000_000).contains(&id) {
+        return Ok(None);
+    }
+    let state = app.try_state::<crate::app::AppState>().ok_or("no app state")?;
+    if let Some(name) = state.settings.get(&name_key(id)).filter(|n| !n.is_empty()) {
+        return Ok(Some(name));
+    }
+    // Une demande à la fois, espacées, pour ménager le site.
+    static GATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _turn = GATE.lock().await;
+    if let Some(name) = state.settings.get(&name_key(id)).filter(|n| !n.is_empty()) {
+        return Ok(Some(name));
+    }
+    let res = state
+        .http
+        .get(format!("https://aion2.gg/fr/database/items/{id}"))
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let ok = res.status().is_success();
+    let html = res.text().await.map_err(|e| e.to_string())?;
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    let name = if ok { item_name_from_page(&html) } else { None };
+    if let Some(name) = &name {
+        state.settings.set(&name_key(id), name);
+    }
+    Ok(name)
+}
+
+#[cfg(all(feature = "desktop", not(feature = "online")))]
+#[tauri::command]
+pub async fn a2d_item_name(id: u32) -> Result<Option<String>, String> {
+    let _ = id;
+    Ok(None)
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    #[test]
+    fn nom_tire_du_titre() {
+        let html = "<html><head><title>Âme : Herboriste Dracuni (lié) — Objet d&#x27;Aion 2 | Aion2.gg</title></head>";
+        assert_eq!(item_name_from_page(html).as_deref(), Some("Âme : Herboriste Dracuni (lié)"));
+        let html = "<title>Pierre d&#x27;enchantement — Objet d&#x27;Aion 2 | Aion2.gg</title>";
+        assert_eq!(item_name_from_page(html).as_deref(), Some("Pierre d'enchantement"));
+        assert_eq!(item_name_from_page("<title>Base de données | Aion2.gg</title>"), None);
+    }
+}

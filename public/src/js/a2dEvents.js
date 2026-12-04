@@ -589,7 +589,7 @@
     if (IS_MAIN) for (const t of detached()) invoke("a2d_pane_show", { tab: t, on: true })?.catch?.(() => {});
   }
 
-  window.A2dEvents = { open: () => setOpen(true), close: () => setOpen(false), toggle: () => setOpen(!open), nextOf, notify, checkAlerts, chime, detach, attach };
+  window.A2dEvents = { open: () => setOpen(true), close: () => setOpen(false), toggle: () => setOpen(!open), nextOf, notify, checkAlerts, chime, detach, attach, refresh: () => { if (open) render(); } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

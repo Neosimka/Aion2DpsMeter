@@ -29,6 +29,16 @@
   let run = readJson(RUN_KEY, null); // { id, start, end, stopped? }
   let events = [];
   let fetching = false;
+  // Noms français des objets (aion2.gg, demandés une fois puis gardés par le meter).
+  const names = new Map();
+  function nameOf(id) {
+    if (names.has(id)) return names.get(id);
+    names.set(id, null);
+    Promise.resolve(invoke("a2d_item_name", { id: Number(id) }))
+      .then((n) => { if (n) { names.set(id, n); window.A2dEvents?.refresh?.(); } })
+      .catch(() => {});
+    return null;
+  }
 
   /** Le bilan d'une session à partir du journal. */
   function tally(evs, start, end) {
@@ -119,7 +129,7 @@
       <div class="ap"><span>Pts Abyss</span><b>+${fmt(t.abyss)}</b><i>${per(t.abyss)}</i></div></div>`;
   };
   const itemList = (t) => `<div class="a2dLootH">Objets ramassés · ${t.items.reduce((s, i) => s + i.n, 0)}</div>${t.items.length
-    ? [...t.items].sort((a, b) => b.n - a.n).map((i) => `<div class="a2dLootItem"><span>Objet n° ${esc(i.id)}</span><b>×${fmt(i.n)}</b></div>`).join("")
+    ? [...t.items].sort((a, b) => b.n - a.n).map((i) => `<div class="a2dLootItem"><span title="n° ${esc(i.id)}">${esc(nameOf(i.id) || `Objet n° ${i.id}`)}</span><b>×${fmt(i.n)}</b></div>`).join("")
     : `<div class="a2dLootNote">Aucun pour l'instant.</div>`}`;
 
   function render() {
