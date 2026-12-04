@@ -384,23 +384,86 @@ fn name_key(id: u32) -> String {
     format!("dpsMeter.itemName.{id}")
 }
 
-/// Le nom français d'un objet : gardé, sinon demandé à aion2.gg.
+/// L'icône de la fiche : l'image dont le texte alternatif est le nom de
+/// l'objet, hébergée chez aion2.gg (ufs.sh).
+pub fn item_icon_from_page(html: &str, name: &str) -> Option<String> {
+    let mut rest = html;
+    while let Some(i) = rest.find("<img") {
+        rest = &rest[i + 4..];
+        let tag = &rest[..rest.find('>')?];
+        let attr = |key: &str| -> Option<String> {
+            let k = format!("{key}=\"");
+            let at = tag.find(&k)? + k.len();
+            Some(tag[at..at + tag[at..].find('"')?].replace("&amp;", "&").replace("&#x27;", "'").replace("&#39;", "'"))
+        };
+        let (Some(src), Some(alt)) = (attr("src"), attr("alt")) else { continue };
+        let host_ok = src.strip_prefix("https://").and_then(|r| r.split('/').next()).is_some_and(|h| h.ends_with(".ufs.sh"));
+        if alt.trim() == name && host_ok {
+            return Some(src);
+        }
+    }
+    None
+}
+
+static ICON_DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+pub fn init(app_data_dir: &std::path::Path) {
+    let _ = ICON_DIR.set(app_data_dir.join("item-icons"));
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            if i <= c.len() {
+                out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// L'icône gardée sur le PC, en `data:` (le meter n'affiche pas d'images
+/// d'autres sites).
+fn cached_icon(id: u32) -> Option<String> {
+    let dir = ICON_DIR.get()?;
+    for (ext, mime) in [("webp", "image/webp"), ("png", "image/png"), ("jpg", "image/jpeg")] {
+        if let Ok(bytes) = std::fs::read(dir.join(format!("{id}.{ext}"))) {
+            return Some(format!("data:{mime};base64,{}", base64(&bytes)));
+        }
+    }
+    None
+}
+
+/// Le nom français d'un objet et son icône : gardés, sinon demandés à aion2.gg.
 #[cfg(all(feature = "desktop", feature = "online"))]
 #[tauri::command]
-pub async fn a2d_item_name(app: tauri::AppHandle, id: u32) -> Result<Option<String>, String> {
+pub async fn a2d_item_name(app: tauri::AppHandle, id: u32) -> Result<Option<serde_json::Value>, String> {
     use tauri::Manager;
     if !(100_000_000..1_000_000_000).contains(&id) {
         return Ok(None);
     }
     let state = app.try_state::<crate::app::AppState>().ok_or("no app state")?;
-    if let Some(name) = state.settings.get(&name_key(id)).filter(|n| !n.is_empty()) {
-        return Ok(Some(name));
+    let icon_key = format!("dpsMeter.itemIcon.{id}");
+    let known = |state: &crate::app::AppState| {
+        let name = state.settings.get(&name_key(id)).filter(|n| !n.is_empty())?;
+        let icon = cached_icon(id);
+        // Sans icône gardée, la fiche est relue une fois (pour les noms déjà
+        // connus avant les icônes), puis plus jamais.
+        (icon.is_some() || state.settings.get(&icon_key).is_some()).then(|| serde_json::json!({ "name": name, "icon": icon }))
+    };
+    if let Some(v) = known(&state) {
+        return Ok(Some(v));
     }
     // Une demande à la fois, espacées, pour ménager le site.
     static GATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _turn = GATE.lock().await;
-    if let Some(name) = state.settings.get(&name_key(id)).filter(|n| !n.is_empty()) {
-        return Ok(Some(name));
+    if let Some(v) = known(&state) {
+        return Ok(Some(v));
     }
     let res = state
         .http
@@ -411,17 +474,38 @@ pub async fn a2d_item_name(app: tauri::AppHandle, id: u32) -> Result<Option<Stri
         .map_err(|e| e.to_string())?;
     let ok = res.status().is_success();
     let html = res.text().await.map_err(|e| e.to_string())?;
-    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
-    let name = if ok { item_name_from_page(&html) } else { None };
-    if let Some(name) = &name {
-        state.settings.set(&name_key(id), name);
+    let Some(name) = ok.then(|| item_name_from_page(&html)).flatten() else {
+        return Ok(None);
+    };
+    state.settings.set(&name_key(id), &name);
+    let mut icon = None;
+    if let (Some(src), Some(dir)) = (item_icon_from_page(&html, &name), ICON_DIR.get()) {
+        if let Ok(res) = state.http.get(&src).timeout(std::time::Duration::from_secs(10)).send().await {
+            let mime = res.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+            let ext = match mime.as_str() {
+                "image/webp" => Some("webp"),
+                "image/png" => Some("png"),
+                "image/jpeg" => Some("jpg"),
+                _ => None,
+            };
+            if let (true, Some(ext), Ok(bytes)) = (res.status().is_success(), ext, res.bytes().await) {
+                if !bytes.is_empty() && bytes.len() <= 300_000 {
+                    let _ = std::fs::create_dir_all(dir);
+                    if std::fs::write(dir.join(format!("{id}.{ext}")), &bytes).is_ok() {
+                        icon = Some(format!("data:{mime};base64,{}", base64(&bytes)));
+                    }
+                }
+            }
+        }
     }
-    Ok(name)
+    state.settings.set(&icon_key, if icon.is_some() { "1" } else { "" });
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    Ok(Some(serde_json::json!({ "name": name, "icon": icon })))
 }
 
 #[cfg(all(feature = "desktop", not(feature = "online")))]
 #[tauri::command]
-pub async fn a2d_item_name(id: u32) -> Result<Option<String>, String> {
+pub async fn a2d_item_name(id: u32) -> Result<Option<serde_json::Value>, String> {
     let _ = id;
     Ok(None)
 }
@@ -437,5 +521,16 @@ mod name_tests {
         let html = "<title>Pierre d&#x27;enchantement — Objet d&#x27;Aion 2 | Aion2.gg</title>";
         assert_eq!(item_name_from_page(html).as_deref(), Some("Pierre d'enchantement"));
         assert_eq!(item_name_from_page("<title>Base de données | Aion2.gg</title>"), None);
+    }
+
+    #[test]
+    fn icone_de_la_fiche() {
+        let html = r#"<img src="https://26z9clbm06.ufs.sh/f/logo" alt="Aion2.gg"><img alt="Âme : Herboriste Dracuni (lié)" src="https://26z9clbm06.ufs.sh/f/M3Kt"><img src="https://evil.example/x" alt="Âme : Herboriste Dracuni (lié)">"#;
+        assert_eq!(item_icon_from_page(html, "Âme : Herboriste Dracuni (lié)").as_deref(), Some("https://26z9clbm06.ufs.sh/f/M3Kt"));
+        let html = r#"<img src="https://evil.example/x" alt="Kina">"#;
+        assert_eq!(item_icon_from_page(html, "Kina"), None);
+        assert_eq!(base64(b"Man"), "TWFu");
+        assert_eq!(base64(b"Ma"), "TWE=");
+        assert_eq!(base64(b"M"), "TQ==");
     }
 }
