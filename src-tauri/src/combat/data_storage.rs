@@ -1914,8 +1914,6 @@ impl DataStorage {
             inner.login_kinah = Some((kinah, at));
         } else {
             own_list(&mut inner, false);
-            let before = inner.kinah_today.or(inner.login_kinah).map(|(k, _)| k);
-            crate::a2d_loot::kinah(before, kinah, at);
             // Newer than a login's still held.
             inner.login_kinah = None;
             inner.kinah_today = Some((kinah, at));
@@ -2503,13 +2501,6 @@ impl DataStorage {
     /// A Dice Roll packet read, kept for plugins.
     pub fn note_loot_roll(&self, roll: crate::capture::loot_rolls::LootRoll) {
         let at = crate::clock::now_ms();
-        // Onglet Butin : un objet que tu gagnes aux dés.
-        if let crate::capture::loot_rolls::LootRoll::Won { item_id, player, .. } = &roll {
-            let me = self.local_player_id().and_then(|id| i32::try_from(id).ok()).and_then(|id| self.get_nickname(id));
-            if me.as_deref() == Some(player.name.as_str()) {
-                crate::a2d_loot::item(*item_id, at);
-            }
-        }
         self.loot_rolls.lock().push(crate::capture::loot_rolls::LootRollEvent { at, roll });
     }
 

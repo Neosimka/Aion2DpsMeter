@@ -3,16 +3,16 @@
 // rapportent les monstres qu'il tue : monstres, kinah, Points Abyssaux et
 // objets gagnés aux dés (journal : src-tauri/src/a2d_loot.rs).
 //
-// Seul le butin des monstres compte : un gain de kinah n'est retenu que s'il
-// arrive dans la minute qui suit la mort d'un monstre (le temps d'aller
-// ramasser), des Points Abyssaux dans les 15 s. Quêtes, ventes et échanges,
-// loin d'un kill, sont laissés de côté.
+// Seul le butin des monstres compte : le jeu dit pourquoi le kinah et chaque
+// objet entrent dans le sac (ramassé, gagné en combat, aux dés…), et le meter
+// ne garde que ces raisons-là : quêtes, ventes, courtier et échanges sont
+// exclus. Les Points Abyssaux ne disent pas d'où ils viennent : ils comptent
+// s'ils arrivent dans les 15 s qui suivent la mort d'un monstre.
 (() => {
   if (window.A2_VIEW && window.A2_VIEW !== "main" && window.A2_VIEW !== "pane") return;
   const invoke = (cmd, args) => window.__TAURI__?.core?.invoke?.(cmd, args);
   const IS_PANE = window.A2_VIEW === "pane";
   const DURATIONS = [5, 10, 15, 30, 60];
-  const KINAH_WINDOW = 60_000;
   const ABYSS_WINDOW = 15_000;
   const RUN_KEY = "a2d.loot";
   const HIST_KEY = "a2d.lootHist";
@@ -38,18 +38,21 @@
     const mob = (name) => { if (!byMob.has(name)) byMob.set(name, { name, kills: 0, kinah: 0 }); return byMob.get(name); };
     for (const k of kills) mob(k.name || `Monstre ${k.code}`).kills += 1;
     let kinah = 0, abyss = 0;
-    const items = [];
-    for (const e of inRun) {
-      if (e.type === "item") { items.push(e); continue; }
-      if (e.type !== "kinah" && e.type !== "abyss") continue;
-      const win = e.type === "kinah" ? KINAH_WINDOW : ABYSS_WINDOW;
-      let last = null;
-      for (const k of kills) { if (k.at <= e.at + 1000) last = k; else break; }
-      if (!last || e.at - last.at > win) continue;
-      if (e.type === "kinah") { kinah += e.gain; mob(last.name || `Monstre ${last.code}`).kinah += e.gain; } else abyss += e.gain;
-    }
     const counted = new Map();
-    for (const it of items) counted.set(it.itemId, (counted.get(it.itemId) || 0) + 1);
+    const lastKill = (at) => { let last = null; for (const k of kills) { if (k.at <= at + 1000) last = k; else break; } return last; };
+    for (const e of inRun) {
+      if (e.type === "item") { counted.set(e.itemId, (counted.get(e.itemId) || 0) + (e.count || 1)); continue; }
+      if (e.type === "kinah") {
+        // Déjà trié par le jeu : du kinah ramassé ou gagné en combat.
+        kinah += e.gain;
+        const last = lastKill(e.at);
+        if (last) mob(last.name || `Monstre ${last.code}`).kinah += e.gain;
+        continue;
+      }
+      if (e.type !== "abyss") continue;
+      const last = lastKill(e.at);
+      if (last && e.at - last.at <= ABYSS_WINDOW) abyss += e.gain;
+    }
     const top = [...byMob.values()].sort((a, b) => b.kinah - a.kinah || b.kills - a.kills)[0] || null;
     return { kills: kills.length, kinah, abyss, items: [...counted.entries()].map(([id, n]) => ({ id, n })), top };
   }
@@ -102,7 +105,7 @@
     else if (what === "reset") { run = null; events = []; writeJson(RUN_KEY, null); }
     else if (what === "copy" && run?.result) {
       const t = run.result, mins = Math.round((run.end - run.start) / 60000);
-      const text = `Butin ${mins} min (${hhmm(run.start)} → ${hhmm(run.end)}) : ${t.kills} monstres, +${fmt(t.kinah)} kinah, +${fmt(t.abyss)} Points Abyssaux${t.items.length ? `, ${t.items.reduce((s, i) => s + i.n, 0)} objet(s) aux dés` : ""}${t.top ? `. Top : ${t.top.name} (${t.top.kills} tués, ${fmt(t.top.kinah)} kinah)` : ""}.`;
+      const text = `Butin ${mins} min (${hhmm(run.start)} → ${hhmm(run.end)}) : ${t.kills} monstres, +${fmt(t.kinah)} kinah, +${fmt(t.abyss)} Points Abyssaux${t.items.length ? `, ${t.items.reduce((s, i) => s + i.n, 0)} objet(s)` : ""}${t.top ? `. Top : ${t.top.name} (${t.top.kills} tués, ${fmt(t.top.kinah)} kinah)` : ""}.`;
       navigator.clipboard?.writeText(text).catch(() => {});
       window.A2dEvents?.notify?.({ title: "Résumé copié", detail: text });
     }
@@ -119,9 +122,9 @@
       <div class="kin"><span>Kinah</span><b>+${fmt(t.kinah)}</b><i>${per(t.kinah)}</i></div>
       <div class="ap"><span>Pts Abyss</span><b>+${fmt(t.abyss)}</b><i>${per(t.abyss)}</i></div></div>`;
   };
-  const itemList = (t) => `<div class="a2dLootH">Objets gagnés aux dés · ${t.items.reduce((s, i) => s + i.n, 0)}</div>${t.items.length
-    ? t.items.map((i) => `<div class="a2dLootItem"><span>Objet n° ${esc(i.id)}</span><b>×${i.n}</b></div>`).join("")
-    : `<div class="a2dLootNote">Aucun pour l'instant. Les objets ramassés au sol arriveront dans une prochaine version.</div>`}`;
+  const itemList = (t) => `<div class="a2dLootH">Objets ramassés · ${t.items.reduce((s, i) => s + i.n, 0)}</div>${t.items.length
+    ? [...t.items].sort((a, b) => b.n - a.n).map((i) => `<div class="a2dLootItem"><span>Objet n° ${esc(i.id)}</span><b>×${fmt(i.n)}</b></div>`).join("")
+    : `<div class="a2dLootNote">Aucun pour l'instant.</div>`}`;
 
   function render() {
     const now = Date.now();

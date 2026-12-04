@@ -1,12 +1,28 @@
 //! Aion2DpsMeter : onglet Butin. Pendant un timer lancé par le joueur, le
 //! meter compte ce que rapportent les monstres qu'il tue : les monstres
-//! eux-mêmes (mort d'une cible qu'il a frappée), le kinah gagné (chaque gain
-//! `a6 ff` du compteur de kinah du jour), les Points Abyssaux gagnés (chaque
-//! nouveau total `ab ff`) et les objets qu'il gagne aux dés (`28 57`).
+//! eux-mêmes (mort d'une cible qu'il a frappée), le kinah et les objets
+//! ramassés sur eux, et les Points Abyssaux gagnés.
 //!
-//! Ici, seulement le journal de ces gains, horodatés ; le tri (un gain ne
-//! compte que s'il suit la mort d'un monstre de près) se fait dans
-//! l'onglet (public/src/js/a2dLoot.js).
+//! Le jeu dit pourquoi un objet entre dans le sac. Chaque changement du sac
+//! arrive en `1b 56` (ItemModificationList), une liste de :
+//!
+//! ```text
+//! <count varint> puis count x :
+//!   <type u8: 0 ajout, 1 mise à jour, 2 retrait> <flags u8>
+//!   <instance u64> <item u32> <quantité u64> <conteneur u8> <case u32>
+//!   <verrouillé u8> <fabricant: longueur varint + UTF-8> <expiration u64>
+//!   [si flags & 1 : le détail d'un équipement]
+//!   <raison d'ajout u8> <raison de retrait u8> <raison de mise à jour u8>
+//! ```
+//!
+//! Le kinah est un objet comme les autres (930100031, la quantité est le
+//! kinah en poche). Lu le 2026-10-23 (capture de Nullception) : kinah 30151
+//! puis 30359 avec la raison d'ajout 11 (gain en combat), en même temps que
+//! le compteur `a6 ff` passait de 7443 à 7651 ; deux objets ramassés, ajoutés
+//! avec la raison 5 (butin ramassé). Raisons d'après le schéma du protocole
+//! de Questlog : 5 butin ramassé, 11 et 12 gains en combat, 43 butin de
+//! groupe, 77 distribution aux dés, 82 monstre tué ; une quête est 24, une
+//! vente au marchand 20, le courtier 28 à 30, un échange 45.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -20,13 +36,13 @@ const MAX_EVENTS: usize = 20_000;
 pub enum LootEvent {
     /// Un monstre que tu as frappé vient de mourir.
     Kill { at: i64, code: i32 },
-    /// Kinah gagné.
+    /// Kinah gagné sur un monstre.
     Kinah { at: i64, gain: u64 },
     /// Points Abyssaux gagnés.
     Abyss { at: i64, gain: u64 },
-    /// Un objet gagné aux dés.
+    /// Un objet ramassé sur un monstre (ou gagné aux dés).
     #[serde(rename_all = "camelCase")]
-    Item { at: i64, item_id: u32 },
+    Item { at: i64, item_id: u32, count: u64 },
 }
 
 impl LootEvent {
@@ -37,12 +53,19 @@ impl LootEvent {
     }
 }
 
+/// Le kinah, objet du sac.
+pub const KINAH_ITEM: u32 = 930_100_031;
+/// Raisons d'ajout d'un objet qui viennent d'un monstre.
+const FARM_REASONS: [u8; 6] = [5, 11, 12, 43, 77, 82];
+
 struct Log {
     events: VecDeque<LootEvent>,
     abyss_total: Option<u64>,
+    /// Quantité connue de chaque pile du sac (par instance).
+    stacks: std::collections::BTreeMap<u64, u64>,
 }
 
-static LOG: Mutex<Log> = Mutex::new(Log { events: VecDeque::new(), abyss_total: None });
+static LOG: Mutex<Log> = Mutex::new(Log { events: VecDeque::new(), abyss_total: None, stacks: std::collections::BTreeMap::new() });
 
 fn push(e: LootEvent) {
     if let Ok(mut log) = LOG.lock() {
@@ -57,13 +80,177 @@ pub fn kill(code: i32, at: i64) {
     push(LootEvent::Kill { at, code });
 }
 
-/// Le kinah du jour passe de `before` à `now` : le gain (après la
-/// réinitialisation quotidienne, le compteur repart de 0).
-pub fn kinah(before: Option<u64>, now: u64, at: i64) {
-    let Some(before) = before else { return };
-    let gain = if now >= before { now - before } else { now };
-    if gain > 0 && gain <= 1_000_000 {
-        push(LootEvent::Kinah { at, gain });
+/// Une pile du sac, comme le jeu l'envoie.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemChange {
+    pub kind: u8,
+    pub instance: u64,
+    pub item: u32,
+    pub count: u64,
+    pub increase: u8,
+}
+
+struct Reader<'a> {
+    b: &'a [u8],
+    p: usize,
+}
+
+impl Reader<'_> {
+    fn take(&mut self, n: usize) -> Option<&[u8]> {
+        let s = self.b.get(self.p..self.p.checked_add(n)?)?;
+        self.p += n;
+        Some(s)
+    }
+    fn u8(&mut self) -> Option<u8> {
+        self.take(1).map(|s| s[0])
+    }
+    fn u32(&mut self) -> Option<u32> {
+        self.take(4).map(|s| u32::from_le_bytes(s.try_into().unwrap_or_default()))
+    }
+    fn u64(&mut self) -> Option<u64> {
+        self.take(8).map(|s| u64::from_le_bytes(s.try_into().unwrap_or_default()))
+    }
+    fn varint(&mut self) -> Option<u32> {
+        let mut v: u32 = 0;
+        for shift in (0..35).step_by(7) {
+            let x = self.u8()?;
+            v |= u32::from(x & 0x7f) << shift;
+            if x & 0x80 == 0 {
+                return Some(v);
+            }
+        }
+        None
+    }
+    /// Une liste de `n` éléments de `size` octets.
+    fn skip_list(&mut self, size: usize) -> Option<()> {
+        let n = self.varint()? as usize;
+        if n > 64 {
+            return None;
+        }
+        self.take(n * size).map(|_| ())
+    }
+    /// Une pile (Si de Questlog, sans le booléen d'expiration fixe absent du
+    /// jeu actuel).
+    fn stack(&mut self) -> Option<(u8, u64, u32, u64)> {
+        let flags = self.u8()?;
+        let instance = self.u64()?;
+        let item = self.u32()?;
+        let count = self.u64()?;
+        let _container = self.u8()?;
+        let _slot = self.u32()?;
+        let _locked = self.u8()?;
+        let maker = self.varint()? as usize;
+        if maker > 64 {
+            return None;
+        }
+        self.take(maker)?;
+        let _expire = self.u64()?;
+        if flags & 1 != 0 {
+            // Le détail d'un équipement : enchantement, niveau, pierres, stats.
+            self.take(1 + 4 + 4 + 1 + 4 + 4 + 1 + 1)?;
+            self.skip_list(7)?;
+            self.take(8 + 1)?;
+            self.skip_list(4)?;
+            for size in [6, 6, 6, 5, 5, 6, 5] {
+                self.skip_list(size)?;
+            }
+            self.take(1)?;
+        }
+        Some((flags, instance, item, count))
+    }
+}
+
+/// Un `1b 56` : les piles du sac qui changent, avec la raison d'ajout.
+pub fn parse_item_changes(packet: &[u8]) -> Option<Vec<ItemChange>> {
+    let li = crate::capture::stream_processor::read_varint(packet, 0);
+    if li.length <= 0 {
+        return None;
+    }
+    let start = li.length as usize;
+    if packet.get(start..start + 2)? != [0x1b, 0x56] {
+        return None;
+    }
+    let mut r = Reader { b: packet, p: start + 2 };
+    let n = r.varint()? as usize;
+    if n == 0 || n > 200 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        let kind = r.u8()?;
+        let (_, instance, item, count) = r.stack()?;
+        let increase = r.u8()?;
+        let _decrease = r.u8()?;
+        let _update = r.u8()?;
+        if kind > 2 || increase > 120 || count > 1_000_000_000_000 {
+            return None;
+        }
+        out.push(ItemChange { kind, instance, item, count, increase });
+    }
+    (r.p == packet.len()).then_some(out)
+}
+
+/// Les changements du sac : le kinah et les objets venus d'un monstre.
+pub fn item_changes(changes: &[ItemChange], at: i64) {
+    let mut gains = Vec::new();
+    if let Ok(mut log) = LOG.lock() {
+        for c in changes {
+            let before = log.stacks.get(&c.instance).copied();
+            if c.kind == 2 {
+                log.stacks.remove(&c.instance);
+                continue;
+            }
+            log.stacks.insert(c.instance, c.count);
+            let gain = match (c.kind, before) {
+                (0, _) => c.count,
+                (_, Some(b)) if c.count > b => c.count - b,
+                _ => 0,
+            };
+            if gain == 0 || !FARM_REASONS.contains(&c.increase) {
+                continue;
+            }
+            gains.push(if c.item == KINAH_ITEM {
+                LootEvent::Kinah { at, gain }
+            } else {
+                LootEvent::Item { at, item_id: c.item, count: gain }
+            });
+        }
+    }
+    for g in gains {
+        push(g);
+    }
+}
+
+/// Le sac entier (à la connexion, `11 56`) : la quantité de chaque pile, pour
+/// les gains qui suivront.
+pub fn parse_inventory(packet: &[u8]) -> Option<Vec<(u64, u64)>> {
+    let li = crate::capture::stream_processor::read_varint(packet, 0);
+    if li.length <= 0 {
+        return None;
+    }
+    let start = li.length as usize;
+    if packet.get(start..start + 2)? != [0x11, 0x56] {
+        return None;
+    }
+    let mut r = Reader { b: packet, p: start + 2 };
+    let _result = r.take(2)?;
+    let n = r.varint()? as usize;
+    if n > 2000 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (_, instance, _, count) = r.stack()?;
+        out.push((instance, count));
+    }
+    Some(out)
+}
+
+pub fn inventory(stacks: &[(u64, u64)]) {
+    if let Ok(mut log) = LOG.lock() {
+        for &(instance, count) in stacks {
+            log.stacks.insert(instance, count);
+        }
     }
 }
 
@@ -75,10 +262,6 @@ pub fn abyss_total(total: u64, at: i64) {
             push(LootEvent::Abyss { at, gain: total - before });
         }
     }
-}
-
-pub fn item(item_id: u32, at: i64) {
-    push(LootEvent::Item { at, item_id });
 }
 
 /// Les gains depuis `since` (unix ms).
@@ -109,20 +292,63 @@ pub fn a2d_loot_since(app: tauri::AppHandle, since: i64) -> serde_json::Value {
 mod tests {
     use super::*;
 
+    fn hex(s: &str) -> Vec<u8> {
+        (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+    }
+
+    /// Une pile `1b 56` : type, instance, objet, quantité, raisons.
+    fn change(kind: u8, instance: u64, item: u32, count: u64, increase: u8, decrease: u8) -> Vec<u8> {
+        let mut b = vec![kind, 0];
+        b.extend(instance.to_le_bytes());
+        b.extend(item.to_le_bytes());
+        b.extend(count.to_le_bytes());
+        b.extend([1, 0x27, 0, 0, 0, 0, 0]);
+        b.extend(0u64.to_le_bytes());
+        b.extend([increase, decrease, 0]);
+        b
+    }
+    fn packet(changes: &[Vec<u8>]) -> Vec<u8> {
+        let mut body = vec![0x1b, 0x56, changes.len() as u8];
+        for c in changes {
+            body.extend(c);
+        }
+        let mut p = vec![(body.len() + 1) as u8];
+        p.extend(body);
+        p
+    }
+
     #[test]
-    fn gains_de_kinah_et_de_points_abyssaux() {
+    fn un_paquet_reel_du_jeu() {
+        // 2026-11-22, raid : une potion utilisée en combat (raison de retrait 22).
+        let p = hex("2c1b5601010016c2140000d4000021f4cb1faf5b000000000000012700000000000000000000000000001600");
+        let got = parse_item_changes(&p).unwrap();
+        assert_eq!(got, vec![ItemChange { kind: 1, instance: 0xd400_0014_c216, item: 533_460_001, count: 23_471, increase: 0 }]);
+    }
+
+    #[test]
+    fn seul_le_butin_des_monstres_compte() {
+        let t0 = 9_100_000_000_000;
+        inventory(&[(7, 30_151), (8, 10)]);
+        // Kinah sur un monstre (11), objet ramassé (5), une quête (24), une vente (20).
+        item_changes(&parse_item_changes(&packet(&[change(1, 7, KINAH_ITEM, 30_359, 11, 0)])).unwrap(), t0);
+        item_changes(&parse_item_changes(&packet(&[change(0, 9, 534_660_134, 2, 5, 0)])).unwrap(), t0 + 1);
+        item_changes(&parse_item_changes(&packet(&[change(1, 7, KINAH_ITEM, 40_359, 24, 0)])).unwrap(), t0 + 2);
+        item_changes(&parse_item_changes(&packet(&[change(1, 7, KINAH_ITEM, 45_000, 20, 0)])).unwrap(), t0 + 3);
+        item_changes(&parse_item_changes(&packet(&[change(1, 8, 111, 12, 24, 0)])).unwrap(), t0 + 4);
+        let got: Vec<String> = since(t0).iter().map(|e| format!("{e:?}")).collect();
+        assert_eq!(got, vec![
+            format!("{:?}", LootEvent::Kinah { at: t0, gain: 208 }),
+            format!("{:?}", LootEvent::Item { at: t0 + 1, item_id: 534_660_134, count: 2 }),
+        ]);
+    }
+
+    #[test]
+    fn gains_de_points_abyssaux() {
         let t0 = 9_000_000_000_000;
-        kinah(None, 500, t0); // le premier relevé n'est pas un gain
-        kinah(Some(500), 1_017, t0 + 1);
-        kinah(Some(990_000), 300, t0 + 2); // après la réinitialisation
         abyss_total(1_000, t0 + 3);
         abyss_total(1_913, t0 + 4);
         abyss_total(1_913, t0 + 5);
-        let got: Vec<String> = since(t0).iter().map(|e| format!("{e:?}")).collect();
-        assert_eq!(got, vec![
-            format!("{:?}", LootEvent::Kinah { at: t0 + 1, gain: 517 }),
-            format!("{:?}", LootEvent::Kinah { at: t0 + 2, gain: 300 }),
-            format!("{:?}", LootEvent::Abyss { at: t0 + 4, gain: 913 }),
-        ]);
+        let got: Vec<String> = since(t0).iter().filter(|e| matches!(e, LootEvent::Abyss { .. })).map(|e| format!("{e:?}")).collect();
+        assert_eq!(got, vec![format!("{:?}", LootEvent::Abyss { at: t0 + 4, gain: 913 })]);
     }
 }

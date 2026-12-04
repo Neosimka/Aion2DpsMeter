@@ -350,6 +350,13 @@ impl StreamProcessor {
         if let Some(market) = crate::capture::black_market::parse(packet) {
             self.data_storage.note_black_market(market);
         }
+        // Onglet Butin : ce qui entre dans le sac, et pourquoi (`1b 56`), et le
+        // sac entier à la connexion (`11 56`).
+        if let Some(changes) = crate::a2d_loot::parse_item_changes(packet) {
+            crate::a2d_loot::item_changes(&changes, self.override_timestamp.unwrap_or_else(crate::clock::now_ms));
+        } else if let Some(stacks) = crate::a2d_loot::parse_inventory(packet) {
+            crate::a2d_loot::inventory(&stacks);
+        }
         // Dice Roll loot: an item rolled for, each roll, and who won it.
         if let Some(roll) = crate::capture::loot_rolls::parse(packet) {
             self.data_storage.note_loot_roll(roll);
