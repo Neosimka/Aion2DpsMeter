@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.44",
+      "date": "2026-12-04",
+      "notes": {
+        "fr": "**Butin : noms des objets en français**\n- Les objets ramassés s'affichent avec leur nom français (source : aion2.gg). Chaque objet n'est demandé qu'une fois, puis son nom reste enregistré sur ton PC. En attendant la réponse, il reste affiché « Objet n° … ».",
+        "en": "**Butin : noms des objets en français**\n- Les objets ramassés s'affichent avec leur nom français (source : aion2.gg). Chaque objet n'est demandé qu'une fois, puis son nom reste enregistré sur ton PC. En attendant la réponse, il reste affiché « Objet n° … »."
+      }
+    },
+    {
       "version": "2.1.43",
       "date": "2026-12-04",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Onglets détachables, tous les boss dans Boss**\n- **Détacher un onglet** : le bouton ⧉ à côté des onglets (Événements, Boss, Familiers, Tâches) ouvre l'onglet affiché dans sa propre fenêtre, toujours au-dessus du jeu. Tire-la par sa barre pour la placer, redimensionne-la ; ↩ la remet dans le meter. Elle rouvre à sa place et à sa taille au lancement, au style du meter, et laisse passer les clics quand le meter est verrouillé.\n- Les alertes sonnent toujours depuis le meter (pas en double) ; une cloche allumée dans une fenêtre détachée compte tout de suite.\n- **Boss** : Kaira, Nahma, Agro et Tamasa (Abysses, horaires fixes) passent de l'onglet Événements à l'onglet Boss, au-dessus des boss de terrain. Les alertes déjà mises restent.",
         "en": "**Onglets détachables, tous les boss dans Boss**\n- **Détacher un onglet** : le bouton ⧉ à côté des onglets (Événements, Boss, Familiers, Tâches) ouvre l'onglet affiché dans sa propre fenêtre, toujours au-dessus du jeu. Tire-la par sa barre pour la placer, redimensionne-la ; ↩ la remet dans le meter. Elle rouvre à sa place et à sa taille au lancement, au style du meter, et laisse passer les clics quand le meter est verrouillé.\n- Les alertes sonnent toujours depuis le meter (pas en double) ; une cloche allumée dans une fenêtre détachée compte tout de suite.\n- **Boss** : Kaira, Nahma, Agro et Tamasa (Abysses, horaires fixes) passent de l'onglet Événements à l'onglet Boss, au-dessus des boss de terrain. Les alertes déjà mises restent."
-      }
-    },
-    {
-      "version": "2.1.38",
-      "date": "2026-11-29",
-      "notes": {
-        "fr": "**Trois nouveaux styles d'overlay, calculateur retiré**\n- **Nouveaux styles** (Paramètres → Style de l'overlay) :\n  - **Aion** : cadre ardoise et or, ailes turquoise autour du nom du boss, barres d'éther lumineuses.\n  - **Manga** : encre noire, traits de vitesse, lignes penchées, ta ligne en rouge.\n  - **Fantasy** : grimoire en cuir et laiton, barres arcaniques du violet à l'émeraude.\n- **Calculateur de stats retiré.**",
-        "en": "**Trois nouveaux styles d'overlay, calculateur retiré**\n- **Nouveaux styles** (Paramètres → Style de l'overlay) :\n  - **Aion** : cadre ardoise et or, ailes turquoise autour du nom du boss, barres d'éther lumineuses.\n  - **Manga** : encre noire, traits de vitesse, lignes penchées, ta ligne en rouge.\n  - **Fantasy** : grimoire en cuir et laiton, barres arcaniques du violet à l'émeraude.\n- **Calculateur de stats retiré.**"
       }
     }
   ]
