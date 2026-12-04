@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.43",
+      "date": "2026-12-04",
+      "notes": {
+        "fr": "**Butin : le kinah compté, plus d'alarme**\n- Le kinah ramassé sur les monstres est bien compté (il apparaissait en « Objet n° 930100001 »).\n- Plus de carillon ni de popup à la fin du timer : le bilan s'affiche dans l'onglet.",
+        "en": "**Butin : le kinah compté, plus d'alarme**\n- Le kinah ramassé sur les monstres est bien compté (il apparaissait en « Objet n° 930100001 »).\n- Plus de carillon ni de popup à la fin du timer : le bilan s'affiche dans l'onglet."
+      }
+    },
+    {
       "version": "2.1.42",
       "date": "2026-12-04",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Trois nouveaux styles d'overlay, calculateur retiré**\n- **Nouveaux styles** (Paramètres → Style de l'overlay) :\n  - **Aion** : cadre ardoise et or, ailes turquoise autour du nom du boss, barres d'éther lumineuses.\n  - **Manga** : encre noire, traits de vitesse, lignes penchées, ta ligne en rouge.\n  - **Fantasy** : grimoire en cuir et laiton, barres arcaniques du violet à l'émeraude.\n- **Calculateur de stats retiré.**",
         "en": "**Trois nouveaux styles d'overlay, calculateur retiré**\n- **Nouveaux styles** (Paramètres → Style de l'overlay) :\n  - **Aion** : cadre ardoise et or, ailes turquoise autour du nom du boss, barres d'éther lumineuses.\n  - **Manga** : encre noire, traits de vitesse, lignes penchées, ta ligne en rouge.\n  - **Fantasy** : grimoire en cuir et laiton, barres arcaniques du violet à l'émeraude.\n- **Calculateur de stats retiré.**"
-      }
-    },
-    {
-      "version": "2.1.37",
-      "date": "2026-11-29",
-      "notes": {
-        "fr": "**Comparer deux joueurs, 24 joueurs, % des PV du boss**\n- **Comparer** (combat de l'historique → Détail → bouton Comparer) : deux joueurs côte à côte (toi et le meilleur de ta classe au départ), qui est devant et de combien, et pourquoi : temps actif, coups par seconde, dégâts par coup, taux (critique, dos, parfait, multi-coups), morts et compétences en cause. Repris d'A2Tools 2.1.5.\n- **Détail jusqu'à 24 joueurs**, 10 affichés par défaut dans le meter.\n- **Historique** : Réglages → Avancé → nombre de combats gardés (500 par défaut, ou 1 000, 2 000, 5 000, sans limite).\n- **% des PV du boss** : contre un boss, le % de chaque joueur est sa part des PV totaux du boss (comme Daevas Power Suite). Réglable dans Apparence ; hors boss, rien ne change.",
-        "en": "**Comparer deux joueurs, 24 joueurs, % des PV du boss**\n- **Comparer** (combat de l'historique → Détail → bouton Comparer) : deux joueurs côte à côte (toi et le meilleur de ta classe au départ), qui est devant et de combien, et pourquoi : temps actif, coups par seconde, dégâts par coup, taux (critique, dos, parfait, multi-coups), morts et compétences en cause. Repris d'A2Tools 2.1.5.\n- **Détail jusqu'à 24 joueurs**, 10 affichés par défaut dans le meter.\n- **Historique** : Réglages → Avancé → nombre de combats gardés (500 par défaut, ou 1 000, 2 000, 5 000, sans limite).\n- **% des PV du boss** : contre un boss, le % de chaque joueur est sa part des PV totaux du boss (comme Daevas Power Suite). Réglable dans Apparence ; hors boss, rien ne change."
       }
     }
   ]
