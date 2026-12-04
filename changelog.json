@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.45",
+      "date": "2026-12-04",
+      "notes": {
+        "fr": "**Butin : icônes des objets**\n- Chaque objet ramassé s'affiche avec son icône (source : aion2.gg), téléchargée une seule fois et gardée sur ton PC.",
+        "en": "**Butin : icônes des objets**\n- Chaque objet ramassé s'affiche avec son icône (source : aion2.gg), téléchargée une seule fois et gardée sur ton PC."
+      }
+    },
+    {
       "version": "2.1.44",
       "date": "2026-12-04",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Correctif des onglets détachés**\n- Dans une fenêtre détachée, les longues listes (boss, familiers) s'écrasaient les unes sur les autres : chaque ligne garde maintenant sa hauteur et la liste défile.",
         "en": "**Correctif des onglets détachés**\n- Dans une fenêtre détachée, les longues listes (boss, familiers) s'écrasaient les unes sur les autres : chaque ligne garde maintenant sa hauteur et la liste défile."
-      }
-    },
-    {
-      "version": "2.1.39",
-      "date": "2026-11-29",
-      "notes": {
-        "fr": "**Onglets détachables, tous les boss dans Boss**\n- **Détacher un onglet** : le bouton ⧉ à côté des onglets (Événements, Boss, Familiers, Tâches) ouvre l'onglet affiché dans sa propre fenêtre, toujours au-dessus du jeu. Tire-la par sa barre pour la placer, redimensionne-la ; ↩ la remet dans le meter. Elle rouvre à sa place et à sa taille au lancement, au style du meter, et laisse passer les clics quand le meter est verrouillé.\n- Les alertes sonnent toujours depuis le meter (pas en double) ; une cloche allumée dans une fenêtre détachée compte tout de suite.\n- **Boss** : Kaira, Nahma, Agro et Tamasa (Abysses, horaires fixes) passent de l'onglet Événements à l'onglet Boss, au-dessus des boss de terrain. Les alertes déjà mises restent.",
-        "en": "**Onglets détachables, tous les boss dans Boss**\n- **Détacher un onglet** : le bouton ⧉ à côté des onglets (Événements, Boss, Familiers, Tâches) ouvre l'onglet affiché dans sa propre fenêtre, toujours au-dessus du jeu. Tire-la par sa barre pour la placer, redimensionne-la ; ↩ la remet dans le meter. Elle rouvre à sa place et à sa taille au lancement, au style du meter, et laisse passer les clics quand le meter est verrouillé.\n- Les alertes sonnent toujours depuis le meter (pas en double) ; une cloche allumée dans une fenêtre détachée compte tout de suite.\n- **Boss** : Kaira, Nahma, Agro et Tamasa (Abysses, horaires fixes) passent de l'onglet Événements à l'onglet Boss, au-dessus des boss de terrain. Les alertes déjà mises restent."
       }
     }
   ]
