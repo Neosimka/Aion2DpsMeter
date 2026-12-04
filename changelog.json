@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.42",
+      "date": "2026-12-04",
+      "notes": {
+        "fr": "**Butin : seul le farm de monstres compte**\n- Le meter lit maintenant ce qui entre dans ton sac et pourquoi : le kinah et les objets ne comptent que s'ils viennent d'un monstre (ramassé, gagné en combat, aux dés). Quêtes, ventes au marchand, courtier et échanges sont exclus.\n- Les **objets ramassés** sont comptés avec leur quantité (les noms des objets arriveront plus tard).\n- Les Points Abyssaux comptent s'ils arrivent dans les 15 s qui suivent la mort d'un monstre.",
+        "en": "**Butin : seul le farm de monstres compte**\n- Le meter lit maintenant ce qui entre dans ton sac et pourquoi : le kinah et les objets ne comptent que s'ils viennent d'un monstre (ramassé, gagné en combat, aux dés). Quêtes, ventes au marchand, courtier et échanges sont exclus.\n- Les **objets ramassés** sont comptés avec leur quantité (les noms des objets arriveront plus tard).\n- Les Points Abyssaux comptent s'ils arrivent dans les 15 s qui suivent la mort d'un monstre."
+      }
+    },
+    {
       "version": "2.1.41",
       "date": "2026-12-04",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Comparer deux joueurs, 24 joueurs, % des PV du boss**\n- **Comparer** (combat de l'historique → Détail → bouton Comparer) : deux joueurs côte à côte (toi et le meilleur de ta classe au départ), qui est devant et de combien, et pourquoi : temps actif, coups par seconde, dégâts par coup, taux (critique, dos, parfait, multi-coups), morts et compétences en cause. Repris d'A2Tools 2.1.5.\n- **Détail jusqu'à 24 joueurs**, 10 affichés par défaut dans le meter.\n- **Historique** : Réglages → Avancé → nombre de combats gardés (500 par défaut, ou 1 000, 2 000, 5 000, sans limite).\n- **% des PV du boss** : contre un boss, le % de chaque joueur est sa part des PV totaux du boss (comme Daevas Power Suite). Réglable dans Apparence ; hors boss, rien ne change.",
         "en": "**Comparer deux joueurs, 24 joueurs, % des PV du boss**\n- **Comparer** (combat de l'historique → Détail → bouton Comparer) : deux joueurs côte à côte (toi et le meilleur de ta classe au départ), qui est devant et de combien, et pourquoi : temps actif, coups par seconde, dégâts par coup, taux (critique, dos, parfait, multi-coups), morts et compétences en cause. Repris d'A2Tools 2.1.5.\n- **Détail jusqu'à 24 joueurs**, 10 affichés par défaut dans le meter.\n- **Historique** : Réglages → Avancé → nombre de combats gardés (500 par défaut, ou 1 000, 2 000, 5 000, sans limite).\n- **% des PV du boss** : contre un boss, le % de chaque joueur est sa part des PV totaux du boss (comme Daevas Power Suite). Réglable dans Apparence ; hors boss, rien ne change."
-      }
-    },
-    {
-      "version": "2.1.36",
-      "date": "2026-11-27",
-      "notes": {
-        "fr": "**Guide de boss retiré**\n- Le guide de boss en direct (Ludra éternel, Rahu, Ketu, Réacteur) est retiré : plus de ligne de mécaniques ni de bandeaux sous la barre du boss, plus de réglage, plus de fichier bossguide.log.\n- La barre du boss, le record et l'enrage restent comme avant.",
-        "en": "**Guide de boss retiré**\n- Le guide de boss en direct (Ludra éternel, Rahu, Ketu, Réacteur) est retiré : plus de ligne de mécaniques ni de bandeaux sous la barre du boss, plus de réglage, plus de fichier bossguide.log.\n- La barre du boss, le record et l'enrage restent comme avant."
       }
     }
   ]
