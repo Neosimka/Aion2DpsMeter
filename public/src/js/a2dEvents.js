@@ -40,8 +40,8 @@
   // Fenêtre d'un onglet détaché (a2d-pane.html) : cet onglet seulement.
   const PANE = window.A2_VIEW === "pane" ? window.A2D_PANE_TAB : null;
   const IS_MAIN = !PANE && (window.A2_VIEW === undefined || window.A2_VIEW === "main");
-  const TABS = ["events", "bosses", "pets", "tasks"];
-  let tab = PANE || (["bosses", "pets", "tasks"].includes(store.get(TAB_KEY)) ? store.get(TAB_KEY) : "events");
+  const TABS = ["events", "bosses", "pets", "tasks", "loot"];
+  let tab = PANE || (["bosses", "pets", "tasks", "loot"].includes(store.get(TAB_KEY)) ? store.get(TAB_KEY) : "events");
 
   // ---------- onglets détachés ----------
   // La liste vit dans localStorage, partagé par le meter et les fenêtres détachées.
@@ -292,10 +292,12 @@
       }
     }
     el.querySelectorAll(".a2dEvTab").forEach((b) => b.classList.toggle("isActive", b.dataset.tab === tab));
-    el.classList.toggle("isPets", tab === "pets" || tab === "tasks");
+    el.querySelector('.a2dEvTab[data-tab="loot"]')?.classList.toggle("isRunning", !!window.A2dLoot?.running?.());
+    el.classList.toggle("isPets", tab === "pets" || tab === "tasks" || tab === "loot");
     el.querySelector(".a2dEvList").innerHTML = tab === "bosses" ? renderBosses(now)
       : tab === "pets" ? (window.A2dPets?.render?.() ?? "")
-      : tab === "tasks" ? (window.A2dTasks?.render?.() ?? "") : renderEvents(now);
+      : tab === "tasks" ? (window.A2dTasks?.render?.() ?? "")
+      : tab === "loot" ? (window.A2dLoot?.render?.() ?? "") : renderEvents(now);
     const foot = el.querySelector(".a2dEvFoot");
     if (foot && !foot.dataset.ready) {
       foot.dataset.ready = "1";
@@ -517,6 +519,8 @@
       if (bs) { setShift(shift + Number(bs.dataset.bossShift)); render(); return; }
       const tk = e.target.closest("[data-task]");
       if (tk) { window.A2dTasks?.toggle?.(tk.dataset.task); render(); return; }
+      const lt = e.target.closest("[data-loot]");
+      if (lt) { window.A2dLoot?.action?.(lt.dataset.loot, lt.dataset); render(); return; }
       const pv = e.target.closest("[data-pet-view]");
       if (pv) { window.A2dPets?.setView?.(pv.dataset.petView); render(); return; }
       const pc = e.target.closest("[data-pet-capture]");

@@ -1,0 +1,163 @@
+// Aion2DpsMeter : onglet Butin du panneau Événements. Le joueur lance un timer
+// (5, 10, 15, 30 ou 60 min) ; pendant ce temps, le meter compte ce que
+// rapportent les monstres qu'il tue : monstres, kinah, Points Abyssaux et
+// objets gagnés aux dés (journal : src-tauri/src/a2d_loot.rs).
+//
+// Seul le butin des monstres compte : un gain de kinah n'est retenu que s'il
+// arrive dans la minute qui suit la mort d'un monstre (le temps d'aller
+// ramasser), des Points Abyssaux dans les 15 s. Quêtes, ventes et échanges,
+// loin d'un kill, sont laissés de côté.
+(() => {
+  if (window.A2_VIEW && window.A2_VIEW !== "main" && window.A2_VIEW !== "pane") return;
+  const invoke = (cmd, args) => window.__TAURI__?.core?.invoke?.(cmd, args);
+  const IS_PANE = window.A2_VIEW === "pane";
+  const DURATIONS = [5, 10, 15, 30, 60];
+  const KINAH_WINDOW = 60_000;
+  const ABYSS_WINDOW = 15_000;
+  const RUN_KEY = "a2d.loot";
+  const HIST_KEY = "a2d.lootHist";
+  const DUR_KEY = "a2d.lootDur";
+
+  const readJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v ?? d; } catch { return d; } };
+  const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => Math.round(n).toLocaleString("fr-FR");
+  const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const hhmm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+  let dur = DURATIONS.includes(Number(readJson(DUR_KEY, 5))) ? Number(readJson(DUR_KEY, 5)) : 5;
+  let run = readJson(RUN_KEY, null); // { id, start, end, stopped? }
+  let events = [];
+  let fetching = false;
+
+  /** Le bilan d'une session à partir du journal. */
+  function tally(evs, start, end) {
+    const inRun = evs.filter((e) => e.at >= start && e.at <= end).sort((a, b) => a.at - b.at);
+    const kills = inRun.filter((e) => e.type === "kill");
+    const byMob = new Map();
+    const mob = (name) => { if (!byMob.has(name)) byMob.set(name, { name, kills: 0, kinah: 0 }); return byMob.get(name); };
+    for (const k of kills) mob(k.name || `Monstre ${k.code}`).kills += 1;
+    let kinah = 0, abyss = 0;
+    const items = [];
+    for (const e of inRun) {
+      if (e.type === "item") { items.push(e); continue; }
+      if (e.type !== "kinah" && e.type !== "abyss") continue;
+      const win = e.type === "kinah" ? KINAH_WINDOW : ABYSS_WINDOW;
+      let last = null;
+      for (const k of kills) { if (k.at <= e.at + 1000) last = k; else break; }
+      if (!last || e.at - last.at > win) continue;
+      if (e.type === "kinah") { kinah += e.gain; mob(last.name || `Monstre ${last.code}`).kinah += e.gain; } else abyss += e.gain;
+    }
+    const counted = new Map();
+    for (const it of items) counted.set(it.itemId, (counted.get(it.itemId) || 0) + 1);
+    const top = [...byMob.values()].sort((a, b) => b.kinah - a.kinah || b.kills - a.kills)[0] || null;
+    return { kills: kills.length, kinah, abyss, items: [...counted.entries()].map(([id, n]) => ({ id, n })), top };
+  }
+
+  async function poll() {
+    if (!run || fetching) return;
+    fetching = true;
+    try {
+      const r = await invoke("a2d_loot_since", { since: run.start });
+      if (r && Array.isArray(r.events)) events = r.events;
+    } catch {} finally { fetching = false; }
+    // La fin du timer est constatée par le meter (une fenêtre détachée attend).
+    if (!IS_PANE && run && !run.done && Date.now() >= run.end) finish(false);
+  }
+
+  function finish(stopped) {
+    if (!run || run.done) return;
+    const end = stopped ? Date.now() : run.end;
+    const t = tally(events, run.start, end);
+    run = { ...run, end, done: true, stopped, result: t };
+    writeJson(RUN_KEY, run);
+    record(run);
+    if (!IS_PANE && !stopped) {
+      const mins = Math.round((end - run.start) / 60000);
+      window.A2dEvents?.notify?.({ title: `Butin : ${mins} min terminées`, detail: `${t.kills} monstres · +${fmt(t.kinah)} kinah · +${fmt(t.abyss)} Pts Abyss` });
+    }
+  }
+
+  /** L'historique est tenu par le meter (une session arrêtée depuis une fenêtre détachée y entre aussi). */
+  function record(r) {
+    if (IS_PANE || !r?.done || !r.result) return;
+    const hist = readJson(HIST_KEY, []);
+    if (hist.some((h) => h.id === r.id)) return;
+    const t = r.result;
+    hist.unshift({ id: r.id, start: r.start, end: r.end, kills: t.kills, kinah: t.kinah, abyss: t.abyss, items: t.items.reduce((s, i) => s + i.n, 0) });
+    writeJson(HIST_KEY, hist.slice(0, 20));
+  }
+
+  function action(what, data = {}) {
+    const now = Date.now();
+    if (what === "dur") { dur = Number(data.lootDur) || 5; writeJson(DUR_KEY, dur); }
+    else if (what === "start" || what === "again") {
+      const minutes = what === "again" && run ? Math.round((run.end - run.start) / 60000) || dur : dur;
+      run = { id: `l${now}`, start: now, end: now + minutes * 60000 };
+      events = [];
+      writeJson(RUN_KEY, run);
+      poll();
+    } else if (what === "stop") finish(true);
+    else if (what === "plus" && run && !run.done) { run = { ...run, end: run.end + 60000 }; writeJson(RUN_KEY, run); }
+    else if (what === "reset") { run = null; events = []; writeJson(RUN_KEY, null); }
+    else if (what === "copy" && run?.result) {
+      const t = run.result, mins = Math.round((run.end - run.start) / 60000);
+      const text = `Butin ${mins} min (${hhmm(run.start)} → ${hhmm(run.end)}) : ${t.kills} monstres, +${fmt(t.kinah)} kinah, +${fmt(t.abyss)} Points Abyssaux${t.items.length ? `, ${t.items.reduce((s, i) => s + i.n, 0)} objet(s) aux dés` : ""}${t.top ? `. Top : ${t.top.name} (${t.top.kills} tués, ${fmt(t.top.kinah)} kinah)` : ""}.`;
+      navigator.clipboard?.writeText(text).catch(() => {});
+      window.A2dEvents?.notify?.({ title: "Résumé copié", detail: text });
+    }
+  }
+
+  const ring = (left, total, txt) => {
+    const c = 2 * Math.PI * 34, frac = total > 0 ? Math.max(0, Math.min(1, left / total)) : 1;
+    return `<div class="a2dLootRing"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="bg"/>${total > 0 ? `<circle cx="40" cy="40" r="34" class="fg" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - frac)).toFixed(1)}"/>` : ""}</svg><b>${txt}</b></div>`;
+  };
+  const tiles = (t, ms) => {
+    const perMin = ms > 0 ? t.kills / (ms / 60000) : 0;
+    const per = (v) => (t.kills ? `${fmt(v / t.kills)} / monstre` : "–");
+    return `<div class="a2dLootTiles"><div class="mob"><span>Monstres</span><b>${t.kills}</b><i>${perMin.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / min</i></div>
+      <div class="kin"><span>Kinah</span><b>+${fmt(t.kinah)}</b><i>${per(t.kinah)}</i></div>
+      <div class="ap"><span>Pts Abyss</span><b>+${fmt(t.abyss)}</b><i>${per(t.abyss)}</i></div></div>`;
+  };
+  const itemList = (t) => `<div class="a2dLootH">Objets gagnés aux dés · ${t.items.reduce((s, i) => s + i.n, 0)}</div>${t.items.length
+    ? t.items.map((i) => `<div class="a2dLootItem"><span>Objet n° ${esc(i.id)}</span><b>×${i.n}</b></div>`).join("")
+    : `<div class="a2dLootNote">Aucun pour l'instant. Les objets ramassés au sol arriveront dans une prochaine version.</div>`}`;
+
+  function render() {
+    const now = Date.now();
+    if (!run) {
+      const hist = readJson(HIST_KEY, []);
+      return `<li class="a2dLoot">
+        <div class="a2dLootDur">${DURATIONS.map((d) => `<button type="button" data-loot="dur" data-loot-dur="${d}" class="${d === dur ? "isOn" : ""}">${d} min</button>`).join("")}</div>
+        <div class="a2dLootClock">${ring(0, 0, clock(dur * 60000))}<div class="a2dLootBtns"><button type="button" class="a2dLootGo" data-loot="start">▶ Démarrer</button>
+          <div class="a2dLootNote">Compte à rebours, alerte à la fin. Seul le <b>butin des monstres tués</b> compte : ni quêtes, ni ventes, ni échanges.</div></div></div>
+        ${hist.length ? `<div class="a2dLootH">Dernières sessions</div><table class="a2dLootHist"><tr><th>Quand</th><th>Durée</th><th>Monstres</th><th>Kinah</th><th>Pts Abyss</th></tr>${hist.slice(0, 6).map((h) => `<tr><td>${esc(new Date(h.start).toDateString() === new Date().toDateString() ? hhmm(h.start) : new Date(h.start).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + hhmm(h.start))}</td><td>${Math.round((h.end - h.start) / 60000)} min</td><td class="mob">${h.kills}</td><td class="kin">+${fmt(h.kinah)}</td><td class="ap">+${fmt(h.abyss)}</td></tr>`).join("")}</table>` : ""}
+      </li>`;
+    }
+    if (!run.done) {
+      const t = tally(events, run.start, now);
+      return `<li class="a2dLoot isRunning">
+        <div class="a2dLootClock">${ring(run.end - now, run.end - run.start, clock(run.end - now))}<div class="a2dLootBtns"><button type="button" class="a2dLootStop" data-loot="stop">■ Arrêter</button><button type="button" data-loot="plus">+1 min</button></div></div>
+        ${tiles(t, now - run.start)}${itemList(t)}
+      </li>`;
+    }
+    const t = run.result, ms = run.end - run.start;
+    return `<li class="a2dLoot isDone">
+      <div class="a2dLootDone">⏰ <b>${Math.round(ms / 60000)} min ${run.stopped ? "(arrêté)" : "terminées"}</b> · ${hhmm(run.start)} → ${hhmm(run.end)}</div>
+      ${tiles(t, ms)}
+      ${t.top ? `<div class="a2dLootNote">Top monstre : <b>${esc(t.top.name)}</b> · ${t.top.kills} tué${t.top.kills > 1 ? "s" : ""} · ${fmt(t.top.kinah)} kinah</div>` : ""}
+      ${itemList(t)}
+      <div class="a2dLootDur"><button type="button" class="isOn" data-loot="again">↻ Relancer ${Math.round(ms / 60000)} min</button><button type="button" data-loot="copy">Copier le résumé</button><button type="button" data-loot="reset">Nouveau</button></div>
+    </li>`;
+  }
+
+  // Une autre fenêtre (meter ou onglet détaché) lance, arrête ou relance.
+  window.addEventListener("storage", (e) => {
+    if (e.key === RUN_KEY) { run = readJson(RUN_KEY, null); if (run && !run.done) poll(); else record(run); }
+    else if (e.key === DUR_KEY) dur = Number(readJson(DUR_KEY, 5)) || 5;
+  });
+  setInterval(poll, 1000);
+  if (run && !run.done) poll();
+
+  window.A2dLoot = { render, action, tally, running: () => !!(run && !run.done) };
+})();

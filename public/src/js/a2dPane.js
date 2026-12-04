@@ -4,7 +4,7 @@
   if (window.A2_VIEW !== "pane") return;
   const invoke = (cmd, args) => window.__TAURI__?.core?.invoke?.(cmd, args);
   const tab = window.A2D_PANE_TAB;
-  const NAMES = { events: "Événements", bosses: "Boss", pets: "Familiers", tasks: "Tâches" };
+  const NAMES = { events: "Événements", bosses: "Boss", pets: "Familiers", tasks: "Tâches", loot: "Butin" };
   const bar = document.querySelector(".a2dPaneBar");
   document.querySelector(".a2dPaneTitle").textContent = NAMES[tab] || "";
   document.title = `${NAMES[tab] || ""} · Aion2DpsMeter`;

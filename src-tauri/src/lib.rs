@@ -45,6 +45,7 @@ mod a2d_pvp;
 // Aion2DpsMeter : panneau Événements.
 #[cfg(feature = "desktop")]
 mod a2d_events;
+mod a2d_loot;
 // Aion2DpsMeter : envoi des combats au site de La Chevrerie.
 #[cfg(feature = "online")]
 mod chevrerie;

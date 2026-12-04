@@ -9,7 +9,7 @@ use tauri::Manager;
 use crate::app::AppState;
 
 pub const PREFIX: &str = "a2d-pane-";
-const TABS: [&str; 4] = ["events", "bosses", "pets", "tasks"];
+const TABS: [&str; 5] = ["events", "bosses", "pets", "tasks", "loot"];
 const WIDTH: f64 = 340.0;
 const HEIGHT: f64 = 420.0;
 

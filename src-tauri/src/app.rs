@@ -4780,6 +4780,7 @@ pub fn run() {
             crate::plugins::plugin_storage_get,
             crate::plugins::plugin_boss_timers,
             crate::a2d_events::a2d_character,
+            crate::a2d_loot::a2d_loot_since,
             crate::a2d_nearby::a2d_nearby_players,
             crate::a2d_nearby::a2d_abyss_points,
             crate::a2d_pvp::a2d_pvp_state,
