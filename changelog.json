@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.41",
+      "date": "2026-12-04",
+      "notes": {
+        "fr": "**Onglet Butin**\n- Nouvel onglet **Butin** à côté de Tâches : lance un timer de 5, 10, 15, 30 ou 60 min, et le meter compte ce que rapportent les monstres que tu tues : monstres tués, kinah, Points Abyssaux (avec le gain par monstre) et objets gagnés aux dés.\n- À la fin : carillon et popup, bilan, monstre le plus rentable ; Relancer, Copier le résumé. Tes dernières sessions restent affichées.\n- Se détache dans sa fenêtre comme les autres onglets (⧉).\n- Version provisoire : un gain de kinah compte s'il arrive dans la minute qui suit un kill ; une quête ou une vente faite juste après un kill peut encore être comptée. Les objets ramassés au sol et les noms des objets arriveront dans une prochaine version.",
+        "en": "**Onglet Butin**\n- Nouvel onglet **Butin** à côté de Tâches : lance un timer de 5, 10, 15, 30 ou 60 min, et le meter compte ce que rapportent les monstres que tu tues : monstres tués, kinah, Points Abyssaux (avec le gain par monstre) et objets gagnés aux dés.\n- À la fin : carillon et popup, bilan, monstre le plus rentable ; Relancer, Copier le résumé. Tes dernières sessions restent affichées.\n- Se détache dans sa fenêtre comme les autres onglets (⧉).\n- Version provisoire : un gain de kinah compte s'il arrive dans la minute qui suit un kill ; une quête ou une vente faite juste après un kill peut encore être comptée. Les objets ramassés au sol et les noms des objets arriveront dans une prochaine version."
+      }
+    },
+    {
       "version": "2.1.40",
       "date": "2026-11-29",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Guide de boss retiré**\n- Le guide de boss en direct (Ludra éternel, Rahu, Ketu, Réacteur) est retiré : plus de ligne de mécaniques ni de bandeaux sous la barre du boss, plus de réglage, plus de fichier bossguide.log.\n- La barre du boss, le record et l'enrage restent comme avant.",
         "en": "**Guide de boss retiré**\n- Le guide de boss en direct (Ludra éternel, Rahu, Ketu, Réacteur) est retiré : plus de ligne de mécaniques ni de bandeaux sous la barre du boss, plus de réglage, plus de fichier bossguide.log.\n- La barre du boss, le record et l'enrage restent comme avant."
-      }
-    },
-    {
-      "version": "2.1.35",
-      "date": "2026-11-27",
-      "notes": {
-        "fr": "**Guide de boss sans voix**\n- Les annonces vocales du guide de Ludra et de Rahu sont retirées, avec leurs réglages (voix, « seulement ce qui fait wiper », volume).\n- Le guide reste à l'écran : prochaine mécanique, temps estimé, bandeau avec la consigne quand elle tombe. « Bingo dans 5 » s'affiche maintenant en bandeau.",
-        "en": "**Guide de boss sans voix**\n- Les annonces vocales du guide de Ludra et de Rahu sont retirées, avec leurs réglages (voix, « seulement ce qui fait wiper », volume).\n- Le guide reste à l'écran : prochaine mécanique, temps estimé, bandeau avec la consigne quand elle tombe. « Bingo dans 5 » s'affiche maintenant en bandeau."
       }
     }
   ]
