@@ -160,6 +160,40 @@ pub struct PlayerLine {
     /// Part des dégâts du combat entier (en %, une décimale).
     pub share: f64,
     pub heal: i64,
+    /// Le temps passé à frapper (coups directs, trous de plus de 2,5 s
+    /// retirés, comme la comparaison de deux joueurs), en ms.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_ms: Option<i64>,
+    /// Chaque mort, en ms depuis le premier coup, et le retour en vie.
+    pub deaths: Vec<DeathLine>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct DeathLine {
+    pub at: i64,
+    pub back: Option<i64>,
+}
+
+const IDLE_GAP_MS: i64 = 2500;
+
+/// Le temps actif d'après les instants des coups (voir fightCompare.js).
+fn active_ms(mut stamps: Vec<i64>, duration_ms: i64) -> Option<i64> {
+    if stamps.is_empty() || duration_ms <= 0 {
+        return None;
+    }
+    stamps.sort_unstable();
+    let mut idle = 0;
+    let mut gap = |d: i64| {
+        if d > IDLE_GAP_MS {
+            idle += d - IDLE_GAP_MS;
+        }
+    };
+    gap(stamps[0]);
+    for w in stamps.windows(2) {
+        gap(w[1] - w[0]);
+    }
+    gap(duration_ms - stamps[stamps.len() - 1]);
+    Some((duration_ms - idle).clamp(0, duration_ms))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -208,6 +242,15 @@ pub fn build_payload(
     }
     let total = (record.total_damage as i64).max(damage.values().sum::<i64>()).max(1);
     let seconds = (record.duration_ms as f64 / 1000.0).max(1.0);
+    let battle_ms = if record.details.battle_time > 0 { record.details.battle_time } else { record.duration_ms };
+    let mut stamps: HashMap<i32, Vec<i64>> = HashMap::new();
+    for skill in record.details.skills.iter().filter(|s| !s.is_dot) {
+        stamps.entry(skill.actor_id).or_default().extend(skill.hit_timestamps.iter().copied());
+    }
+    let mut deaths: HashMap<i32, Vec<DeathLine>> = HashMap::new();
+    for d in record.details.deaths.iter().flatten() {
+        deaths.entry(d.actor_id).or_default().push(DeathLine { at: d.ts_ms.max(0), back: d.revived_ms });
+    }
 
     let mut seen = HashSet::new();
     let mut players: Vec<PlayerLine> = record
@@ -225,6 +268,8 @@ pub fn build_payload(
                 dps: (dmg as f64 / seconds).round() as i64,
                 share: ((dmg as f64 / total as f64) * 1000.0).round() / 10.0,
                 heal: heal.get(&a.actor_id).copied().unwrap_or(0),
+                active_ms: active_ms(stamps.get(&a.actor_id).cloned().unwrap_or_default(), battle_ms),
+                deaths: deaths.get(&a.actor_id).cloned().unwrap_or_default(),
             }
         })
         .filter(|p| p.damage > 0 || p.heal > 0)
@@ -583,6 +628,34 @@ static MEMBERS: Mutex<Option<(i64, Vec<String>)>> = Mutex::new(None);
 /// Puissance de combat des membres de la légion (nom normalisé → PC), d'après le site.
 static POWER: Mutex<Option<HashMap<String, i64>>> = Mutex::new(None);
 
+/// Aion2DpsMeter : une session de l'onglet Butin, envoyée au tableau du farm
+/// du site (`POST /api/meter/farm`) si le partage avec la légion est activé.
+#[tauri::command]
+pub async fn a2d_farm_upload(state: tauri::State<'_, crate::app::AppState>, session: serde_json::Value) -> Result<bool, String> {
+    if !enabled(&state) {
+        return Ok(false);
+    }
+    let uploader = state.data_storage.local_character_name().unwrap_or_default();
+    if uploader.trim().is_empty() {
+        return Err("personnage pas encore connu".into());
+    }
+    let mut body = session;
+    body["v"] = serde_json::json!(1);
+    body["uploader"] = serde_json::json!(uploader);
+    let r = state
+        .http
+        .post(format!("{SITE_API}/farm"))
+        .header("x-chevrerie-key", legion_key())
+        .header("content-type", "application/json")
+        .body(serde_json::to_vec(&body).unwrap_or_default())
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    tracing::info!("La Chevrerie : session de farm envoyée : {}", r.status());
+    Ok(r.status().is_success())
+}
+
 /// Aion2DpsMeter : la puissance de combat des membres de la légion, pour
 /// l'afficher à côté de leur nom quand ils ne sont pas dans ton groupe.
 #[tauri::command]
@@ -769,6 +842,13 @@ mod tests {
         assert_eq!(json["uploader"], "NeoSimka");
         assert_eq!(json["kills"][0], serde_json::json!({"at": 1_700_000_000_000i64, "victim": "Lyrael", "how": "kill", "ap": 1240}));
         assert_eq!(json["kills"][1]["how"], "group");
+    }
+
+    #[test]
+    fn temps_actif() {
+        // Coups à 1, 2, 3 s puis 10 s, combat de 12 s : trous de 1 s, 7 s et 2 s ; 7 s compte 4,5 s d'inactivité.
+        assert_eq!(active_ms(vec![3000, 1000, 2000, 10_000], 12_000), Some(7_500));
+        assert_eq!(active_ms(vec![], 12_000), None);
     }
 
     #[test]

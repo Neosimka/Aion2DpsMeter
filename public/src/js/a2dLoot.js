@@ -63,8 +63,8 @@
       const last = lastKill(e.at);
       if (last && e.at - last.at <= ABYSS_WINDOW) abyss += e.gain;
     }
-    const top = [...byMob.values()].sort((a, b) => b.kinah - a.kinah || b.kills - a.kills)[0] || null;
-    return { kills: kills.length, kinah, abyss, items: [...counted.entries()].map(([id, n]) => ({ id, n })), top };
+    const mobs = [...byMob.values()].sort((a, b) => b.kinah - a.kinah || b.kills - a.kills);
+    return { kills: kills.length, kinah, abyss, items: [...counted.entries()].map(([id, n]) => ({ id, n })), top: mobs[0] || null, mobs };
   }
 
   async function poll() {
@@ -86,6 +86,19 @@
     writeJson(RUN_KEY, run);
     // Pas d'alarme à la fin : le bilan s'affiche dans l'onglet, sans son ni popup.
     record(run);
+    upload(run);
+  }
+
+  /** La session part au tableau du farm du site (si le partage avec la légion est activé). */
+  function upload(r) {
+    if (IS_PANE || !r?.result || !r.result.kills || r.end - r.start < 60_000) return;
+    const t = r.result;
+    const session = {
+      start: r.start, end: r.end, kills: t.kills, kinah: t.kinah, abyss: t.abyss,
+      mobs: (t.mobs || []).slice(0, 30).map((m) => ({ name: m.name, kills: m.kills, kinah: m.kinah })),
+      items: t.items.slice(0, 60).map((i) => ({ id: Number(i.id), n: i.n, name: names.get(i.id)?.name || "" })),
+    };
+    Promise.resolve(invoke("a2d_farm_upload", { session })).catch(() => {});
   }
 
   /** L'historique est tenu par le meter (une session arrêtée depuis une fenêtre détachée y entre aussi). */
@@ -162,7 +175,7 @@
 
   // Une autre fenêtre (meter ou onglet détaché) lance, arrête ou relance.
   window.addEventListener("storage", (e) => {
-    if (e.key === RUN_KEY) { run = readJson(RUN_KEY, null); if (run && !run.done) poll(); else record(run); }
+    if (e.key === RUN_KEY) { run = readJson(RUN_KEY, null); if (run && !run.done) poll(); else if (run && !readJson(HIST_KEY, []).some((h) => h.id === run.id)) { record(run); upload(run); } }
     else if (e.key === DUR_KEY) dur = Number(readJson(DUR_KEY, 5)) || 5;
   });
   setInterval(poll, 1000);
