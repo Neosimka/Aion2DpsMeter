@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.47",
+      "date": "2026-12-07",
+      "notes": {
+        "fr": "**Butin des donjons**\n- Butin → Instances : les coffres de fin, boîtes de récompense, récompenses de donjon, défis de boss et boîtes de kinah sont maintenant comptés dans la run (kinah et objets), pas seulement le loot des monstres.\n- Le journal du meter note l'entrée et la sortie de chaque donjon et la source de chaque objet gagné en instance, pour retrouver un loot manquant.",
+        "en": "**Butin des donjons**\n- Butin → Instances : les coffres de fin, boîtes de récompense, récompenses de donjon, défis de boss et boîtes de kinah sont maintenant comptés dans la run (kinah et objets), pas seulement le loot des monstres.\n- Le journal du meter note l'entrée et la sortie de chaque donjon et la source de chaque objet gagné en instance, pour retrouver un loot manquant."
+      }
+    },
+    {
       "version": "2.1.46",
       "date": "2026-12-07",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Butin : seul le farm de monstres compte**\n- Le meter lit maintenant ce qui entre dans ton sac et pourquoi : le kinah et les objets ne comptent que s'ils viennent d'un monstre (ramassé, gagné en combat, aux dés). Quêtes, ventes au marchand, courtier et échanges sont exclus.\n- Les **objets ramassés** sont comptés avec leur quantité (les noms des objets arriveront plus tard).\n- Les Points Abyssaux comptent s'ils arrivent dans les 15 s qui suivent la mort d'un monstre.",
         "en": "**Butin : seul le farm de monstres compte**\n- Le meter lit maintenant ce qui entre dans ton sac et pourquoi : le kinah et les objets ne comptent que s'ils viennent d'un monstre (ramassé, gagné en combat, aux dés). Quêtes, ventes au marchand, courtier et échanges sont exclus.\n- Les **objets ramassés** sont comptés avec leur quantité (les noms des objets arriveront plus tard).\n- Les Points Abyssaux comptent s'ils arrivent dans les 15 s qui suivent la mort d'un monstre."
-      }
-    },
-    {
-      "version": "2.1.41",
-      "date": "2026-12-04",
-      "notes": {
-        "fr": "**Onglet Butin**\n- Nouvel onglet **Butin** à côté de Tâches : lance un timer de 5, 10, 15, 30 ou 60 min, et le meter compte ce que rapportent les monstres que tu tues : monstres tués, kinah, Points Abyssaux (avec le gain par monstre) et objets gagnés aux dés.\n- À la fin : carillon et popup, bilan, monstre le plus rentable ; Relancer, Copier le résumé. Tes dernières sessions restent affichées.\n- Se détache dans sa fenêtre comme les autres onglets (⧉).\n- Version provisoire : un gain de kinah compte s'il arrive dans la minute qui suit un kill ; une quête ou une vente faite juste après un kill peut encore être comptée. Les objets ramassés au sol et les noms des objets arriveront dans une prochaine version.",
-        "en": "**Onglet Butin**\n- Nouvel onglet **Butin** à côté de Tâches : lance un timer de 5, 10, 15, 30 ou 60 min, et le meter compte ce que rapportent les monstres que tu tues : monstres tués, kinah, Points Abyssaux (avec le gain par monstre) et objets gagnés aux dés.\n- À la fin : carillon et popup, bilan, monstre le plus rentable ; Relancer, Copier le résumé. Tes dernières sessions restent affichées.\n- Se détache dans sa fenêtre comme les autres onglets (⧉).\n- Version provisoire : un gain de kinah compte s'il arrive dans la minute qui suit un kill ; une quête ou une vente faite juste après un kill peut encore être comptée. Les objets ramassés au sol et les noms des objets arriveront dans une prochaine version."
       }
     }
   ]
