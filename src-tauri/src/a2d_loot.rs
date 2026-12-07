@@ -59,6 +59,11 @@ pub const KINAH_ITEM: u32 = 930_100_031;
 const KINAH_ITEMS: [u32; 2] = [930_100_001, KINAH_ITEM];
 /// Raisons d'ajout d'un objet qui viennent d'un monstre.
 const FARM_REASONS: [u8; 6] = [5, 11, 12, 43, 77, 82];
+/// En plus, dans un donjon ou un raid : les récompenses de l'instance
+/// (schéma de Questlog) : coffre ouvert 31, coffre ouvert tout seul 35,
+/// récompense de PNJ 55, cube de monstre 56, défi de boss 57, récompense de
+/// donjon 58, donjons d'éveil 74 et de suppression 75, boîte de kinah 76.
+const DUNGEON_REASONS: [u8; 9] = [31, 35, 55, 56, 57, 58, 74, 75, 76];
 
 struct Log {
     events: VecDeque<LootEvent>,
@@ -201,6 +206,8 @@ pub fn parse_item_changes(packet: &[u8]) -> Option<Vec<ItemChange>> {
 /// Les changements du sac : le kinah et les objets venus d'un monstre.
 pub fn item_changes(changes: &[ItemChange], at: i64) {
     let mut gains = Vec::new();
+    let mut run_only = Vec::new();
+    let in_run = RUNS.lock().is_ok_and(|r| r.current.is_some());
     if let Ok(mut log) = LOG.lock() {
         for c in changes {
             let before = log.stacks.get(&c.instance).copied();
@@ -214,7 +221,16 @@ pub fn item_changes(changes: &[ItemChange], at: i64) {
                 (_, Some(b)) if c.count > b => c.count - b,
                 _ => 0,
             };
-            if gain == 0 || !FARM_REASONS.contains(&c.increase) {
+            if gain == 0 {
+                continue;
+            }
+            if !FARM_REASONS.contains(&c.increase) {
+                if in_run {
+                    tracing::info!("Butin d'instance : objet {} +{gain}, raison {}", c.item, c.increase);
+                    if DUNGEON_REASONS.contains(&c.increase) {
+                        run_only.push((c.item, gain));
+                    }
+                }
                 continue;
             }
             gains.push(if KINAH_ITEMS.contains(&c.item) {
@@ -223,6 +239,15 @@ pub fn item_changes(changes: &[ItemChange], at: i64) {
                 LootEvent::Item { at, item_id: c.item, count: gain }
             });
         }
+    }
+    for (item, gain) in run_only {
+        with_run(|run| {
+            if KINAH_ITEMS.contains(&item) {
+                run.kinah += gain;
+            } else {
+                *run.items.entry(item).or_default() += gain;
+            }
+        });
     }
     for g in gains {
         with_run(|run| match &g {
@@ -648,8 +673,12 @@ pub fn zone(dungeon: i32, at: i64) {
     if dungeon > 0 && r.current.as_ref().is_some_and(|c| c.dungeon_id == dungeon) {
         return;
     }
+    if let Some(c) = &r.current {
+        tracing::info!("Butin d'instance : sortie de {} ({} monstres, {} kinah, {} objets)", c.dungeon_id, c.kills, c.kinah, c.items.len());
+    }
     close_current(&mut r, at);
     if dungeon > 0 {
+        tracing::info!("Butin d'instance : entrée dans {dungeon}");
         r.current = Some(Run { id: format!("{dungeon}-{at}"), dungeon_id: dungeon, start: at, ..Default::default() });
     }
 }
@@ -703,6 +732,8 @@ mod run_tests {
         item_changes(&[ItemChange { kind: 0, instance: 77, item: 610_530_014, count: 2, increase: 5 }], t0 + 2);
         item_changes(&[ItemChange { kind: 0, instance: 78, item: 930_100_001, count: 500, increase: 11 }], t0 + 3);
         dice_won(110_120_003, "Lyrael", false, t0 + 4);
+        // Coffre de fin de donjon (récompense de donjon, 58) : compté dans la run.
+        item_changes(&[ItemChange { kind: 0, instance: 79, item: 620_000_001, count: 1, increase: 58 }], t0 + 4);
         zone(600_083, t0 + 5); // téléportation dans l'instance : même run
         kill(2_300_000, t0 + 6);
         zone(0, t0 + 7); // retour au monde ouvert : run fermée
@@ -711,6 +742,7 @@ mod run_tests {
         let run = done.iter().find(|r| r.start == t0).unwrap();
         assert_eq!((run.kills, run.kinah, run.end), (2, 500, Some(t0 + 7)));
         assert_eq!(run.items.get(&610_530_014), Some(&2));
+        assert_eq!(run.items.get(&620_000_001), Some(&1));
         assert_eq!(run.dice[0].winner, "Lyrael");
         // Une instance sans rien (cinématique, passage) n'est pas gardée.
         zone(600_011, t0 + 8);
