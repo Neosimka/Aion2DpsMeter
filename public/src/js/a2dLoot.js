@@ -113,7 +113,8 @@
 
   function action(what, data = {}) {
     const now = Date.now();
-    if (what === "dur") { dur = Number(data.lootDur) || 5; writeJson(DUR_KEY, dur); }
+    if (what === "mode") { mode = data.lootMode === "runs" ? "runs" : "timer"; writeJson(MODE_KEY, mode); if (mode === "runs") { instAt = 0; pollRuns(); } }
+    else if (what === "dur") { dur = Number(data.lootDur) || 5; writeJson(DUR_KEY, dur); }
     else if (what === "start" || what === "again") {
       const minutes = what === "again" && run ? Math.round((run.end - run.start) / 60000) || dur : dur;
       run = { id: `l${now}`, start: now, end: now + minutes * 60000 };
@@ -145,7 +146,43 @@
     ? [...t.items].sort((a, b) => b.n - a.n).map((i) => { const it = nameOf(i.id); return `<div class="a2dLootItem"><span class="a2dLootIco">${it?.icon && /^data:image\//.test(it.icon) ? `<img src="${esc(it.icon)}" alt="">` : ""}</span><span class="a2dLootName" title="n° ${esc(i.id)}">${esc(it?.name || `Objet n° ${i.id}`)}</span><b>×${fmt(i.n)}</b></div>`; }).join("")
     : `<div class="a2dLootNote">Aucun pour l'instant.</div>`}`;
 
+  // ---------- Butin des instances (sans timer, 2.1.46) ----------
+  const MODE_KEY = "a2d.lootMode";
+  let mode = readJson(MODE_KEY, "timer") === "runs" ? "runs" : "timer";
+  let insts = null, instAt = 0, instBusy = false;
+  async function pollRuns() {
+    if (instBusy || Date.now() - instAt < 3000) return;
+    instBusy = true;
+    try { insts = await invoke("a2d_instance_runs"); instAt = Date.now(); window.A2dEvents?.refresh?.(); } catch {} finally { instBusy = false; }
+  }
+  const durTxt = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`; };
+  const itemLine = (i) => { const it = nameOf(i.id) || (i.name ? { name: i.name } : null); return `<div class="a2dLootItem"><span class="a2dLootIco">${it?.icon && /^data:image\//.test(it.icon) ? `<img src="${esc(it.icon)}" alt="">` : ""}</span><span class="a2dLootName" title="n° ${esc(i.id)}">${esc(it?.name || `Objet n° ${i.id}`)}</span><b>${i.winner ? esc(i.winner) : `×${fmt(i.n)}`}</b></div>`; };
+  function runCard(r, live) {
+    const items = [...(r.items || [])].sort((a, b) => b.n - a.n);
+    const dice = r.dice || [];
+    return `<div class="a2dLootRun${live ? " isLive" : ""}">
+      <div class="a2dLootRunH"><b>${esc(r.dungeon)}</b><span>${live ? "en cours · " : ""}${hhmm(r.start)}${r.end ? ` → ${hhmm(r.end)}` : ""} · ${durTxt((r.end || Date.now()) - r.start)}</span></div>
+      ${r.bosses?.length ? `<div class="a2dLootNote">Boss : <b>${r.bosses.map(esc).join(", ")}</b></div>` : ""}
+      <div class="a2dLootTiles"><div class="mob"><span>Monstres</span><b>${r.kills}</b></div><div class="kin"><span>Kinah</span><b>+${fmt(r.kinah)}</b></div><div><span>Objets</span><b>${items.reduce((s, i) => s + i.n, 0)}</b></div></div>
+      ${items.length ? `<div class="a2dLootH">Tes objets</div>${items.slice(0, live ? 20 : 6).map(itemLine).join("")}${!live && items.length > 6 ? `<div class="a2dLootNote">+ ${items.length - 6} autres</div>` : ""}` : ""}
+      ${dice.length ? `<div class="a2dLootH">Aux dés dans le groupe · ${dice.length}</div>${dice.slice(0, live ? 20 : 5).map((d) => itemLine({ id: d.id, name: d.name, winner: d.me ? "toi" : d.winner })).join("")}` : ""}
+    </div>`;
+  }
+  function renderRuns() {
+    pollRuns();
+    if (!insts) return `<div class="a2dLootNote">Chargement…</div>`;
+    const list = insts.runs || [];
+    return `${insts.current ? runCard(insts.current, true) : `<div class="a2dLootNote">Entre dans un donjon ou un raid : le meter note tout seul ton butin (kinah, objets des monstres) et les objets distribués aux dés, jusqu'à ta sortie. Rien à lancer.</div>`}
+      ${list.length ? `<div class="a2dLootH">Dernières instances</div>${list.slice(0, 10).map((r) => runCard(r, false)).join("")}` : ""}`;
+  }
+  const modeBar = () => `<div class="a2dLootDur a2dLootMode"><button type="button" data-loot="mode" data-loot-mode="timer" class="${mode === "timer" ? "isOn" : ""}">⏱ Timer</button><button type="button" data-loot="mode" data-loot-mode="runs" class="${mode === "runs" ? "isOn" : ""}">🏰 Instances</button></div>`;
+
   function render() {
+    if (mode === "runs") return `<li class="a2dLoot">${modeBar()}${renderRuns()}</li>`;
+    return renderTimer().replace(/^(\s*<li class="a2dLoot[^"]*">)/, `$1${modeBar()}`);
+  }
+
+  function renderTimer() {
     const now = Date.now();
     if (!run) {
       const hist = readJson(HIST_KEY, []);

@@ -80,6 +80,12 @@ fn push(e: LootEvent) {
 
 pub fn kill(code: i32, at: i64) {
     push(LootEvent::Kill { at, code });
+    with_run(|run| {
+        run.kills += 1;
+        if FINAL_BOSSES.contains(&code) && !run.bosses.contains(&code) {
+            run.bosses.push(code);
+        }
+    });
 }
 
 /// Une pile du sac, comme le jeu l'envoie.
@@ -219,6 +225,11 @@ pub fn item_changes(changes: &[ItemChange], at: i64) {
         }
     }
     for g in gains {
+        with_run(|run| match &g {
+            LootEvent::Kinah { gain, .. } => run.kinah += gain,
+            LootEvent::Item { item_id, count, .. } => *run.items.entry(*item_id).or_default() += count,
+            _ => {}
+        });
         push(g);
     }
 }
@@ -290,6 +301,10 @@ pub fn a2d_loot_since(app: tauri::AppHandle, since: i64) -> serde_json::Value {
     serde_json::json!({ "now": crate::clock::now_ms(), "events": events })
 }
 
+/// Les tests de ce module partagent le journal : un à la fois.
+#[cfg(test)]
+static TEST_LOCK: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,6 +344,7 @@ mod tests {
 
     #[test]
     fn seul_le_butin_des_monstres_compte() {
+        let _one = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let t0 = 9_100_000_000_000;
         inventory(&[(7, 30_151), (8, 10)]);
         // Kinah sur un monstre (11), objet ramassé (5), une quête (24), une vente (20).
@@ -337,7 +353,7 @@ mod tests {
         item_changes(&parse_item_changes(&packet(&[change(1, 7, KINAH_ITEM, 40_359, 24, 0)])).unwrap(), t0 + 2);
         item_changes(&parse_item_changes(&packet(&[change(1, 7, KINAH_ITEM, 45_000, 20, 0)])).unwrap(), t0 + 3);
         item_changes(&parse_item_changes(&packet(&[change(1, 8, 111, 12, 24, 0)])).unwrap(), t0 + 4);
-        let got: Vec<String> = since(t0).iter().map(|e| format!("{e:?}")).collect();
+        let got: Vec<String> = since(t0).iter().filter(|e| e.at() < t0 + 1000).map(|e| format!("{e:?}")).collect();
         assert_eq!(got, vec![
             format!("{:?}", LootEvent::Kinah { at: t0, gain: 208 }),
             format!("{:?}", LootEvent::Item { at: t0 + 1, item_id: 534_660_134, count: 2 }),
@@ -346,6 +362,7 @@ mod tests {
 
     #[test]
     fn gains_de_points_abyssaux() {
+        let _one = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let t0 = 9_000_000_000_000;
         abyss_total(1_000, t0 + 3);
         abyss_total(1_913, t0 + 4);
@@ -533,4 +550,216 @@ mod name_tests {
         assert_eq!(base64(b"Ma"), "TWE=");
         assert_eq!(base64(b"M"), "TQ==");
     }
+}
+
+// ===== Butin des instances (2.1.46) =====
+//
+// Sans timer : dès que le joueur entre dans un donjon ou un raid (chargement
+// d'une carte d'instance, voir `data_storage::dungeon_of_map`), une « run »
+// s'ouvre ; elle se ferme quand il en ressort (ou entre ailleurs). Pendant la
+// run : son kinah et ses objets venus des monstres (mêmes raisons que
+// l'onglet Butin), les monstres tués, les boss finaux tués, et tous les
+// objets distribués aux dés dans le groupe, avec le gagnant.
+
+#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiceWin {
+    pub item_id: u32,
+    pub winner: String,
+    pub me: bool,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Run {
+    pub id: String,
+    pub dungeon_id: i32,
+    pub start: i64,
+    pub end: Option<i64>,
+    pub kills: u32,
+    pub kinah: u64,
+    /// Objet → quantité (les tiens).
+    pub items: std::collections::BTreeMap<u32, u64>,
+    pub dice: Vec<DiceWin>,
+    /// Les codes des boss finaux tués.
+    pub bosses: Vec<i32>,
+    /// Envoyée au site.
+    #[serde(default)]
+    pub sent: bool,
+}
+
+impl Run {
+    fn worth_keeping(&self) -> bool {
+        self.kills > 0 || self.kinah > 0 || !self.items.is_empty() || !self.dice.is_empty()
+    }
+}
+
+struct Runs {
+    current: Option<Run>,
+    done: VecDeque<Run>,
+}
+
+const MAX_RUNS: usize = 150;
+static RUNS: Mutex<Runs> = Mutex::new(Runs { current: None, done: VecDeque::new() });
+static RUNS_FILE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+static FINAL_BOSSES: std::sync::LazyLock<std::collections::BTreeSet<i32>> = std::sync::LazyLock::new(|| {
+    let data: serde_json::Value = serde_json::from_str(include_str!("../../src/data/dungeon_bosses.json")).unwrap_or_default();
+    data["finalBosses"].as_array().into_iter().flatten().filter_map(|v| v.as_i64()).map(|v| v as i32).collect()
+});
+
+fn save_runs(r: &Runs) {
+    if let Some(path) = RUNS_FILE.get() {
+        if let Ok(text) = serde_json::to_string(&r.done) {
+            let _ = std::fs::write(path, text);
+        }
+    }
+}
+
+pub fn init_runs(app_data_dir: &std::path::Path) {
+    let path = app_data_dir.join("instance-loot.json");
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        if let Ok(list) = serde_json::from_str::<VecDeque<Run>>(&text) {
+            if let Ok(mut r) = RUNS.lock() {
+                r.done = list;
+            }
+        }
+    }
+    let _ = RUNS_FILE.set(path);
+}
+
+fn close_current(r: &mut Runs, at: i64) {
+    if let Some(mut run) = r.current.take() {
+        run.end = Some(at);
+        if run.worth_keeping() {
+            r.done.push_front(run);
+            r.done.truncate(MAX_RUNS);
+            save_runs(r);
+        }
+    }
+}
+
+/// Une carte vient d'être chargée : `dungeon` est le donjon où l'on est
+/// (0 : monde ouvert ou autre instance).
+pub fn zone(dungeon: i32, at: i64) {
+    let Ok(mut r) = RUNS.lock() else { return };
+    // Une téléportation dans la même instance, une mort, un retour : même run.
+    if dungeon > 0 && r.current.as_ref().is_some_and(|c| c.dungeon_id == dungeon) {
+        return;
+    }
+    close_current(&mut r, at);
+    if dungeon > 0 {
+        r.current = Some(Run { id: format!("{dungeon}-{at}"), dungeon_id: dungeon, start: at, ..Default::default() });
+    }
+}
+
+fn with_run(f: impl FnOnce(&mut Run)) {
+    if let Ok(mut r) = RUNS.lock() {
+        if let Some(run) = r.current.as_mut() {
+            f(run);
+        }
+    }
+}
+
+/// Un objet gagné aux dés dans le groupe (par toi ou un autre).
+pub fn dice_won(item_id: u32, winner: &str, me: bool, at: i64) {
+    with_run(|run| {
+        if run.dice.len() < 200 {
+            run.dice.push(DiceWin { item_id, winner: winner.chars().take(32).collect(), me, at });
+        }
+    });
+}
+
+/// Les runs terminées (les plus récentes d'abord) et celle en cours.
+pub fn runs() -> (Option<Run>, Vec<Run>) {
+    RUNS.lock().map(|r| (r.current.clone(), r.done.iter().cloned().collect())).unwrap_or_default()
+}
+
+/// Les runs terminées pas encore envoyées au site.
+pub fn unsent_runs() -> Vec<Run> {
+    RUNS.lock().map(|r| r.done.iter().filter(|x| !x.sent).take(10).cloned().collect()).unwrap_or_default()
+}
+
+pub fn mark_sent(id: &str) {
+    if let Ok(mut r) = RUNS.lock() {
+        if let Some(run) = r.done.iter_mut().find(|x| x.id == id) {
+            run.sent = true;
+        }
+        save_runs(&r);
+    }
+}
+
+#[cfg(test)]
+mod run_tests {
+    use super::*;
+
+    #[test]
+    fn une_run_de_donjon() {
+        let _one = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let t0 = 9_200_000_000_000;
+        zone(600_083, t0); // Ludra Difficile
+        kill(2_300_000, t0 + 1);
+        item_changes(&[ItemChange { kind: 0, instance: 77, item: 610_530_014, count: 2, increase: 5 }], t0 + 2);
+        item_changes(&[ItemChange { kind: 0, instance: 78, item: 930_100_001, count: 500, increase: 11 }], t0 + 3);
+        dice_won(110_120_003, "Lyrael", false, t0 + 4);
+        zone(600_083, t0 + 5); // téléportation dans l'instance : même run
+        kill(2_300_000, t0 + 6);
+        zone(0, t0 + 7); // retour au monde ouvert : run fermée
+        let (cur, done) = runs();
+        assert!(cur.is_none());
+        let run = done.iter().find(|r| r.start == t0).unwrap();
+        assert_eq!((run.kills, run.kinah, run.end), (2, 500, Some(t0 + 7)));
+        assert_eq!(run.items.get(&610_530_014), Some(&2));
+        assert_eq!(run.dice[0].winner, "Lyrael");
+        // Une instance sans rien (cinématique, passage) n'est pas gardée.
+        zone(600_011, t0 + 8);
+        zone(0, t0 + 9);
+        assert!(!runs().1.iter().any(|r| r.start == t0 + 8));
+    }
+}
+
+static DUNGEON_NAMES: std::sync::LazyLock<serde_json::Value> =
+    std::sync::LazyLock::new(|| serde_json::from_str(include_str!("../../src/data/dungeon_names_fr.json")).unwrap_or_default());
+
+/// « Forge abyssale : Ludra · Difficile », ou le numéro si inconnu.
+pub fn dungeon_label(id: i32) -> String {
+    let d = &DUNGEON_NAMES[id.to_string()];
+    match (d["name"].as_str(), d["difficulty"].as_str()) {
+        (Some(n), Some(diff)) if !diff.is_empty() => format!("{n} · {diff}"),
+        (Some(n), _) => n.to_string(),
+        _ => format!("Instance {id}"),
+    }
+}
+
+/// Le butin des instances, pour l'onglet Butin : la run en cours et les
+/// dernières, avec les noms (donjon, boss, objets déjà connus).
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn a2d_instance_runs(app: tauri::AppHandle) -> serde_json::Value {
+    use tauri::Manager;
+    let state = app.try_state::<crate::app::AppState>();
+    let view = |r: &Run| {
+        let item_name = |id: u32| state.as_ref().and_then(|s| s.settings.get(&name_key(id))).filter(|n| !n.is_empty());
+        serde_json::json!({
+            "id": r.id, "dungeonId": r.dungeon_id, "dungeon": dungeon_label(r.dungeon_id),
+            "start": r.start, "end": r.end, "kills": r.kills, "kinah": r.kinah,
+            "bosses": r.bosses.iter().map(|c| state.as_ref().map(|s| s.npc_lookup.get_npc_name(*c)).unwrap_or_default()).collect::<Vec<_>>(),
+            "items": r.items.iter().map(|(id, n)| serde_json::json!({ "id": id, "n": n, "name": item_name(*id) })).collect::<Vec<_>>(),
+            "dice": r.dice.iter().map(|d| serde_json::json!({ "id": d.item_id, "winner": d.winner, "me": d.me, "name": item_name(d.item_id) })).collect::<Vec<_>>(),
+        })
+    };
+    let (current, done) = runs();
+    serde_json::json!({ "current": current.as_ref().map(view), "runs": done.iter().take(30).map(view).collect::<Vec<_>>() })
+}
+
+/// Une run, telle qu'elle part au site (`POST /api/meter/runs`).
+#[cfg(feature = "desktop")]
+pub fn run_payload(r: &Run, uploader: &str, item_name: impl Fn(u32) -> Option<String>) -> serde_json::Value {
+    serde_json::json!({
+        "v": 1, "uploader": uploader, "dungeonId": r.dungeon_id, "start": r.start, "end": r.end.unwrap_or(r.start),
+        "kills": r.kills, "kinah": r.kinah, "bosses": r.bosses,
+        "items": r.items.iter().map(|(id, n)| serde_json::json!({ "id": id, "n": n, "name": item_name(*id).unwrap_or_default() })).collect::<Vec<_>>(),
+        "dice": r.dice.iter().map(|d| serde_json::json!({ "id": d.item_id, "winner": d.winner, "at": d.at, "name": item_name(d.item_id).unwrap_or_default() })).collect::<Vec<_>>(),
+    })
 }

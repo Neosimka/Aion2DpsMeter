@@ -2501,6 +2501,11 @@ impl DataStorage {
     /// A Dice Roll packet read, kept for plugins.
     pub fn note_loot_roll(&self, roll: crate::capture::loot_rolls::LootRoll) {
         let at = crate::clock::now_ms();
+        // Butin des instances : chaque objet distribué aux dés, et à qui.
+        if let crate::capture::loot_rolls::LootRoll::Won { item_id, player, .. } = &roll {
+            let me = self.local_player_id().and_then(|id| i32::try_from(id).ok()).and_then(|id| self.get_nickname(id));
+            crate::a2d_loot::dice_won(*item_id, &player.name, me.as_deref() == Some(player.name.as_str()), at);
+        }
         self.loot_rolls.lock().push(crate::capture::loot_rolls::LootRollEvent { at, roll });
     }
 
@@ -2944,6 +2949,7 @@ impl DataStorage {
             inner.instance_started_ms = now_ms();
         }
         let dungeon = dungeon_of_map(inner.roster_dungeon_id, Some(map_id));
+        crate::a2d_loot::zone(dungeon, now_ms());
         if dungeon != inner.current_dungeon_id {
             tracing::debug!("Map {map_id}: dungeon {} -> {dungeon}", inner.current_dungeon_id);
             inner.current_dungeon_id = dungeon;

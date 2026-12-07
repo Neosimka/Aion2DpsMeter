@@ -11220,3 +11220,9 @@ html:has(.a2dPaneBody), .a2dPaneBody { margin: 0; height: 100%; overflow: hidden
 .a2dLootItem .a2dLootIco { width: 22px; height: 22px; flex: none; border-radius: 4px; background: rgba(255,255,255,.06); overflow: hidden; }
 .a2dLootItem .a2dLootIco img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .a2dLootItem .a2dLootName { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a2dLootMode { margin-bottom: 2px; }
+.a2dLootRun { display: grid; gap: 6px; padding: 8px 9px; border: 1px solid rgba(255,255,255,.10); border-radius: 7px; background: rgba(255,255,255,.025); }
+.a2dLootRun.isLive { border-color: rgba(63,217,154,.45); background: rgba(63,217,154,.05); }
+.a2dLootRunH { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--hud-name, #eef1f4); }
+.a2dLootRunH span { font-size: 10.5px; color: var(--hud-sub, rgba(255,255,255,.55)); white-space: nowrap; }
+.a2dLootTiles > div:not(.mob):not(.kin):not(.ap) b { color: var(--hud-name, #eef1f4); }
