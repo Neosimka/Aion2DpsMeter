@@ -596,56 +596,6 @@ fn send_pvp(app: &tauri::AppHandle, now: i64) {
     });
 }
 
-static RUNS_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Le butin des instances terminées, envoyé au site pour la table de loot de
-/// la légion (`POST /api/meter/runs`). Une run refusée (pas membre, rien de
-/// valable) n'est pas renvoyée ; une erreur réseau, si.
-fn send_runs(app: &tauri::AppHandle) {
-    let runs = crate::a2d_loot::unsent_runs();
-    if runs.is_empty() || RUNS_BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        return;
-    }
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        struct Busy;
-        impl Drop for Busy {
-            fn drop(&mut self) {
-                RUNS_BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
-            }
-        }
-        let _busy = Busy;
-        let Some(state) = app.try_state::<AppState>() else { return };
-        let uploader = state.data_storage.local_character_name().unwrap_or_default();
-        if uploader.trim().is_empty() {
-            return;
-        }
-        for run in runs {
-            let body = crate::a2d_loot::run_payload(&run, &uploader, |id| state.settings.get(&format!("dpsMeter.itemName.{id}")).filter(|n| !n.is_empty()));
-            let r = state
-                .http
-                .post(format!("{SITE_API}/runs"))
-                .header("x-chevrerie-key", legion_key())
-                .header("content-type", "application/json")
-                .body(serde_json::to_vec(&body).unwrap_or_default())
-                .timeout(Duration::from_secs(20))
-                .send()
-                .await;
-            match r {
-                Ok(r) if r.status().is_success() || r.status().as_u16() == 422 => crate::a2d_loot::mark_sent(&run.id),
-                Ok(r) => {
-                    tracing::info!("La Chevrerie : butin d'instance à renvoyer : {}", r.status());
-                    return;
-                }
-                Err(e) => {
-                    tracing::info!("La Chevrerie : butin d'instance à renvoyer : {e}");
-                    return;
-                }
-            }
-        }
-    });
-}
-
 /// Les combats dont l'envoi a échoué et doit être retenté maintenant.
 pub fn retry_due(app: &tauri::AppHandle, state: &AppState) {
     if !enabled(state) {
@@ -653,7 +603,6 @@ pub fn retry_due(app: &tauri::AppHandle, state: &AppState) {
     }
     let now = crate::clock::now_ms();
     send_pvp(app, now);
-    send_runs(app);
     backfill(app, state, now);
     let due: Vec<String> = {
         let _guard = REGISTRY_LOCK.lock();

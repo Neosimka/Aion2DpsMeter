@@ -11200,8 +11200,6 @@ html:has(.a2dPaneBody), .a2dPaneBody { margin: 0; height: 100%; overflow: hidden
 .a2dLootBtns .a2dLootStop { background: #e0505a; color: #fff; border: 0; }
 .a2dLootNote { font-size: 11px; line-height: 1.4; color: var(--hud-sub, rgba(255,255,255,.55)); }
 .a2dLootNote b { color: var(--hud-name, #fff); }
-.a2dLootWarn { font-size: 11px; line-height: 1.4; margin: 4px 0 6px; padding: 6px 8px; border-radius: 6px; color: #ffd9a0; background: rgba(255,160,40,.12); border: 1px solid rgba(255,170,60,.35); }
-.a2dLootWarn b { color: #ffe7c2; }
 .a2dLootTiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 .a2dLootTiles > div { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.10); border-radius: 6px; padding: 5px 7px; min-width: 0; }
 .a2dLootTiles span { display: block; font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--hud-faint, rgba(255,255,255,.45)); }
@@ -11222,9 +11220,4 @@ html:has(.a2dPaneBody), .a2dPaneBody { margin: 0; height: 100%; overflow: hidden
 .a2dLootItem .a2dLootIco { width: 22px; height: 22px; flex: none; border-radius: 4px; background: rgba(255,255,255,.06); overflow: hidden; }
 .a2dLootItem .a2dLootIco img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .a2dLootItem .a2dLootName { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a2dLootMode { margin-bottom: 2px; }
-.a2dLootRun { display: grid; gap: 6px; padding: 8px 9px; border: 1px solid rgba(255,255,255,.10); border-radius: 7px; background: rgba(255,255,255,.025); }
-.a2dLootRun.isLive { border-color: rgba(63,217,154,.45); background: rgba(63,217,154,.05); }
-.a2dLootRunH { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--hud-name, #eef1f4); }
-.a2dLootRunH span { font-size: 10.5px; color: var(--hud-sub, rgba(255,255,255,.55)); white-space: nowrap; }
 .a2dLootTiles > div:not(.mob):not(.kin):not(.ap) b { color: var(--hud-name, #eef1f4); }
