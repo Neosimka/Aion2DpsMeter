@@ -64,6 +64,15 @@ const FARM_REASONS: [u8; 6] = [5, 11, 12, 43, 77, 82];
 /// récompense de PNJ 55, cube de monstre 56, défi de boss 57, récompense de
 /// donjon 58, donjons d'éveil 74 et de suppression 75, boîte de kinah 76.
 const DUNGEON_REASONS: [u8; 9] = [31, 35, 55, 56, 57, 58, 74, 75, 76];
+/// Dans une instance, tout gain compte sauf ce qui ne vient clairement pas du
+/// donjon : sac et entrepôt (6, 13 à 17, 32, 53), marchand, courrier, quêtes,
+/// courtier et échanges (19 à 30, 45 à 48), équipement (59), succès, guilde,
+/// passe de combat, abonnement, classement, événements (2, 7, 8, 33, 66, 72, 73, 79).
+/// Le coffre de fin qu'on ouvre sur place est un objet du décor (49) : il compte.
+const RUN_EXCLUDED: [u8; 34] = [
+    2, 6, 7, 8, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 45, 46, 47, 48, 53, 59,
+    66, 72, 73, 79, 3,
+];
 
 struct Log {
     events: VecDeque<LootEvent>,
@@ -221,13 +230,16 @@ pub fn item_changes(changes: &[ItemChange], at: i64) {
                 (_, Some(b)) if c.count > b => c.count - b,
                 _ => 0,
             };
+            if in_run && before.is_none() && c.kind == 1 {
+                tracing::info!("Butin d'instance : objet {} sans quantité de départ connue (raison {})", c.item, c.increase);
+            }
             if gain == 0 {
                 continue;
             }
             if !FARM_REASONS.contains(&c.increase) {
                 if in_run {
                     tracing::info!("Butin d'instance : objet {} +{gain}, raison {}", c.item, c.increase);
-                    if DUNGEON_REASONS.contains(&c.increase) {
+                    if DUNGEON_REASONS.contains(&c.increase) || !RUN_EXCLUDED.contains(&c.increase) {
                         run_only.push((c.item, gain));
                     }
                 }
@@ -329,6 +341,11 @@ pub fn a2d_loot_since(app: tauri::AppHandle, since: i64) -> serde_json::Value {
 /// Les tests de ce module partagent le journal : un à la fois.
 #[cfg(test)]
 static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+#[cfg(test)]
+fn runs_current_kinah() -> u64 {
+    RUNS.lock().unwrap().current.as_ref().map_or(0, |r| r.kinah)
+}
 
 #[cfg(test)]
 mod tests {
@@ -734,13 +751,19 @@ mod run_tests {
         dice_won(110_120_003, "Lyrael", false, t0 + 4);
         // Coffre de fin de donjon (récompense de donjon, 58) : compté dans la run.
         item_changes(&[ItemChange { kind: 0, instance: 79, item: 620_000_001, count: 1, increase: 58 }], t0 + 4);
+        // Kinah du coffre de fin ouvert sur place (objet du décor, 49) : compté.
+        // Une vente au marchand (20) dans l'instance : pas comptée.
+        let k0 = runs_current_kinah();
+        item_changes(&[ItemChange { kind: 0, instance: 80, item: 930_100_001, count: 5_000, increase: 49 }], t0 + 4);
+        item_changes(&[ItemChange { kind: 0, instance: 81, item: 930_100_001, count: 9_999, increase: 20 }], t0 + 4);
+        assert_eq!(runs_current_kinah(), k0 + 5_000);
         zone(600_083, t0 + 5); // téléportation dans l'instance : même run
         kill(2_300_000, t0 + 6);
         zone(0, t0 + 7); // retour au monde ouvert : run fermée
         let (cur, done) = runs();
         assert!(cur.is_none());
         let run = done.iter().find(|r| r.start == t0).unwrap();
-        assert_eq!((run.kills, run.kinah, run.end), (2, 500, Some(t0 + 7)));
+        assert_eq!((run.kills, run.kinah, run.end), (2, 5_500, Some(t0 + 7)));
         assert_eq!(run.items.get(&610_530_014), Some(&2));
         assert_eq!(run.items.get(&620_000_001), Some(&1));
         assert_eq!(run.dice[0].winner, "Lyrael");
