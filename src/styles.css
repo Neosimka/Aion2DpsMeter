@@ -10602,6 +10602,64 @@ body:not(.noStatColours) .footerBtns .metricToggleBtn[data-metric="hits"] { colo
 :root[data-a2d-skin="fantasy"] .list .item .dps p:first-child { font-weight: 700; }
 :root[data-a2d-skin="fantasy"] .meterFooter { background: none; border-top: 1px solid rgba(196,150,84,.4); }
 
+/* ===== Skin Campement : cuir brun et or, comme la fenêtre La Chevrerie ===== */
+:root[data-a2d-skin="campement"] {
+  --hud-bg: 19, 17, 14;
+  --row-fill: #e3bd62;
+  --isUser-fill: #46c29b;
+  --dmg-fill-bg: rgba(70, 194, 155, 0.8);
+  --warning-fill: #f0a13c;
+  --error-fill: #e0614f;
+  --dps: #efe9df; --dps-text: #efe9df;
+  --panel-bg: rgba(27, 24, 20, 0.97);
+  --panel-border: rgba(227, 189, 98, 0.35);
+  --title: #f3d98f;
+  --indicator-combat: #e3bd62;
+  --hud-name: #efe9df; --hud-num: #efe9df;
+  --hud-sub: rgba(239, 233, 223, 0.6); --hud-faint: rgba(239, 233, 223, 0.38);
+  --hud-hairline: rgba(227, 189, 98, 0.16);
+  --rounded: 8px;
+  --text-shadow: 0 0 1px rgba(0,0,0,.9), 0 1px 2px rgba(0,0,0,.8);
+  --dps-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.85);
+  --player-name-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.85);
+}
+:root[data-a2d-skin="campement"] .meter {
+  background:
+    radial-gradient(70% 45% at 100% 0%, rgba(227,189,98,.10), transparent 70%),
+    linear-gradient(165deg, rgba(36,31,24,.95), rgba(19,17,14,.96));
+  border: 1px solid rgba(227,189,98,.38); border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(243,217,143,.10), 0 8px 24px rgba(0,0,0,.5);
+}
+:root[data-a2d-skin="campement"] .header { background: linear-gradient(180deg, rgba(227,189,98,.10), transparent); border-bottom: 1px solid rgba(227,189,98,.22); }
+:root[data-a2d-skin="campement"] .header::before { display: none; }
+:root[data-a2d-skin="campement"] .bossName {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif; font-size: 15px; font-weight: 700; letter-spacing: .02em;
+  color: #f3d98f; text-shadow: 0 1px 2px rgba(0,0,0,.9);
+}
+:root[data-a2d-skin="campement"] .bossName::before { content: "♈ "; color: #e3bd62; font-size: .9em; }
+:root[data-a2d-skin="campement"] .bossHpBar { background: rgba(0,0,0,.35); border: 0; border-top: 1px solid rgba(227,189,98,.2); border-radius: 0; }
+:root[data-a2d-skin="campement"] .bossHpFill { background: linear-gradient(90deg, #6e2a1f, #c0503c 60%, #e3bd62) !important; }
+:root[data-a2d-skin="campement"] .list .item {
+  background: rgba(255,255,255,.025); border-radius: 6px; margin-bottom: 3px;
+  box-shadow: inset 0 0 0 1px rgba(227,189,98,.10);
+}
+:root[data-a2d-skin="campement"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 6px; background: none; }
+:root[data-a2d-skin="campement"] .list .item .fill {
+  /* or, du plus vif au plus sombre selon la place */
+  --bar: hsl(42deg calc(70% - var(--row-pos, 0) * 5%) calc(62% - var(--row-pos, 0) * 4%));
+  top: 0; bottom: 0; height: auto; border-radius: 6px; opacity: 1; box-shadow: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bar) 8%, transparent), color-mix(in srgb, var(--bar) 46%, transparent));
+}
+:root[data-a2d-skin="campement"] .list .item .fill::after { display: none; }
+:root[data-a2d-skin="campement"] .list .item.isUser .fill { --bar: #46c29b; }
+:root[data-a2d-skin="campement"] .list .item.warning .fill { --bar: var(--warning-fill); }
+:root[data-a2d-skin="campement"] .list .item.error .fill { --bar: var(--error-fill); }
+:root[data-a2d-skin="campement"] .list .item.isUser { box-shadow: inset 0 0 0 1px rgba(70,194,155,.6); }
+:root[data-a2d-skin="campement"] .list .item.isUser .name { color: #9fe8cf; }
+:root[data-a2d-skin="campement"] .list .item .rank { font-family: "Cormorant Garamond", Georgia, serif; color: #e3bd62; font-weight: 700; }
+:root[data-a2d-skin="campement"] .list .item .dps p:first-child { font-weight: 700; }
+:root[data-a2d-skin="campement"] .meterFooter { background: none; border-top: 1px solid rgba(227,189,98,.18); }
+
 
 /* Aion2DpsMeter : barre du boss compacte (a2dBossMini.js) */
 .a2dBossRow { display: flex; align-items: center; gap: 10px; padding: 3px 10px 4px; min-width: 0; }

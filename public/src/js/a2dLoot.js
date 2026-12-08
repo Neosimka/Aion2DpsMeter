@@ -113,7 +113,7 @@
 
   function action(what, data = {}) {
     const now = Date.now();
-    else if (what === "dur") { dur = Number(data.lootDur) || 5; writeJson(DUR_KEY, dur); }
+    if (what === "dur") { dur = Number(data.lootDur) || 5; writeJson(DUR_KEY, dur); }
     else if (what === "start" || what === "again") {
       const minutes = what === "again" && run ? Math.round((run.end - run.start) / 60000) || dur : dur;
       run = { id: `l${now}`, start: now, end: now + minutes * 60000 };
