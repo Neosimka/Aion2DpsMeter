@@ -162,7 +162,7 @@
       <div><span class="chip"><span class="pill ${x.scope === "serveur" ? "gold" : "blue"}">${x.scope}</span><span class="val">${esc(x.val)}</span></span></div>
       ${x.pct ? `<div class="bar ${cls === "red" ? "red" : "teal"}"><i style="width:${Math.min(100, x.pct * 100).toFixed(0)}%"></i></div>` : ""}
     </div>`;
-  const page = (ico, title, sub, body) => `<div class="pageHead"><span class="ico">${ico}</span><div><h1>${title}</h1><p>${sub}</p></div></div>${body}`;
+  const page = (ico, title, sub, body) => `<div class="pageHead"><div><h1>${title}</h1><p>${sub}</p></div></div>${body}`;
   const noChar = `<div class="card"><div class="empty"><b>Pas encore de personnage</b>Lance AION 2 et connecte-toi : le jeu envoie tes compteurs à la connexion.</div></div>`;
 
   function eventsCard(now, n = 5) {
@@ -178,96 +178,95 @@
     return `<div class="resets"><div class="card reset"><span class="lbl">Réinit. quotidienne</span><b>${left(d - now)}</b><small>${when(d, now)}</small></div><div class="card reset"><span class="lbl">Réinit. hebdomadaire</span><b>${left(w - now)}</b><small>${when(w, now)}</small></div></div>`;
   }
 
-  // ---------- Accueil ----------
+  // ---------- éléments du Campement et de la Routine ----------
+  const ring = (label, value, pct, col) => `<div class="ring"><div class="r" style="--p:${Math.max(0, Math.min(100, pct * 100)).toFixed(0)};--c:${col}"><b>${value}</b></div><small>${label}</small></div>`;
+  function rings(c) {
+    const od = c?.odyleEnergy, ap = c?.abyssPoints;
+    return `<div class="rings">${ring("Énergie d'Od", od ? fmt(od.basic) : "—", od ? od.basic / 840 : 0, od && od.basic >= 800 ? "var(--red)" : "var(--gold)")}${ring("Kinah du jour", c?.kinahToday != null ? short(c.kinahToday) : "—", (c?.kinahToday || 0) / 1e6, "var(--teal)")}${ring("Points d'Abysse", ap ? short(ap[0]) : "—", ap && ap[1] ? ap[0] / ap[1] : 0, "var(--violet)")}</div>`;
+  }
+  const lrow = (x, { alert = false, check = null, done = false } = {}) => `<div class="lrow${alert ? " alert" : ""}${done ? " done" : ""}">
+      ${check ? `<input type="checkbox" data-check="${check}"${done ? " checked" : ""}>` : `<span class="ic">${x.ic}</span>`}
+      <span class="nm"><b>${esc(x.name)}<span class="tag2">${x.scope}</span></b><small>${esc(x.sub || (x.per === "quotidien" ? "chaque jour" : "chaque semaine"))}</small></span>
+      <span>${x.pct != null ? `<div class="bar ${alert ? "red" : x.per === "quotidien" ? "teal" : ""}"><i style="width:${Math.min(100, (x.pct || 0) * 100).toFixed(0)}%"></i></div>` : ""}</span>
+      <span class="v">${esc(x.val)}</span></div>`;
+  function horloge(now, n = 6) {
+    const d = nextDaily(now), w = nextWeekly(now);
+    const evs = upcoming(now).slice(0, n).map(({ ev, next }) => {
+      const live = next.start <= now;
+      return `<div class="ev${live ? " live" : ""}"><span><b>${esc(text(ev.name) || ev.id)}</b><small>${live ? "en cours" : hhmm(next.start)}</small></span><span class="t">${live ? span(next.end - now) : span(next.start - now)}</span></div>`;
+    }).join("");
+    return `<div class="clock"><h3>L'horloge <a data-go="minuteurs">tout voir</a></h3>
+      <div class="resets2"><div><small>Nouveau jour</small><b>${left(d - now)}</b></div><div><small>Nouvelle semaine</small><b>${left(w - now)}</b></div></div>
+      <div class="vtl">${evs || `<span class="note">Horaires indisponibles.</span>`}</div></div>`;
+  }
+
+  // ---------- Campement (accueil) ----------
   function pageAccueil(now) {
     const c = state.char;
     const { lost, todo } = agenda(now);
+    const date = new Date(now).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    const banner = `<div class="banner"><div><div class="date">${esc(date)}</div>
+      <h2>${c?.name ? `Le campement de <span>${esc(c.name)}</span>` : "Le campement"}</h2>
+      <div class="who">${c?.name ? [c.class, c.level ? `niveau ${c.level}` : "", c.combatPower ? `${fmt(c.combatPower)} de puissance` : "", c.gearScore ? `GS ${fmt(c.gearScore)}` : ""].filter(Boolean).map(esc).join(" · ") : "Lance AION 2 et connecte-toi : le meter lira ton personnage."}</div></div>
+      ${c?.name ? rings(c) : ""}</div>`;
+    const seg = `<div class="seg">${[["all", "Tout"], ["daily", "Jour"], ["weekly", "Semaine"]].map(([k, n]) => `<button type="button" data-agenda="${k}" class="${state.agenda === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
     const keep = (x) => state.agenda === "all" || (state.agenda === "daily" ? x.per === "quotidien" : x.per === "hebdomadaire");
     const L = lost.filter(keep), T = todo.filter(keep);
-    const hero = `<div class="card hero"><span class="lbl">La Chevrerie · Aion2DpsMeter</span>
-      <h2>Bonjour${c?.name ? `, <span>${esc(c.name)}</span>` : ""}</h2>
-      <div class="note">${c?.name ? `${lost.length} chose${lost.length > 1 ? "s" : ""} sur le point d'être perdue${lost.length > 1 ? "s" : ""} · ${todo.length} restant à faire` : "Lance le jeu et connecte-toi : le meter lira ton personnage."}</div>
-      ${c?.name ? `<div class="chips">${c.class ? `<span class="chip">${esc(c.class)}</span>` : ""}${c.level ? `<span class="chip">niveau <b>${c.level}</b></span>` : ""}${c.combatPower ? `<span class="chip">Puissance <b>${fmt(c.combatPower)}</b></span>` : ""}${c.gearScore ? `<span class="chip">GS <b>${fmt(c.gearScore)}</b></span>` : ""}</div>` : ""}</div>`;
-    const seg = `<div class="seg">${[["all", "Tout"], ["daily", "Quotidien"], ["weekly", "Hebdomadaire"]].map(([k, n]) => `<button type="button" data-agenda="${k}" class="${state.agenda === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
-    const agendaHtml = !c?.name ? noChar : `
-      <div class="secHead"><h2>À ne pas manquer</h2>${lost.length ? `<span class="pill red">${lost.length} au plafond</span>` : ""}<span class="pill gold">${todo.length} à faire</span></div>
-      ${seg}
-      ${L.length ? `<div class="subHead red">Bientôt perdu<small>utilise-les avant leur prochaine recharge</small></div><div class="tiles">${L.map((x) => tile(x, "red")).join("")}</div>` : ""}
-      ${T.length ? `<div class="subHead gold">Reste à faire<small>avant chaque réinitialisation</small></div><div class="tiles">${T.map((x) => tile(x, x.per === "quotidien" ? "teal" : "violet")).join("")}</div>` : ""}
-      ${!L.length && !T.length ? `<div class="card"><div class="empty"><b>Tout est fait</b>Rien à faire ici avant la prochaine réinitialisation.</div></div>` : ""}`;
+    const ledger = !c?.name ? noChar : `<section class="ledger"><header><h3>Le registre</h3><small>${lost.length} au plafond · ${todo.length} en cours</small><span class="grow"></span>${seg}</header>
+      ${L.map((x) => lrow({ ...x, sub: `${x.why} : utilise-le avant la prochaine recharge` }, { alert: true })).join("")}
+      ${T.map((x) => { const id = MANUAL.weekly.find(([, , n]) => n === x.name)?.[0]; return lrow(x, { check: id || null }); }).join("")}
+      ${!L.length && !T.length ? `<div class="lrow"><span></span><span class="nm"><b>Rien à faire</b><small>jusqu'à la prochaine réinitialisation</small></span><span></span><span></span></div>` : ""}</section>`;
     const f = (state.fights || [])[0];
-    const last = `<div class="card"><h3>Dernier combat <a data-go="combats">Combats</a></h3><div class="body">${f
-      ? `<b>${esc(f.bossName || "Combat")}</b><div class="note">${when(f.startTimeMs, now)} · ${dur(f.durationMs)} · ${short(f.myDamage || f.totalDamage)} de dégâts${f.myDamage ? " (toi)" : ""}</div>
-         <div class="tags">${f.outcome === "kill" ? `<span class="tag">tué</span>` : f.outcome === "wipe" ? `<span class="tag" style="background:var(--redBg);color:var(--red)">wipe</span>` : ""}${f.finalBoss ? `<span class="tag">boss final</span>` : ""}${(f.memberJobs || f.jobs || []).slice(0, 6).map((j) => `<span class="tag" style="background:rgba(255,255,255,.05);color:var(--sub)">${esc(j)}</span>`).join("")}</div>`
-      : `<span class="note">Aucun combat gardé pour l'instant.</span>`}</div></div>`;
+    const chron = `<div class="chron"><h3>Dernière chronique <a data-go="combats">toutes</a></h3>${f
+      ? `<b>${esc(f.bossName || "Combat")}</b> ${f.outcome === "kill" ? `<span class="tag">tué</span>` : f.outcome === "wipe" ? `<span class="tag" style="background:var(--redBg);color:var(--red)">wipe</span>` : ""}
+         <div class="note">${when(f.startTimeMs, now)} · ${dur(f.durationMs)}</div>
+         <div style="display:flex;gap:18px;margin-top:8px"><div class="big">${f.myDamage && f.durationMs ? short(f.myDamage / (f.durationMs / 1000)) : "—"}<small> /s toi</small></div><div class="big">${short(f.totalDamage)}<small> groupe</small></div></div>`
+      : `<span class="note">Aucun combat gardé pour l'instant.</span>`}</div>`;
     const ps = petStats();
-    const pets = `<div class="card"><h3>Collection de familiers <a data-go="familiers">Familiers</a></h3><div class="body">${petsKnown()
-      ? `<div><b style="font-size:24px">${ps.owned}</b> <span class="note">sur ${ps.total} obtenus</span></div><div class="bar" style="margin:6px 0 10px"><i style="width:${((ps.owned / ps.total) * 100).toFixed(1)}%"></i></div>
-         <div class="lbl" style="margin-bottom:4px">Les plus proches du niveau suivant</div>
-         ${ps.near.slice(0, 3).map((p) => `<div style="display:flex;justify-content:space-between;padding:2px 0"><span>${esc(petName(p.id))}</span><b style="color:var(--gold)">${p.miss} âme${p.miss > 1 ? "s" : ""}</b></div>`).join("")}`
-      : `<span class="note">Connecte-toi avec le meter ouvert : il lira ta collection.</span>`}</div></div>`;
-    return `<div class="grid2"><div class="col">${hero}<div>${agendaHtml}</div></div><div class="col">${resetsCard(now)}${eventsCard(now)}${last}${pets}</div></div>`;
+    const pets = `<div class="chron"><h3>La ménagerie <a data-go="familiers">voir</a></h3>${petsKnown()
+      ? `<div class="big">${ps.owned}<small> / ${ps.total} familiers</small></div><div class="bar" style="margin:6px 0 8px"><i style="width:${((ps.owned / ps.total) * 100).toFixed(1)}%"></i></div>
+         ${ps.near.slice(0, 3).map((p) => `<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:13px"><span>${esc(petName(p.id))}</span><span style="color:var(--gold)">plus que ${p.miss} âme${p.miss > 1 ? "s" : ""}</span></div>`).join("")}`
+      : `<span class="note">Connecte-toi avec le meter ouvert : il lira ta collection.</span>`}</div>`;
+    return `${banner}<div class="camp"><div>${ledger}</div><div>${horloge(now)}${chron}${pets}</div></div>`;
   }
 
-  // ---------- Checklist ----------
+  // ---------- Routine (checklist) ----------
   function pageChecklist(now) {
     const c = state.char;
-    if (!c?.name) return page("☑", "Checklist", "Ta routine quotidienne et hebdomadaire, cochée pendant que tu joues.", noChar);
-    const od = c.odyleEnergy;
-    const head = `<div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:16px">${esc(c.name)}</b><div class="note">${esc(c.class || "")}${c.level ? ` · niveau ${c.level}` : ""}</div></div><span class="note" style="color:var(--teal)">● En jeu</span></div>`;
-    const odCard = `<div class="card"><h3>⚡ Énergie d'Od <small>+15 toutes les 3 heures, plafond 840</small></h3><div class="body">${od
-      ? `<div class="odNum">${fmt(od.basic)} <small>/ 840</small></div><div class="bar" style="margin:6px 0"><i style="width:${Math.min(100, (od.basic / 840) * 100).toFixed(1)}%"></i></div>
-         <div class="kv"><span>Rechargée</span><b>${fmt(od.charged)} / 2 000</b><span>Plein dans</span><b>${od.basic >= 840 ? "déjà plein" : left(Math.ceil((840 - od.basic) / 15) * 3 * 3600_000)}</b></div>`
-      : `<span class="note">Pas encore lue : elle arrive à la connexion.</span>`}</div></div>`;
-    const ap = c.abyssPoints;
-    const limits = `<div class="card"><h3>Limites de gain <small>comme le jeu les compte</small></h3><div class="body">
-      <div class="limit"><div class="t"><span>Kinah obtenus aujourd'hui</span><b>${c.kinahToday == null ? "—" : fmt(c.kinahToday)} <small>/ 1 000 000</small></b></div><div class="bar"><i style="width:${Math.min(100, ((c.kinahToday || 0) / 1e6) * 100).toFixed(1)}%"></i></div><div class="note">Limite quotidienne · réinit. ${when(nextDaily(now), now)}</div></div>
-      <div class="limit"><div class="t"><span>Points d'Abysse cette semaine</span><b>${ap ? fmt(ap[0]) : "—"} <small>/ ${ap ? fmt(ap[1]) : "?"}</small></b></div><div class="bar"><i style="width:${ap && ap[1] ? Math.min(100, (ap[0] / ap[1]) * 100).toFixed(1) : 0}%"></i></div><div class="note">Limite hebdomadaire · réinit. ${when(nextWeekly(now), now)}</div></div>
-    </div></div>`;
-    const stock = `<div class="card" style="margin-top:14px"><h3>Stock <small>dépense-les avant qu'ils atteignent leur plafond</small></h3><div class="body"><div class="stock">${STOCK.map(([id, ic, name, cap, scope]) => {
-      const v = cnt(id);
-      return `<div class="tile${v && v[0] >= cap ? " red" : ""}"><div class="name"><span class="ic">${ic}</span><span class="pill ${scope === "serveur" ? "gold" : "blue"}">${scope}</span> ${esc(name)}</div>
-        <div class="num">${v ? fmt(v[0]) : "—"}${v?.[1] ? ` <span class="plus">(+${fmt(v[1])})</span>` : ""} <small>/ ${cap}</small></div><div class="bar"><i style="width:${v ? Math.min(100, (v[0] / cap) * 100).toFixed(0) : 0}%"></i></div></div>`;
-    }).join("")}</div></div></div>`;
+    if (!c?.name) return page("", "Routine", "Ce que le jeu compte pour toi, jour après jour.", noChar);
+    const od = c.odyleEnergy, ap = c.abyssPoints;
+    const top = `<div class="banner" style="grid-template-columns:auto minmax(0,1fr)">${rings(c)}<div class="note" style="font-size:13px">
+      ${od ? `Énergie d'Od : <b style="color:var(--tx)">${fmt(od.basic)} / 840</b> (+15 toutes les 3 h), pleine ${od.basic >= 840 ? "<b style='color:var(--red)'>maintenant</b>" : `dans <b style="color:var(--tx)">${left(Math.ceil((840 - od.basic) / 15) * 3 * 3600_000)}</b>`} · rechargée ${fmt(od.charged)} / 2 000<br>` : ""}
+      Kinah : <b style="color:var(--tx)">${c.kinahToday == null ? "—" : fmt(c.kinahToday)} / 1 000 000</b> aujourd'hui · Points d'Abysse : <b style="color:var(--tx)">${ap ? fmt(ap[0]) : "—"} / ${ap ? fmt(ap[1]) : "?"}</b> cette semaine</div></div>`;
+    const reserves = `<section class="ledger"><header><h3>Les réserves</h3><small>entrées et clés qui se rechargent : dépense-les avant le plafond</small></header>
+      ${STOCK.map(([id, ic, name, cap, scope]) => { const v = cnt(id); const full = v && v[0] >= cap; return lrow({ ic, name, scope, sub: full ? "au plafond : la prochaine recharge sera perdue" : v?.[1] ? `+${fmt(v[1])} en bonus` : "entrées restantes", val: v ? `${fmt(v[0])} / ${cap}` : "—", pct: v ? v[0] / cap : 0 }, { alert: full }); }).join("")}</section>`;
     const duty = cnt(0);
     const passages = Object.entries(c.contentTimes || {}).filter(([id]) => +id >= 10000001 && +id <= 10000003);
     const bought = c.shopLimits?.["100134"];
     const craftS = c.crafts?.["32070001"], craftC = c.crafts?.["32070002"];
-    const line = (ic, name, sub, val, { done = false, check = null } = {}) => `<div class="row${done ? " done" : ""}">${check ? `<input type="checkbox" data-check="${check}"${done ? " checked" : ""}>` : `<input type="checkbox" disabled${done ? " checked" : ""}>`}<span class="ic">${ic}</span><span class="who"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="end">${val}</span></div>`;
-    const daily = [
-      line("★", "Missions de vocation", "5 par jour, lues à chaque réussite", duty ? `${fmt(duty[1])} / 5` : "<small>pas encore lu</small>", { done: duty && duty[1] >= 5 }),
-      line("◉", "Atteindre le plafond de Kinah", "limite de gain quotidienne 1 000 000", c.kinahToday == null ? "<small>pas encore lu</small>" : `${short(c.kinahToday)} / 1M`, { done: c.kinahToday >= 1e6 }),
-      line("◌", "Corridors d'Abysse", "temps restant de chaque passage ouvert", passages.length ? passages.map(([, [ms]]) => left(ms)).join(" · ") : "<small>aucun ouvert</small>"),
+    const jour = [
+      lrow({ ic: "★", name: "Missions de vocation", scope: "serveur", sub: "lues à chaque réussite", val: duty ? `${fmt(duty[1])} / 5` : "pas lu", pct: duty ? duty[1] / 5 : 0, per: "quotidien" }, { done: duty && duty[1] >= 5 }),
+      lrow({ ic: "◉", name: "Plafond de Kinah", scope: "perso", sub: "1 000 000 par jour", val: c.kinahToday == null ? "pas lu" : `${short(c.kinahToday)} / 1M`, pct: (c.kinahToday || 0) / 1e6, per: "quotidien" }, { done: c.kinahToday >= 1e6 }),
+      lrow({ ic: "◌", name: "Corridors d'Abysse", scope: "perso", sub: "temps restant des passages ouverts", val: passages.length ? passages.map(([, [ms]]) => left(ms)).join(" · ") : "aucun", pct: null, per: "quotidien" }),
     ].join("");
-    const weekly = [
-      line("◆", "Points d'Abysse", "limite hebdomadaire", ap ? `${short(ap[0])} / ${short(ap[1])}` : "<small>pas encore lu</small>", { done: ap && ap[0] >= ap[1] }),
-      line("⚡", "Énergie d'Od achetée", "lue à l'ouverture de la boutique", bought ? `${fmt(bought[0])}` : "<small>ouvre la boutique</small>"),
-      line("⚗", "Énergie d'Od transmutée", "lue à l'ouverture de l'artisanat", craftS != null || craftC != null ? `${fmt(craftS || 0)} serveur · ${fmt(craftC || 0)} perso` : "<small>ouvre l'artisanat</small>"),
-      ...MANUAL.weekly.map(([id, ic, name]) => { const done = isChecked(id, "weekly", now); return line(ic, name, "le jeu ne l'envoie pas : coche-le", done ? "fait" : "à cocher", { done, check: id }); }),
+    const semaine = [
+      lrow({ ic: "◆", name: "Points d'Abysse", scope: "perso", sub: "limite de la semaine", val: ap ? `${short(ap[0])} / ${short(ap[1])}` : "pas lu", pct: ap && ap[1] ? ap[0] / ap[1] : 0, per: "hebdomadaire" }, { done: ap && ap[0] >= ap[1] }),
+      lrow({ ic: "⚡", name: "Énergie d'Od achetée", scope: "perso", sub: "lue à l'ouverture de la boutique", val: bought ? fmt(bought[0]) : "ouvre la boutique", pct: null, per: "hebdomadaire" }),
+      lrow({ ic: "⚗", name: "Énergie d'Od transmutée", scope: "serveur", sub: "lue à l'ouverture de l'artisanat", val: craftS != null || craftC != null ? `${fmt(craftS || 0)} · ${fmt(craftC || 0)} perso` : "ouvre l'artisanat", pct: null, per: "hebdomadaire" }),
+      ...MANUAL.weekly.map(([id, ic, name]) => { const done = isChecked(id, "weekly", now); return lrow({ ic, name, scope: "perso", sub: "le jeu ne l'envoie pas : coche-le", val: done ? "fait" : "à faire", pct: null, per: "hebdomadaire" }, { check: id, done }); }),
     ].join("");
-    const lists = `<div class="card" style="margin-top:14px"><div class="cols3">
-      <div><div class="h"><b>Quotidien</b><span>réinit. dans ${left(nextDaily(now) - now)}</span></div><small>réinit. ${when(nextDaily(now), now)}</small><div class="rows">${daily}</div></div>
-      <div><div class="h"><b>Hebdomadaire</b><span>réinit. dans ${left(nextWeekly(now) - now)}</span></div><small>réinit. ${when(nextWeekly(now), now)}</small><div class="rows">${weekly}</div></div>
-      <div><div class="h"><b>Objectifs</b><span></span></div><small>sans réinitialisation</small><div class="rows"><div class="row note">Bientôt : tes propres tâches.</div></div></div>
-    </div></div>`;
-    return page("☑", "Checklist", "Ta routine quotidienne et hebdomadaire, cochée pendant que tu joues.", `${head}<div class="od">${odCard}${limits}</div>${stock}${lists}`);
+    return page("", "Routine", `Ce que le jeu compte pour ${esc(c.name)}, jour après jour.`, `${top}${reserves}
+      <div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <section class="ledger"><header><h3>Chaque jour</h3><small>nouveau jour dans ${left(nextDaily(now) - now)}</small></header>${jour}</section>
+        <section class="ledger"><header><h3>Chaque semaine</h3><small>nouvelle semaine dans ${left(nextWeekly(now) - now)}</small></header>${semaine}</section></div>`);
   }
 
   // ---------- Minuteurs ----------
   function pageMinuteurs(now) {
     const all = upcoming(now);
     const live = all.find((x) => x.next.start <= now);
-    const nextEv = all.find((x) => x.next.start > now);
     const fb = fieldBosses(now);
     const up = fb.filter((b) => b.group === "up");
-    const nb = fb.find((b) => b.group === "upcoming");
-    const strip = `<div class="strip">
-      <div class="card${live ? " live" : ""}"><span class="lbl">En cours</span><b>${live ? `${esc(text(live.ev.name))}<em>${span(live.next.end - now)}</em>` : "Rien"}</b></div>
-      <div class="card"><span class="lbl">Prochain événement</span><b>${nextEv ? `${esc(text(nextEv.ev.name))}<em>${span(nextEv.next.start - now)}</em>` : "—"}</b></div>
-      <div class="card${up.length ? " live" : ""}"><span class="lbl">Boss de terrain présents</span><b>${up.length ? `${up.length} · ${esc(up[0].name)}` : "Aucun"}</b></div>
-      <div class="card"><span class="lbl">Prochain boss</span><b>${nb ? `${esc(nb.name)}<em>${span(nb.next - now)}</em>` : "Aucun connu"}</b></div>
-      <div class="card"><span class="lbl">Réinit. quotidienne</span><b>${left(nextDaily(now) - now)}</b></div>
-    </div>`;
     // Frise des 24 prochaines heures
     const H = 24 * 3600_000;
     const pos = (t) => `${Math.max(0, Math.min(100, ((t - now) / H) * 100)).toFixed(2)}%`;
@@ -300,7 +299,9 @@
       bossHtml += `<div class="row ${b.group === "up" ? "live" : b.group === "window" ? "soon" : ""}"><span class="ic">☠</span><span class="who"><b>${esc(b.name)}</b><small>${esc(b.where)}</small></span><span class="end">${endTxt}${b.next && b.group !== "up" ? `<small>${hhmm(b.next)}</small>` : ""}</span></div>`;
     }
     const bosses = `<div class="card"><h3>Boss de terrain <small>${serverId() ? `serveur ${serverId()}` : "serveur inconnu"}</small></h3><div class="rows">${bossHtml || `<div class="row note">${!serverId() ? "Connecte-toi une fois : le meter saura ton serveur." : state.feed ? "Aucun timer connu pour ce serveur en ce moment." : "Lecture des timers…"}</div>`}</div></div>`;
-    return page("◷", "Minuteurs", "Événements, boss de terrain et réinitialisations, à ton heure.", `${strip}<div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="col">${timeline}${evList}</div><div class="col">${bosses}</div></div>`);
+    const nb = fb.find((b) => b.group === "upcoming");
+    const sub = `${live ? `En ce moment : ${esc(text(live.ev.name))}. ` : ""}${up.length ? `${up.length} boss de terrain en vie. ` : ""}${nb ? `Prochain boss : ${esc(nb.name)} dans ${span(nb.next - now)}.` : ""}`;
+    return page("", "L'horloge", sub || "Événements, boss de terrain et réinitialisations, à ton heure.", `${timeline}<div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:18px"><div>${evList}</div><div>${bosses}</div></div>`);
   }
   function fieldBosses(now) {
     const s = side();
@@ -331,7 +332,7 @@
       html += `<div class="row${state.sel === f.id ? " isOn" : ""}" data-fight="${esc(f.id)}"><span class="ic">${f.outcome === "kill" ? "✔" : f.outcome === "wipe" ? "✖" : "·"}</span><span class="who"><b>${esc(f.bossName || "Combat")}</b><small>${hhmm(f.startTimeMs)} · ${dur(f.durationMs)} · ${short(f.totalDamage)} de dégâts</small></span>${f.finalBoss ? `<span class="pill gold">final</span>` : ""}</div>`;
     }
     const left = `<div class="card fightList"><h3>Combats <small>${all.length} gardés</small></h3>
-      <div class="body" style="display:grid;gap:8px"><div class="seg" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr)">${[["donjons", "Donjons"], ["monde", "Monde"], ["entrainement", "Entraînement"]].map(([k, n]) => `<button type="button" data-filter="${k}" class="${state.filter === k ? "isOn" : ""}">${n} ${counts[k]}</button>`).join("")}</div>
+      <div class="body" style="display:grid;gap:8px"><div class="seg" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr)">${[["donjons", "Donjons"], ["monde", "Monde"], ["entrainement", "Mannequin"]].map(([k, n]) => `<button type="button" data-filter="${k}" class="${state.filter === k ? "isOn" : ""}">${n} ${counts[k]}</button>`).join("")}</div>
       <input class="search" id="hubSearch" placeholder="Chercher un boss ou un joueur" value="${esc(state.q)}"></div>
       <div class="rows">${html || `<div class="row note">Aucun combat ici.</div>`}</div></div>`;
     const f = all.find((x) => x.id === state.sel) || list[0];
@@ -342,12 +343,12 @@
       <div class="btns"><button type="button" class="btn gold" data-open-fight="${esc(f.id)}">Ouvrir le détail (compétences, buffs, morts)</button><button type="button" class="btn" data-open-history>Historique complet</button><button type="button" class="btn" data-url="${SITE}">Voir sur le site de la légion</button></div>
       <p class="note" style="margin-top:12px">Bientôt ici : le replay du combat (positions, incantations, morts) et le récap de mort.</p></div></div>`
       : `<div class="card"><div class="empty"><b>Pas encore de combat</b>Le meter garde chaque combat de boss et de donjon.</div></div>`;
-    return page("⚔", "Combats", "Chaque combat mesuré et gardé sur ce PC.", `<div class="split">${left}${right}</div>`);
+    return page("", "Chroniques", "Chaque combat mesuré et gardé sur ce PC.", `<div class="split">${left}${right}</div>`);
   }
 
   // ---------- Familiers ----------
   function pageFamiliers() {
-    if (!petsKnown()) return page("🐾", "Familiers", "Ta collection, et les âmes encore à farmer.", `<div class="card"><div class="empty"><b>Collection pas encore lue</b>Connecte-toi (ou change de personnage) avec le meter ouvert : le jeu envoie ta collection.</div></div>`);
+    if (!petsKnown()) return page("", "La ménagerie", "Ta collection de familiers, et les âmes encore à farmer.", `<div class="card"><div class="empty"><b>Collection pas encore lue</b>Connecte-toi (ou change de personnage) avec le meter ouvert : le jeu envoie ta collection.</div></div>`);
     const ps = petStats();
     const ids = Object.keys(PETS.pets);
     const genus = GENUS.map(([g, n, col]) => {
@@ -361,7 +362,7 @@
       const drop = (PETS.pets[p.id]?.drops || [])[0];
       return `<div class="row petRow">${petIco(p.id)}<span class="who"><b>${esc(petName(p.id))}<span class="dots">${[0, 1, 2].map((i) => `<i class="${i < p.l ? "on" : ""}" style="--c:${colOf(p.id)}"></i>`).join("")}</span></b><small>${drop ? `${esc(drop.name)} · ${esc(drop.zone || drop.map)}${drop.tp ? ` · TP ${esc(drop.tp)}` : ""}` : PETS.pets[p.id]?.chestOnly ? "coffres seulement" : ""}</small></span><span class="end">${p.miss} âme${p.miss > 1 ? "s" : ""}<small>${p.pts} / ${p.need} · niv. ${p.l + 1}</small></span></div>`;
     }).join("");
-    return page("🐾", "Familiers", "Ta collection, et les âmes encore à farmer.", `
+    return page("", "La ménagerie", "Ta collection de familiers, et les âmes encore à farmer.", `
       <div style="margin-bottom:12px"><b style="font-size:28px">${ps.owned}</b> <span class="note" style="font-size:14px">familiers obtenus sur ${ps.total}, ${ps.max} au niveau 3</span></div>
       <div class="genus" style="grid-template-columns:repeat(4,minmax(0,1fr))">${genus}</div>
       <div class="grid2"><div class="card"><h3>Les plus proches du niveau suivant <small>où farmer leurs âmes</small></h3><div class="rows">${near || `<div class="row note">Rien en cours.</div>`}</div></div>
@@ -372,7 +373,7 @@
   // ---------- Légion ----------
   function pageLegion() {
     const c = state.char;
-    return page("🛡", "La Chevrerie", "Ton lien avec le site de la légion.", `<div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+    return page("", "La légion", "Ton lien avec La Chevrerie et son site.", `<div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
       <div class="card"><h3>Ton profil</h3><div class="body"><b style="font-size:17px">${esc(c?.name || "Personnage inconnu")}</b><div class="note">${esc(c?.class || "")}</div>
         <p class="note">Les combats de boss, de donjon et de Cauchemar sont envoyés au site pour tous les membres présents dans le groupe (réglable dans les réglages du meter, onglet La Chevrerie).</p>
         <div class="btns"><button type="button" class="btn gold" data-url="${c?.name ? `${SITE}#joueur/${encodeURIComponent(c.name)}` : SITE}">Mon profil sur le site</button><button type="button" class="btn" data-url="${SITE}">Classement de la légion</button></div></div></div>
@@ -392,7 +393,7 @@
     else if (state.setTab === "overlays") body = `<div class="card"><h3>Overlays par-dessus le jeu <small>chacun se détache en petite fenêtre</small></h3><div class="rows">${[["events", "Événements", "Failles, invasions, festivals, sièges"], ["bosses", "Boss", "Boss de terrain et boss à horaire fixe"], ["pets", "Familiers", "Radar des monstres à âme"], ["tasks", "Tâches", "Compteurs du jour et de la semaine"], ["loot", "Butin", "Timer de farm"]].map(([k, n, s]) => `<div class="row"><span class="who"><b>${n}</b><small>${s}</small></span><button type="button" class="btn" data-pane="${k}">Détacher</button></div>`).join("")}</div></div>`;
     else body = `<div class="card"><h3>Tes données et les risques</h3><div class="body"><div class="warn"><b>Un outil non officiel, à tes risques.</b> Aion2DpsMeter n'est ni conçu ni approuvé par NCSOFT. Il lit le trafic du jeu sur ton PC, ne modifie jamais le jeu ni sa mémoire et n'envoie rien à ses serveurs.</div>
       <div class="kv2"><span>Reste sur ce PC</span><div>Tes combats, ta checklist, tes familiers, tes réglages et le journal.</div><span>Envoyé au site</span><div>Les combats de boss et de donjon des membres de La Chevrerie, si le partage est activé.</div><span>Mises à jour</span><div>Depuis notre dépôt GitHub uniquement.</div><span>Jamais</span><div>Publicité ou pistage.</div></div></div></div>`;
-    return page("⚙", "Réglages", "Version, overlays et confidentialité.", `<div class="setGrid">${nav}${body}</div>`);
+    return page("", "Réglages", "Version, overlays et confidentialité.", `<div class="setGrid">${nav}${body}</div>`);
   }
 
   // ---------- montage ----------
@@ -405,11 +406,12 @@
     main.innerHTML = (PAGES[state.page] || pageAccueil)(now);
     main.scrollTop = keepScroll;
     if (focus === "hubSearch") { const s = $("#hubSearch"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
-    for (const b of document.querySelectorAll(".hubNav button")) b.classList.toggle("isOn", b.dataset.page === state.page);
+    for (const b of document.querySelectorAll(".sideNav button")) b.classList.toggle("isOn", b.dataset.page === state.page);
     const st = $("#hubState");
     const on = !!state.char?.name && Date.now() - state.charAt < 60_000;
     st.classList.toggle("isOn", on);
-    st.querySelector("span").textContent = on ? `En jeu · ${state.char.name}` : "Hors jeu";
+    st.querySelector("b").textContent = on ? state.char.name : "Hors jeu";
+    st.querySelector("small").textContent = on ? [state.char.class, state.char.level ? `niv. ${state.char.level}` : ""].filter(Boolean).join(" · ") || "en jeu" : "lance AION 2";
   }
   function go(p) {
     if (!PAGES[p]) return;

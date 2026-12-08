@@ -3,26 +3,29 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Aion2DpsMeter</title>
+    <title>Aion2DpsMeter · La Chevrerie</title>
     <!-- Aion2DpsMeter : la fenêtre principale (a2d_hub.rs). Elle affiche ce que le meter sait déjà. -->
     <script>window.A2_VIEW = "hub";</script>
     <link href="/src/hub.css" rel="stylesheet" type="text/css" />
     <link rel="stylesheet" media="print" onload="this.media='all'" href="/vendor/fonts/pretendard/index.css" />
   </head>
   <body class="hub">
-    <header class="hubTop">
-      <div class="hubBrand"><span class="hubLogo" aria-hidden="true">⚔</span><b>Aion2DpsMeter</b><span class="hubBeta">Bêta</span></div>
-      <nav class="hubNav" role="tablist">
-        <button type="button" data-page="accueil">Accueil</button>
-        <button type="button" data-page="combats">Combats</button>
-        <button type="button" data-page="checklist">Checklist</button>
-        <button type="button" data-page="minuteurs">Minuteurs</button>
-        <button type="button" data-page="familiers">Familiers</button>
-        <button type="button" data-page="legion">Légion</button>
-        <button type="button" data-page="reglages">Réglages</button>
+    <aside class="side">
+      <div class="crest">
+        <span class="crestMark" aria-hidden="true">♈</span>
+        <div><b>La Chevrerie</b><small>Aion2DpsMeter</small></div>
+      </div>
+      <nav class="sideNav" role="tablist">
+        <button type="button" data-page="accueil"><i aria-hidden="true">⌂</i>Campement</button>
+        <button type="button" data-page="checklist"><i aria-hidden="true">✓</i>Routine</button>
+        <button type="button" data-page="minuteurs"><i aria-hidden="true">◷</i>Horloge</button>
+        <button type="button" data-page="combats"><i aria-hidden="true">⚔</i>Chroniques</button>
+        <button type="button" data-page="familiers"><i aria-hidden="true">❦</i>Ménagerie</button>
+        <button type="button" data-page="legion"><i aria-hidden="true">⛨</i>Légion</button>
+        <button type="button" data-page="reglages"><i aria-hidden="true">⚙</i>Réglages</button>
       </nav>
-      <div class="hubState" id="hubState"><i></i><span>Hors jeu</span></div>
-    </header>
+      <div class="sideFoot" id="hubState"><span class="dot"></span><div><b>Hors jeu</b><small>lance AION 2</small></div></div>
+    </aside>
     <main class="hubMain" id="hubMain"></main>
     <script src="/src/js/a2dEventsData.js"></script>
     <script src="/src/js/a2dTeleportsData.js"></script>
