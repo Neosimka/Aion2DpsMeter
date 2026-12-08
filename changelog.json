@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.50",
+      "date": "2026-12-08",
+      "notes": {
+        "fr": "**Butin : retour au timer seul**\n- L'option Butin → Instances (enregistrement automatique des donjons) est retirée : elle ne comptait pas bien le kinah et les objets empilés.\n- Le bandeau « sac pas lu » est retiré aussi.\n- L'onglet Butin garde le timer de farm : monstres tués, kinah, Points Abyssaux et objets, avec noms et icônes.",
+        "en": "**Butin : retour au timer seul**\n- L'option Butin → Instances (enregistrement automatique des donjons) est retirée : elle ne comptait pas bien le kinah et les objets empilés.\n- Le bandeau « sac pas lu » est retiré aussi.\n- L'onglet Butin garde le timer de farm : monstres tués, kinah, Points Abyssaux et objets, avec noms et icônes."
+      }
+    },
+    {
       "version": "2.1.49",
       "date": "2026-12-08",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Butin : icônes des objets**\n- Chaque objet ramassé s'affiche avec son icône (source : aion2.gg), téléchargée une seule fois et gardée sur ton PC.",
         "en": "**Butin : icônes des objets**\n- Chaque objet ramassé s'affiche avec son icône (source : aion2.gg), téléchargée une seule fois et gardée sur ton PC."
-      }
-    },
-    {
-      "version": "2.1.44",
-      "date": "2026-12-04",
-      "notes": {
-        "fr": "**Butin : noms des objets en français**\n- Les objets ramassés s'affichent avec leur nom français (source : aion2.gg). Chaque objet n'est demandé qu'une fois, puis son nom reste enregistré sur ton PC. En attendant la réponse, il reste affiché « Objet n° … ».",
-        "en": "**Butin : noms des objets en français**\n- Les objets ramassés s'affichent avec leur nom français (source : aion2.gg). Chaque objet n'est demandé qu'une fois, puis son nom reste enregistré sur ton PC. En attendant la réponse, il reste affiché « Objet n° … »."
       }
     }
   ]
