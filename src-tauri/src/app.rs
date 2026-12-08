@@ -3811,6 +3811,12 @@ pub fn run() {
             {
                 save_window_geometry(window.app_handle(), window.label(), FIGHT_WINDOW_KEY);
             }
+            // La fenêtre principale rouvre où elle a été laissée.
+            if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_))
+                && window.label() == crate::a2d_hub::LABEL
+            {
+                crate::a2d_hub::note_geometry(window);
+            }
             // Les onglets détachés rouvrent où ils ont été laissés, à leur taille.
             if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_))
                 && window.label().starts_with(crate::a2d_panes::PREFIX)
@@ -4768,6 +4774,7 @@ pub fn run() {
             crate::fp_pin::fp_pin_drag,
             crate::a2d_panes::a2d_pane_show,
             crate::a2d_panes::a2d_pane_drag,
+            crate::a2d_hub::a2d_hub_open,
             crate::plugins::boss_live::plugin_boss_follow,
             crate::plugins::fps::plugin_fps_watch,
             set_run_as_admin,

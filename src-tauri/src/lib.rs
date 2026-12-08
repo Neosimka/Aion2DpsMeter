@@ -76,6 +76,8 @@ mod app;
 mod fp_pin;
 #[cfg(feature = "desktop")]
 mod a2d_panes;
+#[cfg(feature = "desktop")]
+mod a2d_hub;
 
 #[cfg(feature = "desktop")]
 mod atomic_file;

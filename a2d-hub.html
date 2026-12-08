@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aion2DpsMeter</title>
+    <!-- Aion2DpsMeter : la fenêtre principale (a2d_hub.rs). Elle affiche ce que le meter sait déjà. -->
+    <script>window.A2_VIEW = "hub";</script>
+    <link href="/src/hub.css" rel="stylesheet" type="text/css" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="/vendor/fonts/pretendard/index.css" />
+  </head>
+  <body class="hub">
+    <header class="hubTop">
+      <div class="hubBrand"><span class="hubLogo" aria-hidden="true">⚔</span><b>Aion2DpsMeter</b><span class="hubBeta">Bêta</span></div>
+      <nav class="hubNav" role="tablist">
+        <button type="button" data-page="accueil">Accueil</button>
+        <button type="button" data-page="combats">Combats</button>
+        <button type="button" data-page="checklist">Checklist</button>
+        <button type="button" data-page="minuteurs">Minuteurs</button>
+        <button type="button" data-page="familiers">Familiers</button>
+        <button type="button" data-page="legion">Légion</button>
+        <button type="button" data-page="reglages">Réglages</button>
+      </nav>
+      <div class="hubState" id="hubState"><i></i><span>Hors jeu</span></div>
+    </header>
+    <main class="hubMain" id="hubMain"></main>
+    <script src="/src/js/a2dEventsData.js"></script>
+    <script src="/src/js/a2dTeleportsData.js"></script>
+    <script src="/src/js/a2dEvents.js"></script>
+    <script src="/src/js/a2dPetsData.js"></script>
+    <script src="/src/js/a2dHub.js"></script>
+  </body>
+</html>

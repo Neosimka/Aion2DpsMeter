@@ -36,6 +36,11 @@ pub fn spawn(app: &tauri::AppHandle) {
                         }
                     });
                 }
+                "hub" => {
+                    if let Err(e) = crate::a2d_hub::open(app, None) {
+                        tracing::warn!("Tray: could not open the hub: {e}");
+                    }
+                }
                 "quit" => crate::app::quit_app(app.clone()),
                 _ => {}
             })
@@ -63,6 +68,7 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     Menu::with_items(
         app,
         &[
+            &MenuItem::with_id(app, "hub", "Ouvrir Aion2DpsMeter", true, None::<&str>)?,
             &MenuItem::with_id(app, "toggle", &text[0], true, None::<&str>)?,
             &MenuItem::with_id(app, "lock", &text[1], true, None::<&str>)?,
             &MenuItem::with_id(app, "settings", &text[2], true, None::<&str>)?,

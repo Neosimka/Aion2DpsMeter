@@ -23,7 +23,7 @@ export default defineConfig(async () => ({
   // Deux pages : le meter, et la fenêtre d'un onglet détaché (a2d_panes.rs).
   build: {
     rollupOptions: {
-      input: { main: "index.html", pane: "a2d-pane.html" },
+      input: { main: "index.html", pane: "a2d-pane.html", hub: "a2d-hub.html" },
     },
   },
 
