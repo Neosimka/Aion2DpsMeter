@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.53",
+      "date": "2026-12-08",
+      "notes": {
+        "fr": "**Style Campement**\n- Nouveau style d'overlay « Campement » : cuir brun et or, comme la fenêtre La Chevrerie (Réglages → Apparence → Style).\n\n**Corrigé**\n- L'onglet Butin (timer de farm) se charge de nouveau : il était cassé depuis la 2.1.50.",
+        "en": "**Style Campement**\n- Nouveau style d'overlay « Campement » : cuir brun et or, comme la fenêtre La Chevrerie (Réglages → Apparence → Style).\n\n**Corrigé**\n- L'onglet Butin (timer de farm) se charge de nouveau : il était cassé depuis la 2.1.50."
+      }
+    },
+    {
       "version": "2.1.52",
       "date": "2026-12-08",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Kinah du coffre de fin**\n- Butin → Instances : le kinah et les objets du coffre qu'on ouvre à la fin du donjon sont maintenant comptés dans la run.\n- Dans un donjon, tout ce que tu gagnes compte, sauf marchand, quêtes, courtier, échanges, entrepôt et récompenses hors donjon. Le timer de farm reste réservé aux monstres.\n- Conseil : lance le meter avant de te connecter au personnage, pour qu'il connaisse ton kinah de départ.",
         "en": "**Kinah du coffre de fin**\n- Butin → Instances : le kinah et les objets du coffre qu'on ouvre à la fin du donjon sont maintenant comptés dans la run.\n- Dans un donjon, tout ce que tu gagnes compte, sauf marchand, quêtes, courtier, échanges, entrepôt et récompenses hors donjon. Le timer de farm reste réservé aux monstres.\n- Conseil : lance le meter avant de te connecter au personnage, pour qu'il connaisse ton kinah de départ."
-      }
-    },
-    {
-      "version": "2.1.47",
-      "date": "2026-12-07",
-      "notes": {
-        "fr": "**Butin des donjons**\n- Butin → Instances : les coffres de fin, boîtes de récompense, récompenses de donjon, défis de boss et boîtes de kinah sont maintenant comptés dans la run (kinah et objets), pas seulement le loot des monstres.\n- Le journal du meter note l'entrée et la sortie de chaque donjon et la source de chaque objet gagné en instance, pour retrouver un loot manquant.",
-        "en": "**Butin des donjons**\n- Butin → Instances : les coffres de fin, boîtes de récompense, récompenses de donjon, défis de boss et boîtes de kinah sont maintenant comptés dans la run (kinah et objets), pas seulement le loot des monstres.\n- Le journal du meter note l'entrée et la sortie de chaque donjon et la source de chaque objet gagné en instance, pour retrouver un loot manquant."
       }
     }
   ]
