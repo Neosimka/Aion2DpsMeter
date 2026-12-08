@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.48",
+      "date": "2026-12-08",
+      "notes": {
+        "fr": "**Kinah du coffre de fin**\n- Butin → Instances : le kinah et les objets du coffre qu'on ouvre à la fin du donjon sont maintenant comptés dans la run.\n- Dans un donjon, tout ce que tu gagnes compte, sauf marchand, quêtes, courtier, échanges, entrepôt et récompenses hors donjon. Le timer de farm reste réservé aux monstres.\n- Conseil : lance le meter avant de te connecter au personnage, pour qu'il connaisse ton kinah de départ.",
+        "en": "**Kinah du coffre de fin**\n- Butin → Instances : le kinah et les objets du coffre qu'on ouvre à la fin du donjon sont maintenant comptés dans la run.\n- Dans un donjon, tout ce que tu gagnes compte, sauf marchand, quêtes, courtier, échanges, entrepôt et récompenses hors donjon. Le timer de farm reste réservé aux monstres.\n- Conseil : lance le meter avant de te connecter au personnage, pour qu'il connaisse ton kinah de départ."
+      }
+    },
+    {
       "version": "2.1.47",
       "date": "2026-12-07",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Butin : le kinah compté, plus d'alarme**\n- Le kinah ramassé sur les monstres est bien compté (il apparaissait en « Objet n° 930100001 »).\n- Plus de carillon ni de popup à la fin du timer : le bilan s'affiche dans l'onglet.",
         "en": "**Butin : le kinah compté, plus d'alarme**\n- Le kinah ramassé sur les monstres est bien compté (il apparaissait en « Objet n° 930100001 »).\n- Plus de carillon ni de popup à la fin du timer : le bilan s'affiche dans l'onglet."
-      }
-    },
-    {
-      "version": "2.1.42",
-      "date": "2026-12-04",
-      "notes": {
-        "fr": "**Butin : seul le farm de monstres compte**\n- Le meter lit maintenant ce qui entre dans ton sac et pourquoi : le kinah et les objets ne comptent que s'ils viennent d'un monstre (ramassé, gagné en combat, aux dés). Quêtes, ventes au marchand, courtier et échanges sont exclus.\n- Les **objets ramassés** sont comptés avec leur quantité (les noms des objets arriveront plus tard).\n- Les Points Abyssaux comptent s'ils arrivent dans les 15 s qui suivent la mort d'un monstre.",
-        "en": "**Butin : seul le farm de monstres compte**\n- Le meter lit maintenant ce qui entre dans ton sac et pourquoi : le kinah et les objets ne comptent que s'ils viennent d'un monstre (ramassé, gagné en combat, aux dés). Quêtes, ventes au marchand, courtier et échanges sont exclus.\n- Les **objets ramassés** sont comptés avec leur quantité (les noms des objets arriveront plus tard).\n- Les Points Abyssaux comptent s'ils arrivent dans les 15 s qui suivent la mort d'un monstre."
       }
     }
   ]
