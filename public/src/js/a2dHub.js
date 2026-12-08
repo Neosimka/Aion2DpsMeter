@@ -16,6 +16,12 @@
   };
   const readJson = (k, d) => { try { return JSON.parse(store.get(k) || "") ?? d; } catch { return d; } };
   const SITE = "https://aion2-la-chevrerie.netlify.app/";
+  // Le meter garde les classes sous leur nom coréen (검성…) : en français à l'affichage.
+  const CLASS_FR = { "검성": "Gladiateur", "수호성": "Templier", "궁성": "Rôdeur", "살성": "Assassin", "마도성": "Sorcier", "치유성": "Clerc", "정령성": "Spiritualiste", "호법성": "Aède", "권성": "Pugiliste",
+    GLADIATOR: "Gladiateur", TEMPLAR: "Templier", RANGER: "Rôdeur", ASSASSIN: "Assassin", SORCERER: "Sorcier", CLERIC: "Clerc", SPIRITMASTER: "Spiritualiste", ELEMENTALIST: "Spiritualiste", CHANTER: "Aède", FIGHTER: "Pugiliste" };
+  const CLASS_BY_ID = { 11: "Gladiateur", 12: "Templier", 13: "Assassin", 14: "Rôdeur", 15: "Sorcier", 16: "Spiritualiste", 17: "Clerc", 18: "Aède" };
+  const classFr = (j) => { const k = String(j ?? "").trim(); return CLASS_FR[k] || CLASS_FR[k.toUpperCase()] || (/[\u3131-\uD79D]/.test(k) ? "Classe inconnue" : k); };
+  const CLASS_COLOR = { Gladiateur: "#e0614f", Templier: "#7fa6e8", Assassin: "#b99be6", "Rôdeur": "#46c29b", Sorcier: "#e3bd62", Spiritualiste: "#d98be0", Clerc: "#f3e6c0", "Aède": "#7fd0e8", Pugiliste: "#f0a13c" };
 
   // ---------- temps ----------
   const DAY = 86_400_000;
@@ -49,7 +55,7 @@
   const dur = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
   // ---------- données ----------
-  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general" };
+  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "" };
 
   async function readChar() {
     try {
@@ -60,6 +66,16 @@
   }
   async function readFights() { try { state.fights = await invoke("get_fight_history"); } catch { state.fights = state.fights || []; } }
   async function readPets() { try { const s = await invoke("a2d_radar_state"); state.pets = s?.pets || null; } catch {} }
+  async function readFull(id) {
+    if (!id || state.full[id]) return;
+    state.full[id] = "loading";
+    try { state.full[id] = await invoke("load_fight", { id }); } catch { state.full[id] = "error"; }
+    render();
+  }
+  async function readRoster() {
+    try { state.roster = await invoke("a2d_legion_roster"); state.rosterErr = false; } catch { state.rosterErr = true; }
+    render();
+  }
   async function readFeed() {
     const server = serverId();
     if (!server) return;
@@ -75,7 +91,15 @@
   const side = () => { const s = serverId(); return s >= 1000 ? (String(s)[0] === "1" ? "elyos" : String(s)[0] === "2" ? "asmodian" : null) : null; };
   const tz = () => REGIONS[region()] || "Europe/Berlin";
 
-  function upcoming(now, keep = () => true) {
+  // Calculer les horaires coûte (fuseaux, 10 jours par événement) : gardés 20 s.
+  let upCache = null;
+  function upcoming(now, keep = null) {
+    if (!keep && upCache && now - upCache.at < 20_000 && upCache.list.every((x) => x.next.end > now || x.next.start > now)) return upCache.list;
+    const list = computeUpcoming(now, keep || (() => true));
+    if (!keep) upCache = { at: now, list };
+    return list;
+  }
+  function computeUpcoming(now, keep) {
     const nextOf = window.A2dEvents?.nextOf;
     if (!nextOf) return [];
     const s = side();
@@ -207,7 +231,7 @@
     const date = new Date(now).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
     const banner = `<div class="banner"><div><div class="date">${esc(date)}</div>
       <h2>${c?.name ? `Le campement de <span>${esc(c.name)}</span>` : "Le campement"}</h2>
-      <div class="who">${c?.name ? [c.class, c.level ? `niveau ${c.level}` : "", c.combatPower ? `${fmt(c.combatPower)} de puissance` : "", c.gearScore ? `GS ${fmt(c.gearScore)}` : ""].filter(Boolean).map(esc).join(" · ") : "Lance AION 2 et connecte-toi : le meter lira ton personnage."}</div></div>
+      <div class="who">${c?.name ? [classFr(c.class), c.level ? `niveau ${c.level}` : "", c.combatPower ? `${fmt(c.combatPower)} de puissance` : "", c.gearScore ? `GS ${fmt(c.gearScore)}` : ""].filter(Boolean).map(esc).join(" · ") : "Lance AION 2 et connecte-toi : le meter lira ton personnage."}</div></div>
       ${c?.name ? rings(c) : ""}</div>`;
     const seg = `<div class="seg">${[["all", "Tout"], ["daily", "Jour"], ["weekly", "Semaine"]].map(([k, n]) => `<button type="button" data-agenda="${k}" class="${state.agenda === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
     const keep = (x) => state.agenda === "all" || (state.agenda === "daily" ? x.per === "quotidien" : x.per === "hebdomadaire");
@@ -262,6 +286,7 @@
   }
 
   // ---------- Minuteurs ----------
+  let tlCache = null;
   function pageMinuteurs(now) {
     const all = upcoming(now);
     const live = all.find((x) => x.next.start <= now);
@@ -271,7 +296,7 @@
     const H = 24 * 3600_000;
     const pos = (t) => `${Math.max(0, Math.min(100, ((t - now) / H) * 100)).toFixed(2)}%`;
     const nextOf = window.A2dEvents?.nextOf;
-    const lines = all.slice(0, 10).map(({ ev }) => {
+    const lines = tlCache && now - tlCache.at < 60_000 ? tlCache.html : all.slice(0, 10).map(({ ev }) => {
       const bars = [];
       let t = now - 3 * 3600_000;
       for (let i = 0; i < 40 && nextOf; i++) {
@@ -283,6 +308,7 @@
       }
       return `<div class="tlRow"><span>${evIcon(ev)} ${esc(text(ev.name) || ev.id)}</span><div class="tlTrack">${bars.join("")}<span class="tlReset" style="left:${pos(nextDaily(now))}"></span></div></div>`;
     }).join("");
+    if (!tlCache || now - tlCache.at >= 60_000) tlCache = { at: now, html: lines };
     const ticks = [0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h ? hhmm(now + h * 3600_000) : "maintenant"}</span>`).join("");
     const timeline = `<div class="card"><h3>Prochaines 24 heures <small>ton heure</small></h3><div class="tl"><div class="tlHead"><span></span><div>${ticks}</div></div>${lines}<div class="note" style="margin-top:8px">▮ en cours · ▮ à venir · ┆ réinitialisation quotidienne</div></div></div>`;
     const evList = `<div class="card"><h3>Événements <small>en cours d'abord</small></h3><div class="rows">${all.map(({ ev, next }) => {
@@ -339,11 +365,33 @@
     const right = f ? `<div class="card"><h3>${esc(f.bossName || "Combat")} <small>${when(f.startTimeMs, now)}</small></h3><div class="body">
       <div class="tags">${f.outcome === "kill" ? `<span class="tag">tué</span>` : f.outcome === "wipe" ? `<span class="tag" style="background:var(--redBg);color:var(--red)">wipe</span>` : ""}${f.finalBoss ? `<span class="tag">boss final</span>` : ""}${f.raid ? `<span class="tag">raid</span>` : ""}</div>
       <div class="stats"><div class="stat"><span class="lbl">Durée</span><b>${dur(f.durationMs)}</b></div><div class="stat"><span class="lbl">Dégâts du groupe</span><b>${short(f.totalDamage)}</b></div><div class="stat"><span class="lbl">Tes dégâts</span><b>${f.myDamage ? short(f.myDamage) : "—"}</b></div><div class="stat"><span class="lbl">Ton DPS</span><b>${f.myDamage && f.durationMs ? `${short(f.myDamage / (f.durationMs / 1000))}/s` : "—"}</b></div></div>
-      <div class="lbl" style="margin-bottom:6px">Groupe</div><div class="tags" style="margin-bottom:14px">${(f.memberJobs || f.jobs || []).map((j) => `<span class="tag" style="background:rgba(255,255,255,.05);color:var(--tx)">${esc(j)}</span>`).join("") || `<span class="note">—</span>`}</div>
+      <div class="lbl" style="margin-bottom:6px">Le groupe</div>${groupTable(f, now)}
       <div class="btns"><button type="button" class="btn gold" data-open-fight="${esc(f.id)}">Ouvrir le détail (compétences, buffs, morts)</button><button type="button" class="btn" data-open-history>Historique complet</button><button type="button" class="btn" data-url="${SITE}">Voir sur le site de la légion</button></div>
       <p class="note" style="margin-top:12px">Bientôt ici : le replay du combat (positions, incantations, morts) et le récap de mort.</p></div></div>`
       : `<div class="card"><div class="empty"><b>Pas encore de combat</b>Le meter garde chaque combat de boss et de donjon.</div></div>`;
     return page("", "Chroniques", "Chaque combat mesuré et gardé sur ce PC.", `<div class="split">${left}${right}</div>`);
+  }
+
+  // Le détail simple du groupe : qui a fait quoi (dégâts, DPS, part, critiques, soins, morts).
+  function groupTable(f) {
+    const full = state.full[f.id];
+    if (!full) { readFull(f.id); return `<p class="note">Lecture du combat…</p>`; }
+    if (full === "loading") return `<p class="note">Lecture du combat…</p>`;
+    if (full === "error" || !full.actors) return `<p class="note">Ce combat n'a pas pu être lu.</p>`;
+    const secs = Math.max(1, (full.details?.battleTime || f.durationMs) / 1000);
+    const by = new Map();
+    for (const a of full.actors) by.set(a.actorId, { name: a.nickname || "?", cls: a.job ? classFr(a.job) : CLASS_BY_ID[a.jobId] || "", dmg: 0, hits: 0, crit: 0, heal: 0, deaths: 0 });
+    for (const sk of full.details?.skills || []) { const p = by.get(sk.actorId); if (p) { p.dmg += sk.dmg || 0; p.hits += sk.time || 0; p.crit += sk.crit || 0; } }
+    for (const sk of full.details?.healSkills || []) { const p = by.get(sk.actorId); if (p) p.heal += sk.dmg || 0; }
+    for (const d of full.details?.deaths || []) { const p = by.get(d.actorId); if (p) p.deaths++; }
+    const rows = [...by.values()].filter((p) => p.dmg > 0 || p.heal > 0).sort((a, b) => b.dmg - a.dmg);
+    const total = rows.reduce((n, p) => n + p.dmg, 0) || 1;
+    const top = rows[0]?.dmg || 1;
+    const me = (state.char?.name || f.myName || "").trim().toLowerCase();
+    if (!rows.length) return `<p class="note">Aucun joueur dans ce combat.</p>`;
+    return `<div class="grp"><div class="grpH"><span>Joueur</span><span>Dégâts</span><span>DPS</span><span>Part</span><span>Crit.</span><span>Soins</span><span>Morts</span></div>
+      ${rows.map((p) => { const col = CLASS_COLOR[p.cls] || "var(--gold)"; return `<div class="grpR${p.name.trim().toLowerCase() === me ? " me" : ""}" style="--c:${col};--w:${((p.dmg / top) * 100).toFixed(1)}%">
+        <span class="nm"><b>${esc(p.name)}</b><small>${esc(p.cls)}</small></span><span>${short(p.dmg)}</span><span>${short(p.dmg / secs)}/s</span><span>${((p.dmg / total) * 100).toFixed(1)} %</span><span>${p.hits ? `${Math.round((p.crit / p.hits) * 100)} %` : "—"}</span><span>${p.heal ? short(p.heal) : "—"}</span><span class="${p.deaths ? "dead" : ""}">${p.deaths || "—"}</span></div>`; }).join("")}</div>`;
   }
 
   // ---------- Familiers ----------
@@ -371,13 +419,40 @@
   }
 
   // ---------- Légion ----------
+  const GRADE_ORDER = ["Brigadier général", "Commandant", "Officier d'élite", "Officier", "Soldat"];
   function pageLegion() {
     const c = state.char;
-    return page("", "La légion", "Ton lien avec La Chevrerie et son site.", `<div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
-      <div class="card"><h3>Ton profil</h3><div class="body"><b style="font-size:17px">${esc(c?.name || "Personnage inconnu")}</b><div class="note">${esc(c?.class || "")}</div>
-        <p class="note">Les combats de boss, de donjon et de Cauchemar sont envoyés au site pour tous les membres présents dans le groupe (réglable dans les réglages du meter, onglet La Chevrerie).</p>
-        <div class="btns"><button type="button" class="btn gold" data-url="${c?.name ? `${SITE}#joueur/${encodeURIComponent(c.name)}` : SITE}">Mon profil sur le site</button><button type="button" class="btn" data-url="${SITE}">Classement de la légion</button></div></div></div>
-      <div class="card"><h3>Bientôt</h3><div class="body note">Ton rang de classe et tes kills de la saison lus sur le site, un bouton « Voir sur le site » par combat envoyé, et la liste des membres qui ont le meter lancé.</div></div></div>`);
+    if (!state.roster && !state.rosterErr) readRoster();
+    const r = state.roster;
+    const power = r?.power || {};
+    const pw = (n) => power[n] ?? power[n.toLowerCase()] ?? null;
+    let list = r?.roster?.length ? r.roster : (r?.members || []).map((name) => ({ name, cls: "", grade: "" }));
+    const q = state.lq.trim().toLowerCase();
+    const all = list.length;
+    if (q) list = list.filter((m) => `${m.name} ${m.cls} ${m.grade}`.toLowerCase().includes(q));
+    const me = (c?.name || "").trim().toLowerCase();
+    const byClass = {};
+    for (const m of r?.roster || []) if (m.cls) byClass[m.cls] = (byClass[m.cls] || 0) + 1;
+    const groups = new Map();
+    for (const m of [...list].sort((a, b) => (pw(b.name) || 0) - (pw(a.name) || 0))) {
+      const g = m.grade || "Membres";
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(m);
+    }
+    const order = [...groups.keys()].sort((a, b) => ((GRADE_ORDER.indexOf(a) + 1) || 99) - ((GRADE_ORDER.indexOf(b) + 1) || 99));
+    const rows = order.map((g) => `<div class="subHead gold" style="padding:0 16px">${esc(g)} <small>${groups.get(g).length}</small></div>${groups.get(g).map((m) => {
+      const cls = classFr(m.cls);
+      return `<div class="lrow${m.name.trim().toLowerCase() === me ? " meRow" : ""}" style="grid-template-columns:10px minmax(0,1fr) 150px 120px"><span class="cdot" style="--c:${CLASS_COLOR[cls] || "var(--mute)"}"></span><span class="nm"><b>${esc(m.name)}</b><small>${esc(cls || "classe inconnue")}</small></span><span class="v" style="font-weight:500">${pw(m.name) ? `${fmt(pw(m.name))}` : "—"}</span><span style="text-align:right"><button type="button" class="btn sm" data-url="${SITE}#joueur/${encodeURIComponent(m.name)}">fiche</button></span></div>`;
+    }).join("")}`).join("");
+    const body = state.rosterErr && !r
+      ? `<div class="card"><div class="empty"><b>Liste indisponible</b>Le site de la légion ne répond pas pour l'instant.<div class="btns" style="justify-content:center;margin-top:10px"><button type="button" class="btn" data-roster>Réessayer</button></div></div></div>`
+      : !r ? `<div class="card"><div class="empty">Lecture de la liste de la légion…</div></div>`
+      : `<div class="camp"><section class="ledger"><header><h3>Les membres</h3><small>${all} dans La Chevrerie · triés par puissance</small><span class="grow"></span><input class="search" id="hubLegionSearch" style="width:220px" placeholder="Chercher un membre" value="${esc(state.lq)}"></header>${rows || `<div class="lrow"><span></span><span class="nm"><b>Personne</b></span></div>`}</section>
+        <div><div class="chron"><h3>Ton profil</h3><b style="font-size:17px">${esc(c?.name || "Personnage inconnu")}</b><div class="note">${esc(classFr(c?.class || ""))}</div>
+          <div class="btns" style="margin-top:10px"><button type="button" class="btn gold" data-url="${c?.name ? `${SITE}#joueur/${encodeURIComponent(c.name)}` : SITE}">Ma fiche sur le site</button><button type="button" class="btn" data-url="${SITE}">Le site</button></div></div>
+          ${Object.keys(byClass).length ? `<div class="chron"><h3>Les classes</h3>${Object.entries(byClass).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div style="display:flex;justify-content:space-between;padding:3px 0"><span><span class="cdot" style="--c:${CLASS_COLOR[k] || "var(--mute)"};display:inline-block;margin-right:8px"></span>${esc(k)}</span><b>${n}</b></div>`).join("")}</div>` : ""}
+          <div class="chron"><h3>Le partage</h3><p class="note" style="margin:0">Les combats de boss, de donjon et de Cauchemar sont envoyés au site pour tous les membres présents dans le groupe.</p></div></div></div>`;
+    return page("", "La légion", "Les membres de La Chevrerie, repris du site.", body);
   }
 
   // ---------- Réglages ----------
@@ -398,20 +473,22 @@
 
   // ---------- montage ----------
   const PAGES = { accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, legion: pageLegion, reglages: pageReglages };
+  let lastHtml = "";
   function render() {
     const now = Date.now();
     const main = $("#hubMain");
     const keepScroll = main.scrollTop;
     const focus = document.activeElement?.id;
-    main.innerHTML = (PAGES[state.page] || pageAccueil)(now);
+    const html = (PAGES[state.page] || pageAccueil)(now);
+    if (html !== lastHtml) { main.innerHTML = html; lastHtml = html; }
     main.scrollTop = keepScroll;
-    if (focus === "hubSearch") { const s = $("#hubSearch"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+    if (focus === "hubSearch" || focus === "hubLegionSearch") { const s = $(`#${focus}`); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
     for (const b of document.querySelectorAll(".sideNav button")) b.classList.toggle("isOn", b.dataset.page === state.page);
     const st = $("#hubState");
     const on = !!state.char?.name && Date.now() - state.charAt < 60_000;
     st.classList.toggle("isOn", on);
     st.querySelector("b").textContent = on ? state.char.name : "Hors jeu";
-    st.querySelector("small").textContent = on ? [state.char.class, state.char.level ? `niv. ${state.char.level}` : ""].filter(Boolean).join(" · ") || "en jeu" : "lance AION 2";
+    st.querySelector("small").textContent = on ? [classFr(state.char.class), state.char.level ? `niv. ${state.char.level}` : ""].filter(Boolean).join(" · ") || "en jeu" : "lance AION 2";
   }
   function go(p) {
     if (!PAGES[p]) return;
@@ -422,13 +499,15 @@
     if (p === "combats") readFights().then(render);
     if (p === "minuteurs") readFeed().then(render);
     if (p === "familiers") readPets().then(render);
+    if (p === "legion") readRoster();
     render();
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
+    const t = e.target.closest("[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
     if (!t) return;
     const d = t.dataset;
+    if ("roster" in d) { state.rosterErr = false; readRoster(); return; }
     if (d.page || d.go) go(d.page || d.go);
     else if (d.agenda) { state.agenda = d.agenda; render(); }
     else if (d.filter) { state.filter = d.filter; state.sel = null; render(); }
@@ -444,7 +523,10 @@
     } else if (d.set) { state.setTab = d.set; render(); }
     else if (d.check) { toggleCheck(d.check); render(); }
   });
-  document.addEventListener("input", (e) => { if (e.target.id === "hubSearch") { state.q = e.target.value; render(); } });
+  document.addEventListener("input", (e) => {
+    if (e.target.id === "hubSearch") { state.q = e.target.value; render(); }
+    else if (e.target.id === "hubLegionSearch") { state.lq = e.target.value; render(); }
+  });
   window.addEventListener("storage", (e) => { if (e.key === CHECK_KEY) render(); });
   window.addEventListener("hashchange", () => { const p = location.hash.slice(1); if (p !== state.page) go(p); });
   window.__TAURI__?.event?.listen?.("a2d-hub-page", (e) => go(String(e.payload || "")));
@@ -457,5 +539,11 @@
   setInterval(() => { readChar().then(render); }, 10_000);
   setInterval(() => { readFights(); readPets(); }, 30_000);
   setInterval(() => { if (state.page === "minuteurs") readFeed(); }, 60_000);
-  setInterval(() => { if (!document.activeElement || document.activeElement.id !== "hubSearch") render(); }, 1000);
+  // Les comptes à rebours : chaque seconde sur le Campement et l'Horloge seulement.
+  setInterval(() => {
+    if (document.hidden) return;
+    const typing = ["hubSearch", "hubLegionSearch"].includes(document.activeElement?.id);
+    if (!typing && (state.page === "accueil" || state.page === "minuteurs")) render();
+  }, 1000);
+  setInterval(() => { if (!document.hidden && state.page !== "accueil" && state.page !== "minuteurs") render(); }, 15_000);
 })();

@@ -664,6 +664,39 @@ pub async fn a2d_legion_power(state: tauri::State<'_, crate::app::AppState>) -> 
     Ok(POWER.lock().ok().and_then(|p| p.clone()).unwrap_or_default())
 }
 
+/// La liste des membres telle que le site la donne (noms, puissance, et sur
+/// un site v4.20 ou plus récent classe et grade), pour la page Légion de la
+/// fenêtre principale. Gardée 5 minutes.
+static ROSTER: Mutex<Option<(i64, serde_json::Value)>> = Mutex::new(None);
+
+#[tauri::command]
+pub async fn a2d_legion_roster(state: tauri::State<'_, crate::app::AppState>) -> Result<serde_json::Value, String> {
+    let now = crate::clock::now_ms();
+    if let Some((at, v)) = ROSTER.lock().ok().and_then(|c| c.clone()) {
+        if now - at < 5 * 60_000 {
+            return Ok(v);
+        }
+    }
+    let text = state
+        .http
+        .get(format!("{SITE_API}/members"))
+        .header("x-chevrerie-key", legion_key())
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .text()
+        .await
+        .map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    if let Ok(mut c) = ROSTER.lock() {
+        *c = Some((now, v.clone()));
+    }
+    Ok(v)
+}
+
 async fn members(http: &reqwest::Client) -> Result<Vec<String>, String> {
     let now = crate::clock::now_ms();
     if let Ok(cache) = MEMBERS.lock() {
