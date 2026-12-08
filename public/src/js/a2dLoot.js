@@ -67,12 +67,14 @@
     return { kills: kills.length, kinah, abyss, items: [...counted.entries()].map(([id, n]) => ({ id, n })), top: mobs[0] || null, mobs };
   }
 
+  let bagSeen = null;
   async function poll() {
     if (!run || fetching) return;
     fetching = true;
     try {
       const r = await invoke("a2d_loot_since", { since: run.start });
       if (r && Array.isArray(r.events)) events = r.events;
+      if (r && typeof r.bagSeen === "boolean") bagSeen = r.bagSeen;
     } catch {} finally { fetching = false; }
     // La fin du timer est constatée par le meter (une fenêtre détachée attend).
     if (!IS_PANE && run && !run.done && Date.now() >= run.end) finish(false);
@@ -162,6 +164,7 @@
     const dice = r.dice || [];
     return `<div class="a2dLootRun${live ? " isLive" : ""}">
       <div class="a2dLootRunH"><b>${esc(r.dungeon)}</b><span>${live ? "en cours · " : ""}${hhmm(r.start)}${r.end ? ` → ${hhmm(r.end)}` : ""} · ${durTxt((r.end || Date.now()) - r.start)}</span></div>
+      ${r.bagKnown === false ? `<div class="a2dLootWarn">Sac pas lu à l'entrée : le kinah et les objets que tu avais déjà (empilés) n'ont pas pu être comptés ici.</div>` : ""}
       ${r.bosses?.length ? `<div class="a2dLootNote">Boss : <b>${r.bosses.map(esc).join(", ")}</b></div>` : ""}
       <div class="a2dLootTiles"><div class="mob"><span>Monstres</span><b>${r.kills}</b></div><div class="kin"><span>Kinah</span><b>+${fmt(r.kinah)}</b></div><div><span>Objets</span><b>${items.reduce((s, i) => s + i.n, 0)}</b></div></div>
       ${items.length ? `<div class="a2dLootH">Tes objets</div>${items.slice(0, live ? 20 : 6).map(itemLine).join("")}${!live && items.length > 6 ? `<div class="a2dLootNote">+ ${items.length - 6} autres</div>` : ""}` : ""}
@@ -172,7 +175,10 @@
     pollRuns();
     if (!insts) return `<div class="a2dLootNote">Chargement…</div>`;
     const list = insts.runs || [];
-    return `${insts.current ? runCard(insts.current, true) : `<div class="a2dLootNote">Entre dans un donjon ou un raid : le meter note tout seul ton butin (kinah, objets des monstres) et les objets distribués aux dés, jusqu'à ta sortie. Rien à lancer.</div>`}
+    const warn = insts.bagSeen === false
+      ? `<div class="a2dLootWarn"><b>Ton sac n'est pas encore lu.</b> Le meter calcule ton kinah et tes objets empilés à partir du contenu du sac, que le jeu n'envoie qu'à l'entrée du personnage. Repasse par la <b>sélection de personnage</b> (ou lance le meter avant de te connecter), puis entre dans le donjon.</div>`
+      : "";
+    return `${warn}${insts.current ? runCard(insts.current, true) : `<div class="a2dLootNote">Entre dans un donjon ou un raid : le meter note tout seul ton butin (kinah, objets des monstres) et les objets distribués aux dés, jusqu'à ta sortie. Rien à lancer.</div>`}
       ${list.length ? `<div class="a2dLootH">Dernières instances</div>${list.slice(0, 10).map((r) => runCard(r, false)).join("")}` : ""}`;
   }
   const modeBar = () => `<div class="a2dLootDur a2dLootMode"><button type="button" data-loot="mode" data-loot-mode="timer" class="${mode === "timer" ? "isOn" : ""}">⏱ Timer</button><button type="button" data-loot="mode" data-loot-mode="runs" class="${mode === "runs" ? "isOn" : ""}">🏰 Instances</button></div>`;
@@ -197,6 +203,7 @@
       const t = tally(events, run.start, now);
       return `<li class="a2dLoot isRunning">
         <div class="a2dLootClock">${ring(run.end - now, run.end - run.start, clock(run.end - now))}<div class="a2dLootBtns"><button type="button" class="a2dLootStop" data-loot="stop">■ Arrêter</button><button type="button" data-loot="plus">+1 min</button></div></div>
+        ${bagSeen === false ? `<div class="a2dLootWarn">Sac pas encore lu : le kinah gagné peut rester à 0. Repasse par la sélection de personnage pour que le meter lise ton sac.</div>` : ""}
         ${tiles(t, now - run.start)}${itemList(t)}
       </li>`;
     }

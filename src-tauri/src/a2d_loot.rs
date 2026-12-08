@@ -79,9 +79,13 @@ struct Log {
     abyss_total: Option<u64>,
     /// Quantité connue de chaque pile du sac (par instance).
     stacks: std::collections::BTreeMap<u64, u64>,
+    /// Le sac entier a été lu (`11 56`, envoyé à l'entrée du personnage) :
+    /// sans lui, le premier gain sur une pile déjà là (kinah, objets
+    /// empilés) ne peut pas être calculé.
+    bag_seen: bool,
 }
 
-static LOG: Mutex<Log> = Mutex::new(Log { events: VecDeque::new(), abyss_total: None, stacks: std::collections::BTreeMap::new() });
+static LOG: Mutex<Log> = Mutex::new(Log { events: VecDeque::new(), abyss_total: None, stacks: std::collections::BTreeMap::new(), bag_seen: false });
 
 fn push(e: LootEvent) {
     if let Ok(mut log) = LOG.lock() {
@@ -297,7 +301,9 @@ pub fn parse_inventory(packet: &[u8]) -> Option<Vec<(u64, u64)>> {
 }
 
 pub fn inventory(stacks: &[(u64, u64)]) {
+    tracing::info!("Butin : sac lu ({} piles)", stacks.len());
     if let Ok(mut log) = LOG.lock() {
+        log.bag_seen = true;
         for &(instance, count) in stacks {
             log.stacks.insert(instance, count);
         }
@@ -319,6 +325,10 @@ pub fn since(since: i64) -> Vec<LootEvent> {
     LOG.lock().map(|log| log.events.iter().filter(|e| e.at() >= since).cloned().collect()).unwrap_or_default()
 }
 
+pub fn bag_seen() -> bool {
+    LOG.lock().is_ok_and(|l| l.bag_seen)
+}
+
 /// Le journal depuis `since`, avec le nom de chaque monstre.
 #[cfg(feature = "desktop")]
 #[tauri::command]
@@ -335,7 +345,7 @@ pub fn a2d_loot_since(app: tauri::AppHandle, since: i64) -> serde_json::Value {
             v
         })
         .collect();
-    serde_json::json!({ "now": crate::clock::now_ms(), "events": events })
+    serde_json::json!({ "now": crate::clock::now_ms(), "events": events, "bagSeen": bag_seen() })
 }
 
 /// Les tests de ce module partagent le journal : un à la fois.
@@ -629,6 +639,13 @@ pub struct Run {
     /// Envoyée au site.
     #[serde(default)]
     pub sent: bool,
+    /// Le sac était lu à l'entrée : kinah et objets empilés complets.
+    #[serde(default = "yes")]
+    pub bag_known: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Run {
@@ -696,7 +713,7 @@ pub fn zone(dungeon: i32, at: i64) {
     close_current(&mut r, at);
     if dungeon > 0 {
         tracing::info!("Butin d'instance : entrée dans {dungeon}");
-        r.current = Some(Run { id: format!("{dungeon}-{at}"), dungeon_id: dungeon, start: at, ..Default::default() });
+        r.current = Some(Run { id: format!("{dungeon}-{at}"), dungeon_id: dungeon, start: at, bag_known: bag_seen(), ..Default::default() });
     }
 }
 
@@ -798,14 +815,14 @@ pub fn a2d_instance_runs(app: tauri::AppHandle) -> serde_json::Value {
         let item_name = |id: u32| state.as_ref().and_then(|s| s.settings.get(&name_key(id))).filter(|n| !n.is_empty());
         serde_json::json!({
             "id": r.id, "dungeonId": r.dungeon_id, "dungeon": dungeon_label(r.dungeon_id),
-            "start": r.start, "end": r.end, "kills": r.kills, "kinah": r.kinah,
+            "start": r.start, "end": r.end, "kills": r.kills, "kinah": r.kinah, "bagKnown": r.bag_known,
             "bosses": r.bosses.iter().map(|c| state.as_ref().map(|s| s.npc_lookup.get_npc_name(*c)).unwrap_or_default()).collect::<Vec<_>>(),
             "items": r.items.iter().map(|(id, n)| serde_json::json!({ "id": id, "n": n, "name": item_name(*id) })).collect::<Vec<_>>(),
             "dice": r.dice.iter().map(|d| serde_json::json!({ "id": d.item_id, "winner": d.winner, "me": d.me, "name": item_name(d.item_id) })).collect::<Vec<_>>(),
         })
     };
     let (current, done) = runs();
-    serde_json::json!({ "current": current.as_ref().map(view), "runs": done.iter().take(30).map(view).collect::<Vec<_>>() })
+    serde_json::json!({ "bagSeen": bag_seen(), "current": current.as_ref().map(view), "runs": done.iter().take(30).map(view).collect::<Vec<_>>() })
 }
 
 /// Une run, telle qu'elle part au site (`POST /api/meter/runs`).
