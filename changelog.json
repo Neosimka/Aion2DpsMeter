@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.51",
+      "date": "2026-12-08",
+      "notes": {
+        "fr": "**Nouvelle fenêtre La Chevrerie (bêta)**\n- Une vraie fenêtre à côté de l'overlay : bouton tableau de bord dans l'en-tête du meter, ou « Ouvrir Aion2DpsMeter » sur l'icône près de l'horloge Windows.\n- **Campement** : ton perso, ce qui est au plafond, ce qui reste à faire, l'horloge des événements, ton dernier combat et ta ménagerie.\n- **Routine** (énergie d'Od, kinah, Points d'Abysse, réserves de clés, jour et semaine), **Horloge** (frise 24 h, événements, boss de terrain), **Chroniques** (tes combats gardés), **Ménagerie** (familiers et où farmer), **Légion** et **Réglages**.\n- Première version : dis-nous ce qu'il faut changer.",
+        "en": "**Nouvelle fenêtre La Chevrerie (bêta)**\n- Une vraie fenêtre à côté de l'overlay : bouton tableau de bord dans l'en-tête du meter, ou « Ouvrir Aion2DpsMeter » sur l'icône près de l'horloge Windows.\n- **Campement** : ton perso, ce qui est au plafond, ce qui reste à faire, l'horloge des événements, ton dernier combat et ta ménagerie.\n- **Routine** (énergie d'Od, kinah, Points d'Abysse, réserves de clés, jour et semaine), **Horloge** (frise 24 h, événements, boss de terrain), **Chroniques** (tes combats gardés), **Ménagerie** (familiers et où farmer), **Légion** et **Réglages**.\n- Première version : dis-nous ce qu'il faut changer."
+      }
+    },
+    {
       "version": "2.1.50",
       "date": "2026-12-08",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Butin des instances, site de la légion**\n- Onglet Butin → **Instances** : sans rien lancer, chaque donjon ou raid est noté tout seul de l'entrée à la sortie : monstres tués, boss, ton kinah et tes objets venus des monstres, et tous les objets distribués aux dés dans le groupe (avec le gagnant).\n- Avec le partage avec la légion activé, le meter envoie au site de La Chevrerie : chaque instance (la table de loot de la légion), chaque session du timer Butin (le tableau du farm), et dans chaque combat le temps passé à frapper et les morts de chaque joueur.",
         "en": "**Butin des instances, site de la légion**\n- Onglet Butin → **Instances** : sans rien lancer, chaque donjon ou raid est noté tout seul de l'entrée à la sortie : monstres tués, boss, ton kinah et tes objets venus des monstres, et tous les objets distribués aux dés dans le groupe (avec le gagnant).\n- Avec le partage avec la légion activé, le meter envoie au site de La Chevrerie : chaque instance (la table de loot de la légion), chaque session du timer Butin (le tableau du farm), et dans chaque combat le temps passé à frapper et les morts de chaque joueur."
-      }
-    },
-    {
-      "version": "2.1.45",
-      "date": "2026-12-04",
-      "notes": {
-        "fr": "**Butin : icônes des objets**\n- Chaque objet ramassé s'affiche avec son icône (source : aion2.gg), téléchargée une seule fois et gardée sur ton PC.",
-        "en": "**Butin : icônes des objets**\n- Chaque objet ramassé s'affiche avec son icône (source : aion2.gg), téléchargée une seule fois et gardée sur ton PC."
       }
     }
   ]
