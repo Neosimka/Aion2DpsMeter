@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.49",
+      "date": "2026-12-08",
+      "notes": {
+        "fr": "**Butin : alerte « sac pas lu »**\n- Le jeu n'envoie le contenu de ton sac qu'à l'entrée du personnage. Sans lui, le kinah et les objets que tu as déjà (empilés) ne peuvent pas être comptés.\n- Un bandeau orange dans Butin te le signale : repasse par la sélection de personnage (ou lance le meter avant de te connecter).\n- Chaque run de donjon commencée sans le sac lu est marquée comme incomplète.",
+        "en": "**Butin : alerte « sac pas lu »**\n- Le jeu n'envoie le contenu de ton sac qu'à l'entrée du personnage. Sans lui, le kinah et les objets que tu as déjà (empilés) ne peuvent pas être comptés.\n- Un bandeau orange dans Butin te le signale : repasse par la sélection de personnage (ou lance le meter avant de te connecter).\n- Chaque run de donjon commencée sans le sac lu est marquée comme incomplète."
+      }
+    },
+    {
       "version": "2.1.48",
       "date": "2026-12-08",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Butin : noms des objets en français**\n- Les objets ramassés s'affichent avec leur nom français (source : aion2.gg). Chaque objet n'est demandé qu'une fois, puis son nom reste enregistré sur ton PC. En attendant la réponse, il reste affiché « Objet n° … ».",
         "en": "**Butin : noms des objets en français**\n- Les objets ramassés s'affichent avec leur nom français (source : aion2.gg). Chaque objet n'est demandé qu'une fois, puis son nom reste enregistré sur ton PC. En attendant la réponse, il reste affiché « Objet n° … »."
-      }
-    },
-    {
-      "version": "2.1.43",
-      "date": "2026-12-04",
-      "notes": {
-        "fr": "**Butin : le kinah compté, plus d'alarme**\n- Le kinah ramassé sur les monstres est bien compté (il apparaissait en « Objet n° 930100001 »).\n- Plus de carillon ni de popup à la fin du timer : le bilan s'affiche dans l'onglet.",
-        "en": "**Butin : le kinah compté, plus d'alarme**\n- Le kinah ramassé sur les monstres est bien compté (il apparaissait en « Objet n° 930100001 »).\n- Plus de carillon ni de popup à la fin du timer : le bilan s'affiche dans l'onglet."
       }
     }
   ]
