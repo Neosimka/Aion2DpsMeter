@@ -226,3 +226,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cdot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
 .lrow.meRow { background: linear-gradient(90deg, rgba(227,189,98,.12), transparent 60%); } .lrow.meRow .nm b { color: var(--gold2); }
 .btn.sm { padding: 3px 10px; font-size: 12px; }
+
+/* Gazette */
+.newDot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-left: auto; }
+.artRow { cursor: pointer; } .artRow:hover { background: rgba(255,255,255,.03); } .artRow.isOn { background: var(--goldBg); box-shadow: inset 2px 0 0 var(--gold); }
+.art h2 { margin: 4px 0 10px; font-family: var(--serif); font-size: 24px; font-weight: 600; color: var(--gold2); line-height: 1.15; }
+.artIntro { margin: 0 0 10px; color: var(--tx); }
+.artSec { margin: 0 0 10px; } .artSec b { display: block; color: var(--gold); font-weight: 600; margin-bottom: 3px; }
+.artSec ul, .road ul { margin: 0; padding-left: 18px; } .artSec li, .road li { margin: 2px 0; color: var(--tx); }
+.lk { color: var(--gold); cursor: pointer; text-decoration: underline; }
+.road { position: relative; display: grid; gap: 12px; }
+.road .step { display: grid; grid-template-columns: 190px minmax(0,1fr); gap: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; position: relative; }
+.road .step .when { font-family: var(--serif); font-size: 19px; font-weight: 600; color: var(--gold2); line-height: 1.15; }
+.road .step .when small { display: block; font-family: Pretendard, sans-serif; font-size: 12px; font-weight: 500; color: var(--sub); margin-top: 4px; }
+.road .step .what b { display: block; font-size: 15px; margin-bottom: 4px; }
+.road .step.past { opacity: .55; } .road .step.past .when small { color: var(--mute); }
+.road .step.cur { border-color: rgba(70,194,155,.5); background: linear-gradient(90deg, rgba(70,194,155,.08), transparent 60%); } .road .step.cur .when small { color: var(--teal); }
+.road .step.next { border-color: var(--line2); box-shadow: inset 3px 0 0 var(--gold); } .road .step.next .when small { color: var(--gold); }

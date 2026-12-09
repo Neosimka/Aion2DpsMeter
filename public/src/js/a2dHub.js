@@ -55,7 +55,7 @@
   const dur = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
   // ---------- données ----------
-  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "" };
+  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "", news: null, newsErr: false, roadmap: null, gz: "update", hideRestrict: true, openArt: null };
 
   async function readChar() {
     try {
@@ -74,6 +74,11 @@
   }
   async function readRoster() {
     try { state.roster = await invoke("a2d_legion_roster"); state.rosterErr = false; } catch { state.rosterErr = true; }
+    render();
+  }
+  async function readGazette() {
+    try { state.news = await invoke("a2d_gazette", { kind: "news" }); state.newsErr = false; } catch { state.newsErr = true; }
+    try { state.roadmap = await invoke("a2d_gazette", { kind: "roadmap" }); } catch {}
     render();
   }
   async function readFeed() {
@@ -251,7 +256,9 @@
       ? `<div class="big">${ps.owned}<small> / ${ps.total} familiers</small></div><div class="bar" style="margin:6px 0 8px"><i style="width:${((ps.owned / ps.total) * 100).toFixed(1)}%"></i></div>
          ${ps.near.slice(0, 3).map((p) => `<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:13px"><span>${esc(petName(p.id))}</span><span style="color:var(--gold)">plus que ${p.miss} âme${p.miss > 1 ? "s" : ""}</span></div>`).join("")}`
       : `<span class="note">Connecte-toi avec le meter ouvert : il lira ta collection.</span>`}</div>`;
-    return `${banner}<div class="camp"><div>${ledger}</div><div>${horloge(now)}${chron}${pets}</div></div>`;
+    const lastNews = (state.news?.items || []).filter((it) => !isNoise(it))[0];
+    const gaz = lastNews ? `<div class="chron"><h3>La gazette <a data-go="gazette">tout lire</a></h3><b>${esc(lastNews.title)}</b><div class="note">${esc(artDate(lastNews))}</div>${(lastNews.digest?.highlights || []).length ? `<div class="tags">${lastNews.digest.highlights.slice(0, 4).map((h) => `<span class="tag">${esc(typeof h === "string" ? h : h.text || h.label || "")}</span>`).join("")}</div>` : ""}</div>` : "";
+    return `${banner}<div class="camp"><div>${ledger}</div><div>${horloge(now)}${gaz}${chron}${pets}</div></div>`;
   }
 
   // ---------- Routine (checklist) ----------
@@ -418,6 +425,63 @@
       <div class="card"><h3>Bientôt</h3><div class="body note">Carte de farm par zone et liste de souhaits du Marchand de Nuage noir.</div></div></div></div>`);
   }
 
+  // ---------- Gazette : annonces, notes de version, feuille de route ----------
+  const SEEN_KEY = "a2d.gazetteSeen";
+  const isNoise = (it) => /^restrictions de compte/i.test(it.title || "");
+  const artDate = (it) => (it.date ? new Date(it.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long" }) : "");
+  function newsList(board) {
+    return (state.news?.items || []).filter((it) => (board === "all" || it.board === board) && !(state.hideRestrict && isNoise(it)));
+  }
+  function digestHtml(d) {
+    if (!d) return `<p class="note">Résumé indisponible : ouvre l'article officiel.</p>`;
+    const hl = (d.highlights || []).slice(0, 6);
+    return `${d.intro ? `<p class="artIntro">${esc(d.intro)}</p>` : ""}
+      ${hl.length ? `<div class="tags" style="margin:0 0 10px">${hl.map((h) => `<span class="tag">${esc(typeof h === "string" ? h : h.text || h.label || "")}</span>`).join("")}</div>` : ""}
+      ${(d.sections || []).map((sec) => `<div class="artSec">${sec.title ? `<b>${esc(sec.title)}</b>` : ""}<ul>${sec.points.map((pt) => `<li>${esc(pt)}</li>`).join("")}</ul></div>`).join("")}
+      ${d.moreSections ? `<p class="note">… et ${d.moreSections} autre${d.moreSections > 1 ? "s" : ""} partie${d.moreSections > 1 ? "s" : ""} dans l'article.</p>` : ""}`;
+  }
+  function pageGazette(now) {
+    if (!state.news && !state.newsErr) readGazette();
+    const tabs = [["update", "Mises à jour"], ["notice", "Annonces"], ["roadmap", "Feuille de route"]];
+    const seg = `<div class="seg">${tabs.map(([k, n]) => `<button type="button" data-gz="${k}" class="${state.gz === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
+    let body;
+    if (state.gz === "roadmap") body = roadmapHtml(now);
+    else if (!state.news) body = `<div class="card"><div class="empty">${state.newsErr ? `<b>Gazette indisponible</b>Le site de la légion ne répond pas pour l'instant.<div class="btns" style="justify-content:center;margin-top:10px"><button type="button" class="btn" data-gz-retry>Réessayer</button></div>` : "Lecture des dernières nouvelles…"}</div></div>`;
+    else {
+      const list = newsList(state.gz);
+      const open = state.openArt ?? list[0]?.id;
+      body = `<div class="camp" style="grid-template-columns:330px minmax(0,1fr)"><section class="ledger artList">
+          <header><h3>${state.gz === "update" ? "Notes de version" : "Annonces"}</h3><small>${list.length}</small><span class="grow"></span>${state.gz === "notice" ? `<label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-gz-noise${state.hideRestrict ? " checked" : ""}>sans les restrictions de compte</label>` : ""}</header>
+          ${list.map((it) => `<div class="lrow artRow${it.id === open ? " isOn" : ""}" data-art="${esc(it.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span class="nm"><b>${esc(it.title)}</b><small>${esc(artDate(it))}</small></span>${Date.now() - Date.parse(it.date) < 3 * DAY ? `<span class="pill gold">nouveau</span>` : "<span></span>"}</div>`).join("") || `<div class="lrow"><span class="nm"><b>Rien pour l'instant</b></span></div>`}
+        </section>
+        ${(() => { const it = list.find((x) => x.id === open); return it ? `<article class="chron art"><div class="note">${esc(artDate(it))} · ${it.board === "update" ? "notes de version" : "annonce"} officielle</div><h2>${esc(it.title)}</h2>${digestHtml(it.digest)}<div class="btns" style="margin-top:12px"><button type="button" class="btn gold" data-url="${esc(it.url)}">Lire l'article officiel</button></div><p class="note" style="margin-top:10px">Résumé automatique : en cas de doute, l'article officiel fait foi.</p></article>` : ""; })()}
+      </div>`;
+    }
+    return page("", "La gazette", "Les nouvelles officielles d'AION 2, en français : notes de version, annonces et feuille de route.", `<div style="margin-bottom:14px">${seg}</div>${body}`);
+  }
+  function roadmapHtml(now) {
+    const r = state.roadmap;
+    if (!r) return `<div class="card"><div class="empty">${state.newsErr ? "Feuille de route indisponible pour l'instant." : "Lecture de la feuille de route…"}</div></div>`;
+    const day = (d, end) => Date.parse(`${d}T${end ? "23:59:59" : "07:00:00"}Z`);
+    const steps = (r.steps || []).slice().sort((a, b) => day(a.from) - day(b.from));
+    const nextIdx = steps.findIndex((st) => day(st.from) > now);
+    return `<div class="road">${steps.map((st, i) => {
+      const past = day(st.to, true) < now, cur = day(st.from) <= now && !past, next = !cur && i === nextIdx;
+      const cls = past ? "past" : cur ? "cur" : next ? "next" : "";
+      const tag = past ? "passé" : cur ? "en ce moment" : `dans ${left(day(st.from) - now)}`;
+      return `<div class="step ${cls}"><div class="when">${esc(st.when)}<small>${tag}</small></div><div class="what"><b>${esc(st.title)}</b><ul>${(st.items || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>`;
+    }).join("")}</div>
+    <p class="note" style="margin-top:12px">${esc(r.note || "")} Mise à jour par la légion le ${esc(new Date(`${r.updated}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }))}. ${r.source ? `<a class="lk" data-url="${esc(r.source)}">Source officielle</a>` : ""}</p>`;
+  }
+  function gazetteDot() {
+    const items = (state.news?.items || []).filter((it) => !isNoise(it));
+    const newest = items.reduce((m, it) => Math.max(m, Date.parse(it.date) || 0), 0);
+    const seen = Number(store.get(SEEN_KEY)) || 0;
+    if (state.page === "gazette" && newest > seen) store.set(SEEN_KEY, String(newest));
+    const dot = $("#gazDot");
+    if (dot) dot.hidden = !(newest > (Number(store.get(SEEN_KEY)) || 0));
+  }
+
   // ---------- Légion ----------
   const GRADE_ORDER = ["Brigadier général", "Commandant", "Officier d'élite", "Officier", "Soldat"];
   function pageLegion() {
@@ -472,7 +536,7 @@
   }
 
   // ---------- montage ----------
-  const PAGES = { accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, legion: pageLegion, reglages: pageReglages };
+  const PAGES = { gazette: pageGazette, accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, legion: pageLegion, reglages: pageReglages };
   let lastHtml = "";
   function render() {
     const now = Date.now();
@@ -487,6 +551,7 @@
     const st = $("#hubState");
     const on = !!state.char?.name && Date.now() - state.charAt < 60_000;
     st.classList.toggle("isOn", on);
+    gazetteDot();
     st.querySelector("b").textContent = on ? state.char.name : "Hors jeu";
     st.querySelector("small").textContent = on ? [classFr(state.char.class), state.char.level ? `niv. ${state.char.level}` : ""].filter(Boolean).join(" · ") || "en jeu" : "lance AION 2";
   }
@@ -500,13 +565,18 @@
     if (p === "minuteurs") readFeed().then(render);
     if (p === "familiers") readPets().then(render);
     if (p === "legion") readRoster();
+    if (p === "gazette") readGazette();
     render();
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
+    const t = e.target.closest("[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
     if (!t) return;
     const d = t.dataset;
+    if (d.gz) { state.gz = d.gz; state.openArt = null; render(); return; }
+    if ("gzRetry" in d) { state.newsErr = false; readGazette(); return; }
+    if ("gzNoise" in d) { state.hideRestrict = t.checked; render(); return; }
+    if (d.art) { state.openArt = d.art; render(); return; }
     if ("roster" in d) { state.rosterErr = false; readRoster(); return; }
     if (d.page || d.go) go(d.page || d.go);
     else if (d.agenda) { state.agenda = d.agenda; render(); }
@@ -534,7 +604,8 @@
   const start = (location.hash || "").slice(1) || store.get("a2d.hubPage") || "accueil";
   state.page = PAGES[start] ? start : "accueil";
   invoke("get_app_version").then((v) => { state.version = v; }).catch(() => {});
-  Promise.allSettled([readChar(), readFights(), readPets()]).then(() => { readFeed().then(render); render(); });
+  setInterval(readGazette, 30 * 60_000);
+  Promise.allSettled([readChar(), readFights(), readPets(), readGazette()]).then(() => { readFeed().then(render); render(); });
   render();
   setInterval(() => { readChar().then(render); }, 10_000);
   setInterval(() => { readFights(); readPets(); }, 30_000);

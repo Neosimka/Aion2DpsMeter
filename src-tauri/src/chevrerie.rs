@@ -664,6 +664,43 @@ pub async fn a2d_legion_power(state: tauri::State<'_, crate::app::AppState>) -> 
     Ok(POWER.lock().ok().and_then(|p| p.clone()).unwrap_or_default())
 }
 
+/// La gazette de la fenêtre principale : les annonces et notes de version
+/// officielles (relues par le site, en français, avec leur résumé) et la
+/// feuille de route que la légion tient à jour sur le site. Gardées 10 minutes.
+static GAZETTE: Mutex<Vec<(String, i64, serde_json::Value)>> = Mutex::new(Vec::new());
+
+#[tauri::command]
+pub async fn a2d_gazette(state: tauri::State<'_, crate::app::AppState>, kind: String) -> Result<serde_json::Value, String> {
+    let site = SITE_API.trim_end_matches("/api/meter");
+    let url = match kind.as_str() {
+        "news" => format!("{site}/api/news?board=all&size=15"),
+        "roadmap" => format!("{site}/roadmap.json"),
+        _ => return Err("rubrique inconnue".into()),
+    };
+    let now = crate::clock::now_ms();
+    if let Some((_, _, v)) = GAZETTE.lock().ok().and_then(|g| g.iter().find(|(k, at, _)| *k == kind && now - at < 10 * 60_000).cloned()) {
+        return Ok(v);
+    }
+    let text = state
+        .http
+        .get(url)
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .text()
+        .await
+        .map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    if let Ok(mut g) = GAZETTE.lock() {
+        g.retain(|(k, _, _)| *k != kind);
+        g.push((kind, now, v.clone()));
+    }
+    Ok(v)
+}
+
 /// La liste des membres telle que le site la donne (noms, puissance, et sur
 /// un site v4.20 ou plus récent classe et grade), pour la page Légion de la
 /// fenêtre principale. Gardée 5 minutes.
