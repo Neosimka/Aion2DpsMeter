@@ -4806,6 +4806,7 @@ pub fn run() {
             crate::chevrerie::a2d_legion_roster,
             crate::chevrerie::a2d_gazette,
             crate::chevrerie::a2d_site,
+            crate::chevrerie::a2d_fight_names,
             crate::chevrerie::a2d_farm_upload,
             crate::plugins::plugin_abyss_siege,
             crate::plugins::plugin_storage_set,

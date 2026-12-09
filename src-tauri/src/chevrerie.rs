@@ -540,6 +540,25 @@ fn pvp_payload<'a>(uploader: &'a str, kills: &'a [crate::a2d_pvp::Kill]) -> PvpP
 }
 
 /// Les kills PvP aux points définitifs, envoyés au site par paquets.
+/// Les vrais pseudos d'un combat gardé (le meter masque ceux des autres,
+/// « Pt**e ») pour les Chroniques de la fenêtre : ceux retrouvés à la fin du
+/// combat, puis le groupe et les noms vus en jeu, puis la liste de la légion
+/// (le seul membre dont le pseudo donne ce masque).
+#[tauri::command]
+pub async fn a2d_fight_names(state: tauri::State<'_, AppState>, id: String) -> Result<HashMap<i32, String>, String> {
+    let record = state.fight_history.load_fight(&id).map_err(|e| e.to_string())?;
+    let mut names = entry(&state.app_data_dir, &id).names;
+    for (k, v) in resolve_names(&record, &state.data_storage.get_party_members(), &state.data_storage.get_nicknames()) {
+        names.entry(k).or_insert(v);
+    }
+    let list = match MEMBERS.lock().ok().and_then(|c| c.clone()) {
+        Some((_, list)) => list,
+        None => members(&state.http).await.unwrap_or_default(),
+    };
+    resolve_with_members(&record, &mut names, &list);
+    Ok(names)
+}
+
 /// « Meter en ligne » pour la page Légion : le nom du personnage, toutes les
 /// 2 minutes tant que le jeu tourne et que le partage avec la légion est actif.
 static LAST_PING: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);

@@ -70,7 +70,11 @@
   async function readFull(id) {
     if (!id || state.full[id]) return;
     state.full[id] = "loading";
-    try { state.full[id] = await invoke("load_fight", { id }); } catch { state.full[id] = "error"; }
+    try {
+      const [full, names] = await Promise.all([invoke("load_fight", { id }), invoke("a2d_fight_names", { id }).catch(() => ({}))]);
+      for (const a of full?.actors || []) { const real = names?.[a.actorId]; if (real) a.nickname = real; }
+      state.full[id] = full;
+    } catch { state.full[id] = "error"; }
     render();
   }
   async function readRoster() {
