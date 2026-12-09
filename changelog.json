@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.54",
+      "date": "2026-12-09",
+      "notes": {
+        "fr": "**Campement par défaut**\n- Le style Campement (cuir brun et or, comme la fenêtre La Chevrerie) devient le style par défaut de l'overlay.\n- Si tu avais choisi un autre style, tu le gardes. Blason reste disponible dans Réglages → Apparence → Style.",
+        "en": "**Campement par défaut**\n- Le style Campement (cuir brun et or, comme la fenêtre La Chevrerie) devient le style par défaut de l'overlay.\n- Si tu avais choisi un autre style, tu le gardes. Blason reste disponible dans Réglages → Apparence → Style."
+      }
+    },
+    {
       "version": "2.1.53",
       "date": "2026-12-08",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Butin : alerte « sac pas lu »**\n- Le jeu n'envoie le contenu de ton sac qu'à l'entrée du personnage. Sans lui, le kinah et les objets que tu as déjà (empilés) ne peuvent pas être comptés.\n- Un bandeau orange dans Butin te le signale : repasse par la sélection de personnage (ou lance le meter avant de te connecter).\n- Chaque run de donjon commencée sans le sac lu est marquée comme incomplète.",
         "en": "**Butin : alerte « sac pas lu »**\n- Le jeu n'envoie le contenu de ton sac qu'à l'entrée du personnage. Sans lui, le kinah et les objets que tu as déjà (empilés) ne peuvent pas être comptés.\n- Un bandeau orange dans Butin te le signale : repasse par la sélection de personnage (ou lance le meter avant de te connecter).\n- Chaque run de donjon commencée sans le sac lu est marquée comme incomplète."
-      }
-    },
-    {
-      "version": "2.1.48",
-      "date": "2026-12-08",
-      "notes": {
-        "fr": "**Kinah du coffre de fin**\n- Butin → Instances : le kinah et les objets du coffre qu'on ouvre à la fin du donjon sont maintenant comptés dans la run.\n- Dans un donjon, tout ce que tu gagnes compte, sauf marchand, quêtes, courtier, échanges, entrepôt et récompenses hors donjon. Le timer de farm reste réservé aux monstres.\n- Conseil : lance le meter avant de te connecter au personnage, pour qu'il connaisse ton kinah de départ.",
-        "en": "**Kinah du coffre de fin**\n- Butin → Instances : le kinah et les objets du coffre qu'on ouvre à la fin du donjon sont maintenant comptés dans la run.\n- Dans un donjon, tout ce que tu gagnes compte, sauf marchand, quêtes, courtier, échanges, entrepôt et récompenses hors donjon. Le timer de farm reste réservé aux monstres.\n- Conseil : lance le meter avant de te connecter au personnage, pour qu'il connaisse ton kinah de départ."
       }
     }
   ]
