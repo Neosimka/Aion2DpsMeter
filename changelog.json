@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.55",
+      "date": "2026-12-09",
+      "notes": {
+        "fr": "**La Gazette**\n- Nouvelle page dans la fenêtre La Chevrerie : les notes de version et annonces officielles d'AION 2, en français, avec un résumé de chaque article et le lien vers l'original.\n- **Feuille de route** de la saison 2, étape par étape (passé, en ce moment, dans X jours), tenue à jour par la légion.\n- Une pastille signale les nouveaux articles, et la dernière nouvelle s'affiche au Campement.",
+        "en": "**La Gazette**\n- Nouvelle page dans la fenêtre La Chevrerie : les notes de version et annonces officielles d'AION 2, en français, avec un résumé de chaque article et le lien vers l'original.\n- **Feuille de route** de la saison 2, étape par étape (passé, en ce moment, dans X jours), tenue à jour par la légion.\n- Une pastille signale les nouveaux articles, et la dernière nouvelle s'affiche au Campement."
+      }
+    },
+    {
       "version": "2.1.54",
       "date": "2026-12-09",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Butin : retour au timer seul**\n- L'option Butin → Instances (enregistrement automatique des donjons) est retirée : elle ne comptait pas bien le kinah et les objets empilés.\n- Le bandeau « sac pas lu » est retiré aussi.\n- L'onglet Butin garde le timer de farm : monstres tués, kinah, Points Abyssaux et objets, avec noms et icônes.",
         "en": "**Butin : retour au timer seul**\n- L'option Butin → Instances (enregistrement automatique des donjons) est retirée : elle ne comptait pas bien le kinah et les objets empilés.\n- Le bandeau « sac pas lu » est retiré aussi.\n- L'onglet Butin garde le timer de farm : monstres tués, kinah, Points Abyssaux et objets, avec noms et icônes."
-      }
-    },
-    {
-      "version": "2.1.49",
-      "date": "2026-12-08",
-      "notes": {
-        "fr": "**Butin : alerte « sac pas lu »**\n- Le jeu n'envoie le contenu de ton sac qu'à l'entrée du personnage. Sans lui, le kinah et les objets que tu as déjà (empilés) ne peuvent pas être comptés.\n- Un bandeau orange dans Butin te le signale : repasse par la sélection de personnage (ou lance le meter avant de te connecter).\n- Chaque run de donjon commencée sans le sac lu est marquée comme incomplète.",
-        "en": "**Butin : alerte « sac pas lu »**\n- Le jeu n'envoie le contenu de ton sac qu'à l'entrée du personnage. Sans lui, le kinah et les objets que tu as déjà (empilés) ne peuvent pas être comptés.\n- Un bandeau orange dans Butin te le signale : repasse par la sélection de personnage (ou lance le meter avant de te connecter).\n- Chaque run de donjon commencée sans le sac lu est marquée comme incomplète."
       }
     }
   ]
