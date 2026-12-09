@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.56",
+      "date": "2026-12-09",
+      "notes": {
+        "fr": "**Fenêtre La Chevrerie**\n- **Ma fiche** : ta puissance, ton niveau d'objet et tes rangs dans la légion et ta classe, ta courbe de la saison, et ta place boss par boss.\n- **Équipement** : ta note (S à D), chaque pièce comparée aux meilleurs de ta classe, et les améliorations les plus rentables d'abord.\n- **Classement** : le top DPS de chaque classe, boss par boss.\n- **Marchand de Nuage noir** : ouvre son onglet Familiers en jeu, la Ménagerie montre ce qu'il vend et ce qui te manque, avec une alerte au Campement.",
+        "en": "**Fenêtre La Chevrerie**\n- **Ma fiche** : ta puissance, ton niveau d'objet et tes rangs dans la légion et ta classe, ta courbe de la saison, et ta place boss par boss.\n- **Équipement** : ta note (S à D), chaque pièce comparée aux meilleurs de ta classe, et les améliorations les plus rentables d'abord.\n- **Classement** : le top DPS de chaque classe, boss par boss.\n- **Marchand de Nuage noir** : ouvre son onglet Familiers en jeu, la Ménagerie montre ce qu'il vend et ce qui te manque, avec une alerte au Campement."
+      }
+    },
+    {
       "version": "2.1.55",
       "date": "2026-12-09",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Nouvelle fenêtre La Chevrerie (bêta)**\n- Une vraie fenêtre à côté de l'overlay : bouton tableau de bord dans l'en-tête du meter, ou « Ouvrir Aion2DpsMeter » sur l'icône près de l'horloge Windows.\n- **Campement** : ton perso, ce qui est au plafond, ce qui reste à faire, l'horloge des événements, ton dernier combat et ta ménagerie.\n- **Routine** (énergie d'Od, kinah, Points d'Abysse, réserves de clés, jour et semaine), **Horloge** (frise 24 h, événements, boss de terrain), **Chroniques** (tes combats gardés), **Ménagerie** (familiers et où farmer), **Légion** et **Réglages**.\n- Première version : dis-nous ce qu'il faut changer.",
         "en": "**Nouvelle fenêtre La Chevrerie (bêta)**\n- Une vraie fenêtre à côté de l'overlay : bouton tableau de bord dans l'en-tête du meter, ou « Ouvrir Aion2DpsMeter » sur l'icône près de l'horloge Windows.\n- **Campement** : ton perso, ce qui est au plafond, ce qui reste à faire, l'horloge des événements, ton dernier combat et ta ménagerie.\n- **Routine** (énergie d'Od, kinah, Points d'Abysse, réserves de clés, jour et semaine), **Horloge** (frise 24 h, événements, boss de terrain), **Chroniques** (tes combats gardés), **Ménagerie** (familiers et où farmer), **Légion** et **Réglages**.\n- Première version : dis-nous ce qu'il faut changer."
-      }
-    },
-    {
-      "version": "2.1.50",
-      "date": "2026-12-08",
-      "notes": {
-        "fr": "**Butin : retour au timer seul**\n- L'option Butin → Instances (enregistrement automatique des donjons) est retirée : elle ne comptait pas bien le kinah et les objets empilés.\n- Le bandeau « sac pas lu » est retiré aussi.\n- L'onglet Butin garde le timer de farm : monstres tués, kinah, Points Abyssaux et objets, avec noms et icônes.",
-        "en": "**Butin : retour au timer seul**\n- L'option Butin → Instances (enregistrement automatique des donjons) est retirée : elle ne comptait pas bien le kinah et les objets empilés.\n- Le bandeau « sac pas lu » est retiré aussi.\n- L'onglet Butin garde le timer de farm : monstres tués, kinah, Points Abyssaux et objets, avec noms et icônes."
       }
     }
   ]
