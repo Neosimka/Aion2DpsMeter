@@ -55,13 +55,14 @@
   const dur = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
   // ---------- données ----------
-  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "", news: null, newsErr: false, roadmap: null, gz: "update", hideRestrict: true, openArt: null, market: null, items: {} };
+  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "", news: null, newsErr: false, roadmap: null, gz: "update", hideRestrict: true, openArt: null, market: null, items: {}, site: {}, ficheTab: "prog", rkBoss: null, rkMine: false };
 
   async function readChar() {
     try {
       state.char = await invoke("a2d_character"); state.charAt = Date.now();
       const id = Number(state.char?.serverId);
       if (id >= 1000) store.set("a2d.lastServer", String(id));
+      if (state.char?.name) store.set("a2d.hubName", state.char.name);
     } catch {}
   }
   async function readFights() { try { state.fights = await invoke("get_fight_history"); } catch { state.fights = state.fights || []; } }
@@ -75,6 +76,17 @@
   async function readRoster() {
     try { state.roster = await invoke("a2d_legion_roster"); state.rosterErr = false; } catch { state.rosterErr = true; }
     render();
+  }
+  // Les pages du site (fiche, équipement, classement), gardées par le meter.
+  const myName = () => state.char?.name || store.get("a2d.hubName") || "";
+  function siteGet(kind, name = null) {
+    const key = `${kind}:${name || ""}`;
+    const cur = state.site[key];
+    if (cur && (cur.loading || Date.now() - cur.at < 60_000)) return cur;
+    state.site[key] = { ...(cur || {}), loading: true, at: Date.now() };
+    invoke("a2d_site", { kind, name }).then((data) => { state.site[key] = { data, at: Date.now() }; render(); })
+      .catch((e) => { state.site[key] = { ...(cur || {}), error: String(e || "le site ne répond pas"), at: Date.now() }; render(); });
+    return state.site[key];
   }
   async function readMarket() {
     try { state.market = await invoke("a2d_black_market"); } catch {}
@@ -541,6 +553,94 @@
     if (dot) dot.hidden = !(newest > (Number(store.get(SEEN_KEY)) || 0));
   }
 
+  // ---------- Ma fiche : progression et équipement ----------
+  const ord = (n) => (n === 1 ? "1er" : `${n}e`);
+  function lineChart(hist) {
+    if (hist.length < 2) return `<p class="note">La courbe apparaît après deux relevés (un par nuit).</p>`;
+    const W = 1000, H = 190, P = 30;
+    const xs = hist.map((h) => Date.parse(h[0]));
+    const x0 = xs[0], x1 = xs[xs.length - 1] || x0 + 1;
+    const series = [[2, "var(--gold)", "Puissance"], [1, "var(--teal)", "Niveau d'objet"]];
+    const lines = series.map(([k, col]) => {
+      const vals = hist.map((h) => h[k]).filter((v) => v != null);
+      if (vals.length < 2) return "";
+      const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+      const pts = hist.filter((h) => h[k] != null).map((h) => `${(P + ((Date.parse(h[0]) - x0) / (x1 - x0 || 1)) * (W - 2 * P)).toFixed(1)},${(H - P - ((h[k] - lo) / span) * (H - 2 * P)).toFixed(1)}`);
+      const last = pts[pts.length - 1].split(",");
+      return `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="4" fill="${col}"/>`;
+    }).join("");
+    const d = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Puissance et niveau d'objet sur la saison">
+      <line x1="${P}" y1="${H - P}" x2="${W - P}" y2="${H - P}" stroke="var(--line2)"/>${lines}
+      <text x="${P}" y="${H - 8}" class="ct">${d(x0)}</text><text x="${W - P}" y="${H - 8}" class="ct" text-anchor="end">${d(x1)}</text></svg>
+      <div class="legend"><span><i style="background:var(--gold)"></i>Puissance</span><span><i style="background:var(--teal)"></i>Niveau d'objet</span></div>`;
+  }
+  function pageFiche(now) {
+    const name = myName();
+    if (!name) return page("", "Ma fiche", "Ta progression et ton équipement, lus sur le site de la légion.", noChar);
+    const seg = `<div class="seg">${[["prog", "Progression"], ["gear", "Équipement"]].map(([k, n]) => `<button type="button" data-fiche="${k}" class="${state.ficheTab === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
+    const body = state.ficheTab === "gear" ? gearHtml(name) : progHtml(name, now);
+    return page("", `La fiche de ${esc(name)}`, "Lue sur le site de la légion : relevés de chaque nuit, combats envoyés par le meter, armurerie officielle.", `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center">${seg}<span class="grow"></span><button type="button" class="btn sm" data-url="${SITE}#joueur/${encodeURIComponent(name)}">Ouvrir sur le site</button></div>${body}`);
+  }
+  const loadingBox = (r, what) => `<div class="card"><div class="empty">${r?.error ? `<b>${esc(what)} indisponible</b>${esc(r.error)}` : `Lecture ${esc(what)}…`}</div></div>`;
+  function progHtml(name) {
+    const r = siteGet("me", name);
+    const p = r.data;
+    if (!p) return loadingBox(r, "de ta fiche");
+    const h = p.history || [];
+    const first = h.find((x) => x[2]) || null, last = [...h].reverse().find((x) => x[2]) || null;
+    const gain = first && last && first[2] ? Math.round(((last[2] - first[2]) / first[2]) * 100) : null;
+    const tiles = `<div class="stats4">
+      <div class="stat"><span class="lbl">Puissance</span><b>${p.now ? fmt(p.now.power) : "—"}</b><small>${p.power ? `${ord(p.power.rank)} sur ${p.power.of} dans la légion` : ""}</small></div>
+      <div class="stat"><span class="lbl">Dans ta classe</span><b>${p.powerInClass ? `${ord(p.powerInClass.rank)} / ${p.powerInClass.of}` : "—"}</b><small>${esc(classFr(p.cls))}</small></div>
+      <div class="stat"><span class="lbl">Niveau d'objet</span><b>${p.now?.gs ? fmt(p.now.gs) : "—"}</b><small>${p.gs ? `${ord(p.gs.rank)} sur ${p.gs.of}` : ""}</small></div>
+      <div class="stat"><span class="lbl">Progression</span><b style="color:${gain > 0 ? "var(--teal)" : "var(--tx)"}">${gain == null ? "—" : `${gain > 0 ? "+" : ""}${gain} %`}</b><small>${first ? `de puissance depuis le ${new Date(first[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : ""}</small></div></div>`;
+    const bosses = (p.bosses || []).slice(0, 14).map((b) => `<div class="lrow" style="grid-template-columns:minmax(0,1.4fr) 130px 130px minmax(160px,.8fr)"><span class="nm"><b>${esc(b.bossName)}</b><small>${esc([b.dungeon, b.difficulty].filter(Boolean).join(" · "))} · ${b.kills} kill${b.kills > 1 ? "s" : ""}</small></span>
+      <span class="v">${short(b.best)}/s<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">moy. ${short(b.avg)}/s</small></span>
+      <span class="v" style="color:${b.rank === 1 ? "var(--gold)" : "var(--tx)"}">${b.rank === 1 ? "♛ 1er" : ord(b.rank)} / ${b.of}<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">${esc(classFr(b.classe))}</small></span>
+      <span>${b.top ? `<div class="bar"><i style="width:${b.pct}%"></i></div><small class="note">${b.pct} % de ${esc(b.top)}</small>` : `<span class="note" style="color:var(--gold)">meilleur de ta classe</span>`}</span></div>`).join("");
+    return `${tiles}<div class="chron"><h3>Ta courbe de la saison</h3>${lineChart(h)}</div>
+      <section class="ledger"><header><h3>Tes boss</h3><small>meilleur DPS et place dans ta classe</small></header>${bosses || `<div class="lrow"><span class="nm"><b>Pas encore de kill envoyé au site</b><small>Les combats de boss partent tout seuls au site quand le partage est activé.</small></span></div>`}</section>`;
+  }
+  const LETTER_COL = { S: "var(--gold)", A: "var(--teal)", B: "#8fcf6a", C: "#e0a24f", D: "var(--red)" };
+  function gearHtml(name) {
+    const r = siteGet("gear", name);
+    const g = r.data;
+    if (!g) return loadingBox(r, "de ton équipement (l'armurerie officielle peut prendre quelques secondes)");
+    if (g.status !== "ok") return `<div class="card"><div class="empty"><b>Pas de note pour l'instant</b>${g.status === "noclass" ? "Pas encore de build de référence pour ta classe." : "L'armurerie officielle n'a pas encore été lue."}</div></div>`;
+    const slots = (g.slots || []).map((sl) => `<div class="lrow" style="grid-template-columns:40px minmax(0,1fr) 90px 160px 40px">${sl.icon ? `<img class="gIc" src="${esc(sl.icon)}" alt="">` : `<span class="ic">◇</span>`}
+      <span class="nm"><b>${esc(sl.name || sl.slot)}</b><small>${esc(sl.group || sl.slot)}${(sl.missing || []).length ? ` · vise « ${esc(sl.missing[0].name)} »` : ""}</small></span>
+      <span class="v" style="font-weight:500">+${sl.enchant || 0}${sl.maxEnchant ? `<small style="color:var(--sub);font-weight:400"> / +${sl.maxEnchant}</small>` : ""}</span>
+      <span><div class="bar"><i style="width:${sl.score ?? 0}%;background:${LETTER_COL[sl.letter] || "var(--gold)"}"></i></div></span>
+      <span class="v" style="color:${LETTER_COL[sl.letter] || "var(--tx)"}">${esc(sl.letter || "—")}</span></div>`).join("");
+    const ups = (g.upgrades || []).slice(0, 6).map((u, i) => `<div class="up"><span class="upN">${i + 1}</span><div><b>${esc(u.text)}</b><small>${esc(u.name || u.slot)} · ${esc(u.why)}</small></div></div>`).join("");
+    return `<div class="camp"><section class="ledger" style="margin:0"><header><h3>Tes pièces</h3><small>comparées aux meilleurs ${esc(g.cls || "")}s</small></header>${slots}</section>
+      <div><div class="chron gradeBox"><span class="lbl">Note d'équipement</span><div class="grade" style="color:${LETTER_COL[g.letter] || "var(--gold)"}">${esc(g.letter || "—")}</div><b>${g.score ?? "—"} / 100</b>${g.arcanaLetter ? `<div class="note">Arcanes : ${esc(g.arcanaLetter)} (${g.arcanaScore})</div>` : ""}${g.pending ? `<div class="note">${g.pending} pièce${g.pending > 1 ? "s" : ""} encore en lecture</div>` : ""}</div>
+      <div class="chron"><h3>À améliorer d'abord</h3>${ups || `<p class="note">Rien d'urgent : ton équipement suit les meilleurs.</p>`}</div></div></div>`;
+  }
+
+  // ---------- Classement de la légion ----------
+  function pageClassement() {
+    const r = siteGet("ranking");
+    const bosses = r.data?.bosses || [];
+    if (!bosses.length) return page("", "Le classement", "Les meilleurs DPS de la légion, boss par boss et classe par classe.", loadingBox(r, "du classement"));
+    const me = myName().toLowerCase();
+    const myCls = classFr(state.char?.class || "");
+    const key = state.rkBoss && bosses.some((b) => b.key === state.rkBoss) ? state.rkBoss : bosses[0].key;
+    const b = bosses.find((x) => x.key === key);
+    const chips = bosses.slice(0, 16).map((x) => `<button type="button" class="chipBtn${x.key === key ? " isOn" : ""}" data-rk="${esc(x.key)}">${esc(x.bossName)}<small>${x.kills}</small></button>`).join("");
+    const classes = (b.classes || []).filter((c) => !state.rkMine || classFr(c.classe) === myCls);
+    const cards = classes.map((c) => {
+      const cls = classFr(c.classe);
+      return `<div class="chron rkCard" style="--c:${CLASS_COLOR[cls] || "var(--gold)"}"><h3><span><span class="cdot" style="display:inline-block;margin-right:8px"></span>${esc(cls)}</span><small class="note">${short(c.best)}/s</small></h3>
+        ${c.players.slice(0, 8).map((p) => `<div class="rkRow${p.name.toLowerCase() === me ? " me" : ""}"><span class="rk">${p.rank === 1 ? "♛" : p.rank}</span><span class="nm">${esc(p.name)}</span><span class="rkBar"><i style="width:${p.pct}%"></i></span><span class="v">${short(p.best)}/s</span></div>`).join("")}</div>`;
+    }).join("");
+    return page("", "Le classement", "Les meilleurs DPS de la légion, boss par boss et classe par classe, avec les combats envoyés par le meter.", `
+      <div class="chips2">${chips}</div>
+      <div style="display:flex;align-items:center;gap:12px;margin:12px 0"><b style="font-family:var(--serif);font-size:22px;color:var(--gold2)">${esc(b.bossName)}</b><span class="note">${esc([b.dungeon, b.difficulty].filter(Boolean).join(" · "))} · ${b.kills} kills</span><span class="grow"></span>${myCls ? `<label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rk-mine${state.rkMine ? " checked" : ""}>seulement ${esc(myCls)}</label>` : ""}</div>
+      <div class="rkGrid">${cards || `<div class="card"><div class="empty">Personne de ta classe sur ce boss.</div></div>`}</div>`);
+  }
+
   // ---------- Légion ----------
   const GRADE_ORDER = ["Brigadier général", "Commandant", "Officier d'élite", "Officier", "Soldat"];
   function pageLegion() {
@@ -595,7 +695,7 @@
   }
 
   // ---------- montage ----------
-  const PAGES = { gazette: pageGazette, accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, legion: pageLegion, reglages: pageReglages };
+  const PAGES = { fiche: pageFiche, classement: pageClassement, gazette: pageGazette, accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, legion: pageLegion, reglages: pageReglages };
   let lastHtml = "";
   function render() {
     const now = Date.now();
@@ -629,9 +729,12 @@
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
+    const t = e.target.closest("[data-fiche],[data-rk],[data-rk-mine],[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
     if (!t) return;
     const d = t.dataset;
+    if (d.fiche) { state.ficheTab = d.fiche; render(); return; }
+    if (d.rk) { state.rkBoss = d.rk; render(); return; }
+    if ("rkMine" in d) { state.rkMine = t.checked; render(); return; }
     if (d.gz) { state.gz = d.gz; state.openArt = null; render(); return; }
     if ("gzRetry" in d) { state.newsErr = false; readGazette(); return; }
     if ("gzNoise" in d) { state.hideRestrict = t.checked; render(); return; }

@@ -259,3 +259,29 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .row .end { flex: none; }
 .mItem .mTx small { white-space: nowrap; }
 .rows { grid-template-columns: minmax(0,1fr); }
+
+/* Ma fiche */
+.grow { flex: 1; }
+.stats4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+.stats4 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.stats4 .stat b { display: block; font-size: 22px; margin: 2px 0; } .stats4 .stat small { color: var(--sub); font-size: 12px; }
+.chart { width: 100%; height: auto; display: block; } .chart .ct { fill: var(--sub); font-size: 11px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--sub); margin-top: 4px; } .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.gIc { width: 34px; height: 34px; border-radius: 6px; background: #0e0c09; }
+.gradeBox { text-align: center; } .gradeBox .grade { font-family: var(--serif); font-size: 64px; font-weight: 700; line-height: 1; margin: 6px 0 2px; }
+.up { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); } .up:first-of-type { border-top: 0; }
+.up .upN { width: 22px; height: 22px; border-radius: 50%; background: var(--goldBg); color: var(--gold); display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+.up b { display: block; font-weight: 500; } .up small { color: var(--sub); font-size: 12px; }
+/* Classement */
+.chips2 { display: flex; flex-wrap: wrap; gap: 6px; }
+.chipBtn { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; color: var(--sub); font-size: 13px; }
+.chipBtn small { margin-left: 6px; color: var(--mute); } .chipBtn:hover { color: var(--tx); }
+.chipBtn.isOn { background: var(--goldBg); border-color: rgba(227,189,98,.5); color: var(--gold2); }
+.rkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.rkCard { margin: 0; border-top: 2px solid var(--c); }
+.rkCard .cdot { background: var(--c); }
+.rkRow { display: grid; grid-template-columns: 22px minmax(0,1fr) 90px 72px; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.rkRow .rk { color: var(--gold); font-weight: 700; text-align: center; } .rkRow .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rkRow .rkBar { height: 5px; background: rgba(255,255,255,.07); border-radius: 3px; overflow: hidden; } .rkRow .rkBar i { display: block; height: 100%; background: var(--c); }
+.rkRow .v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rkRow.me { background: var(--goldBg); margin: 0 -8px; padding: 5px 8px; border-radius: 6px; } .rkRow.me .nm { color: var(--gold2); font-weight: 600; }

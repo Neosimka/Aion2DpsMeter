@@ -671,34 +671,55 @@ static GAZETTE: Mutex<Vec<(String, i64, serde_json::Value)>> = Mutex::new(Vec::n
 
 #[tauri::command]
 pub async fn a2d_gazette(state: tauri::State<'_, crate::app::AppState>, kind: String) -> Result<serde_json::Value, String> {
+    site_json(&state.http, &kind, None).await
+}
+
+/// Les pages du site que la fenêtre principale lit (rien d'autre) : la fiche
+/// d'un membre, sa note d'équipement et le classement par boss et par classe.
+#[tauri::command]
+pub async fn a2d_site(state: tauri::State<'_, crate::app::AppState>, kind: String, name: Option<String>) -> Result<serde_json::Value, String> {
+    site_json(&state.http, &kind, name.as_deref()).await
+}
+
+async fn site_json(http: &reqwest::Client, kind: &str, name: Option<&str>) -> Result<serde_json::Value, String> {
     let site = SITE_API.trim_end_matches("/api/meter");
-    let url = match kind.as_str() {
-        "news" => format!("{site}/api/news?board=all&size=15"),
-        "roadmap" => format!("{site}/roadmap.json"),
+    let who = || -> Result<String, String> {
+        let n = name.map(str::trim).filter(|n| !n.is_empty() && n.chars().count() <= 40).ok_or("pseudo manquant")?;
+        Ok(urlencoding(n))
+    };
+    let (url, ttl) = match kind {
+        "news" => (format!("{site}/api/news?board=all&size=15"), 10 * 60_000),
+        "roadmap" => (format!("{site}/roadmap.json"), 10 * 60_000),
+        "me" => (format!("{SITE_API}/me?name={}", who()?), 5 * 60_000),
+        "gear" => (format!("{site}/api/gear?name={}", who()?), 10 * 60_000),
+        "ranking" => (format!("{SITE_API}/ranking"), 2 * 60_000),
         _ => return Err("rubrique inconnue".into()),
     };
     let now = crate::clock::now_ms();
-    if let Some((_, _, v)) = GAZETTE.lock().ok().and_then(|g| g.iter().find(|(k, at, _)| *k == kind && now - at < 10 * 60_000).cloned()) {
+    if let Some((_, _, v)) = GAZETTE.lock().ok().and_then(|g| g.iter().find(|(k, at, _)| *k == url && now - at < ttl).cloned()) {
         return Ok(v);
     }
-    let text = state
-        .http
-        .get(url)
-        .timeout(Duration::from_secs(20))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .error_for_status()
-        .map_err(|e| e.to_string())?
-        .text()
-        .await
-        .map_err(|e| e.to_string())?;
-    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let resp = http.get(&url).timeout(Duration::from_secs(25)).send().await.map_err(|e| e.to_string())?;
+    let status = resp.status();
+    let text = resp.text().await.map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|_| format!("réponse illisible ({status})"))?;
+    if !status.is_success() {
+        return Err(v.get("error").and_then(|e| e.as_str()).unwrap_or("le site ne répond pas").to_string());
+    }
     if let Ok(mut g) = GAZETTE.lock() {
-        g.retain(|(k, _, _)| *k != kind);
-        g.push((kind, now, v.clone()));
+        g.retain(|(k, at, _)| *k != url && now - at < 3_600_000);
+        g.push((url, now, v.clone()));
     }
     Ok(v)
+}
+
+fn urlencoding(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 /// La liste des membres telle que le site la donne (noms, puissance, et sur
