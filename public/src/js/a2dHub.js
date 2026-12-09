@@ -55,7 +55,7 @@
   const dur = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
   // ---------- données ----------
-  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "", news: null, newsErr: false, roadmap: null, gz: "update", hideRestrict: true, openArt: null };
+  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "", news: null, newsErr: false, roadmap: null, gz: "update", hideRestrict: true, openArt: null, market: null, items: {} };
 
   async function readChar() {
     try {
@@ -75,6 +75,16 @@
   async function readRoster() {
     try { state.roster = await invoke("a2d_legion_roster"); state.rosterErr = false; } catch { state.rosterErr = true; }
     render();
+  }
+  async function readMarket() {
+    try { state.market = await invoke("a2d_black_market"); } catch {}
+    for (const t of state.market?.tabs || []) for (const g of t.goods || []) itemName(g.itemId);
+  }
+  // Noms et icônes des objets (aion2.gg, un par un, gardés par le meter).
+  function itemName(id) {
+    if (!id || state.items[id]) return;
+    state.items[id] = "loading";
+    invoke("a2d_item_name", { id }).then((r) => { state.items[id] = r || "none"; render(); }).catch(() => { state.items[id] = "none"; });
   }
   async function readGazette() {
     try { state.news = await invoke("a2d_gazette", { kind: "news" }); state.newsErr = false; } catch { state.newsErr = true; }
@@ -184,6 +194,53 @@
   const petName = (id) => PETS.pets[id]?.name || `Familier ${id}`;
   const petIco = (id) => `<img src="/src/assets/pets/${esc(id)}.webp" alt="" loading="lazy">`;
 
+  // ---------- Marchand de Nuage noir ----------
+  const TAB_NAME = { 101: "Spécial", 103: "Apparences", 104: "Familiers" };
+  const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^.*?:\s*/, "").replace(/[^a-z0-9]+/g, " ").trim();
+  let petByName = null;
+  function petOfItem(id) {
+    const it = state.items[id];
+    if (!it || typeof it !== "object" || !it.name) return null;
+    if (!petByName) { petByName = new Map(); for (const [pid, p] of Object.entries(PETS.pets)) petByName.set(norm(p.name), pid); }
+    const n = norm(it.name);
+    if (petByName.has(n)) return petByName.get(n);
+    for (const [pn, pid] of petByName) if (pn.length > 4 && (n.includes(pn) || pn.includes(n))) return pid;
+    return null;
+  }
+  function marketTabs(now) {
+    return (state.market?.tabs || []).filter((t) => t.refreshAt > now).sort((a, b) => (b.kind === 104) - (a.kind === 104));
+  }
+  // Les familiers en vente qui te manquent (pas obtenus, ou pas au niveau 3).
+  function marketWants(now) {
+    const out = [];
+    for (const t of marketTabs(now)) for (const g of t.goods || []) {
+      const pid = petOfItem(g.itemId);
+      if (!pid || g.soldOut) continue;
+      const l = petLevel(pid);
+      if (petsKnown() && l >= 3) continue;
+      out.push({ g, pid, l, until: t.refreshAt });
+    }
+    return out.sort((a, b) => a.l - b.l);
+  }
+  function marketHtml(now) {
+    const tabs = marketTabs(now);
+    const next = new Date(now); next.setMinutes(60, 0, 0);
+    if (!tabs.length) return `<div class="chron market"><h3>Le Marchand de Nuage noir <small class="note">renouvelé chaque heure</small></h3><p class="note" style="margin:0">Ouvre l'onglet Familiers d'un Marchand de Nuage noir en jeu : le meter lira ce qu'il vend, et la Ménagerie te dira lesquels te manquent. Prochain renouvellement dans ${left(next - now)}.</p></div>`;
+    return tabs.map((t) => `<div class="chron market"><h3>Le Marchand de Nuage noir · ${TAB_NAME[t.kind] || "onglet"} <small class="note">jusqu'à ${hhmm(t.refreshAt)} · lu à ${hhmm(t.at)}</small></h3>
+      <div class="mgrid">${(t.goods || []).map((g) => {
+        const it = state.items[g.itemId];
+        const name = it && typeof it === "object" ? it.name : it === "loading" ? "…" : `Objet ${g.itemId}`;
+        const pid = t.kind === 104 || petOfItem(g.itemId) ? petOfItem(g.itemId) : null;
+        const l = pid ? petLevel(pid) : null;
+        const want = pid && (!petsKnown() || l < 3);
+        const status = !pid ? "" : !petsKnown() ? "" : l === 0 ? `<span class="pill red">te manque</span>` : l < 3 ? `<span class="pill gold">niv. ${l} → ${l + 1}</span>` : `<span class="pill teal">niveau 3</span>`;
+        const off = g.originalPrice > g.price ? Math.round((1 - g.price / g.originalPrice) * 100) : 0;
+        return `<div class="mItem${g.soldOut ? " sold" : ""}${want && !g.soldOut ? " want" : ""}">${it?.icon ? `<img src="${esc(it.icon)}" alt="">` : pid ? petIco(pid) : `<span class="mIc">?</span>`}
+          <div class="mTx"><b>${esc(name)}</b><small>${fmt(g.price)}${off ? ` <s>${fmt(g.originalPrice)}</s> <span class="off">−${off} %</span>` : ""}</small></div>
+          <div class="mSt">${g.soldOut ? `<span class="pill">acheté</span>` : status}</div></div>`;
+      }).join("")}</div></div>`).join("");
+  }
+
   // ---------- rendu commun ----------
   const tile = (x, cls) => `<div class="tile ${cls}">
       <div class="top"><span class="name"><span class="ic">${x.ic}</span><span>${esc(x.name)}<br><span class="pill ${x.per === "quotidien" ? "teal" : "violet"}">${x.per}</span></span></span>
@@ -242,6 +299,7 @@
     const keep = (x) => state.agenda === "all" || (state.agenda === "daily" ? x.per === "quotidien" : x.per === "hebdomadaire");
     const L = lost.filter(keep), T = todo.filter(keep);
     const ledger = !c?.name ? noChar : `<section class="ledger"><header><h3>Le registre</h3><small>${lost.length} au plafond · ${todo.length} en cours</small><span class="grow"></span>${seg}</header>
+      ${marketWants(now).slice(0, 3).map((w) => lrow({ ic: "♞", name: `Le Marchand vend ${petName(w.pid)}`, scope: "marchand", sub: w.l === 0 ? `il te manque · en vente jusqu'à ${hhmm(w.until)}` : `niveau ${w.l} → ${w.l + 1} · en vente jusqu'à ${hhmm(w.until)}`, val: fmt(w.g.price), pct: null, per: "quotidien" }, { alert: w.l === 0 })).join("")}
       ${L.map((x) => lrow({ ...x, sub: `${x.why} : utilise-le avant la prochaine recharge` }, { alert: true })).join("")}
       ${T.map((x) => { const id = MANUAL.weekly.find(([, , n]) => n === x.name)?.[0]; return lrow(x, { check: id || null }); }).join("")}
       ${!L.length && !T.length ? `<div class="lrow"><span></span><span class="nm"><b>Rien à faire</b><small>jusqu'à la prochaine réinitialisation</small></span><span></span><span></span></div>` : ""}</section>`;
@@ -403,7 +461,7 @@
 
   // ---------- Familiers ----------
   function pageFamiliers() {
-    if (!petsKnown()) return page("", "La ménagerie", "Ta collection de familiers, et les âmes encore à farmer.", `<div class="card"><div class="empty"><b>Collection pas encore lue</b>Connecte-toi (ou change de personnage) avec le meter ouvert : le jeu envoie ta collection.</div></div>`);
+    if (!petsKnown()) return page("", "La ménagerie", "Ta collection de familiers, et les âmes encore à farmer.", `${marketHtml(Date.now())}<div class="card"><div class="empty"><b>Collection pas encore lue</b>Connecte-toi (ou change de personnage) avec le meter ouvert : le jeu envoie ta collection.</div></div>`);
     const ps = petStats();
     const ids = Object.keys(PETS.pets);
     const genus = GENUS.map(([g, n, col]) => {
@@ -418,11 +476,12 @@
       return `<div class="row petRow">${petIco(p.id)}<span class="who"><b>${esc(petName(p.id))}<span class="dots">${[0, 1, 2].map((i) => `<i class="${i < p.l ? "on" : ""}" style="--c:${colOf(p.id)}"></i>`).join("")}</span></b><small>${drop ? `${esc(drop.name)} · ${esc(drop.zone || drop.map)}${drop.tp ? ` · TP ${esc(drop.tp)}` : ""}` : PETS.pets[p.id]?.chestOnly ? "coffres seulement" : ""}</small></span><span class="end">${p.miss} âme${p.miss > 1 ? "s" : ""}<small>${p.pts} / ${p.need} · niv. ${p.l + 1}</small></span></div>`;
     }).join("");
     return page("", "La ménagerie", "Ta collection de familiers, et les âmes encore à farmer.", `
+      ${marketHtml(Date.now())}
       <div style="margin-bottom:12px"><b style="font-size:28px">${ps.owned}</b> <span class="note" style="font-size:14px">familiers obtenus sur ${ps.total}, ${ps.max} au niveau 3</span></div>
       <div class="genus" style="grid-template-columns:repeat(4,minmax(0,1fr))">${genus}</div>
       <div class="grid2"><div class="card"><h3>Les plus proches du niveau suivant <small>où farmer leurs âmes</small></h3><div class="rows">${near || `<div class="row note">Rien en cours.</div>`}</div></div>
       <div class="col"><div class="card"><h3>Radar</h3><div class="body note">Le radar à familiers (monstres à âme autour de toi) reste dans l'onglet Familiers du meter, détachable par-dessus le jeu.<div class="btns" style="margin-top:10px"><button type="button" class="btn" data-pane="pets">Détacher le radar</button></div></div></div>
-      <div class="card"><h3>Bientôt</h3><div class="body note">Carte de farm par zone et liste de souhaits du Marchand de Nuage noir.</div></div></div></div>`);
+      <div class="card"><h3>Bientôt</h3><div class="body note">Carte de farm par zone.</div></div></div></div>`);
   }
 
   // ---------- Gazette : annonces, notes de version, feuille de route ----------
@@ -563,7 +622,7 @@
     $("#hubMain").scrollTop = 0;
     if (p === "combats") readFights().then(render);
     if (p === "minuteurs") readFeed().then(render);
-    if (p === "familiers") readPets().then(render);
+    if (p === "familiers") { readPets().then(render); readMarket().then(render); }
     if (p === "legion") readRoster();
     if (p === "gazette") readGazette();
     render();
@@ -605,10 +664,10 @@
   state.page = PAGES[start] ? start : "accueil";
   invoke("get_app_version").then((v) => { state.version = v; }).catch(() => {});
   setInterval(readGazette, 30 * 60_000);
-  Promise.allSettled([readChar(), readFights(), readPets(), readGazette()]).then(() => { readFeed().then(render); render(); });
+  Promise.allSettled([readChar(), readFights(), readPets(), readGazette(), readMarket()]).then(() => { readFeed().then(render); render(); });
   render();
   setInterval(() => { readChar().then(render); }, 10_000);
-  setInterval(() => { readFights(); readPets(); }, 30_000);
+  setInterval(() => { readFights(); readPets(); readMarket(); }, 30_000);
   setInterval(() => { if (state.page === "minuteurs") readFeed(); }, 60_000);
   // Les comptes à rebours : chaque seconde sur le Campement et l'Horloge seulement.
   setInterval(() => {

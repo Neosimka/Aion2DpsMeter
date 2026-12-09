@@ -243,3 +243,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .road .step.past { opacity: .55; } .road .step.past .when small { color: var(--mute); }
 .road .step.cur { border-color: rgba(70,194,155,.5); background: linear-gradient(90deg, rgba(70,194,155,.08), transparent 60%); } .road .step.cur .when small { color: var(--teal); }
 .road .step.next { border-color: var(--line2); box-shadow: inset 3px 0 0 var(--gold); } .road .step.next .when small { color: var(--gold); }
+
+/* Marchand de Nuage noir */
+.market { margin-bottom: 14px; }
+.market h3 small { font-family: Pretendard, sans-serif; }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.mItem { display: grid; grid-template-columns: 36px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.02); }
+.mItem img, .mItem .mIc { width: 36px; height: 36px; border-radius: 7px; background: #0e0c09; object-fit: cover; display: grid; place-items: center; color: var(--mute); }
+.mItem .mTx b { display: block; font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mItem .mTx small { color: var(--sub); font-size: 12px; } .mItem s { color: var(--mute); } .mItem .off { color: var(--teal); font-weight: 600; }
+.mItem.want { border-color: rgba(227,189,98,.45); background: var(--goldBg); }
+.mItem.sold { opacity: .45; }
+.grid2 > .card, .camp > * { min-width: 0; }
+.card { overflow: hidden; }
+.row .end { flex: none; }
+.mItem .mTx small { white-space: nowrap; }
+.rows { grid-template-columns: minmax(0,1fr); }

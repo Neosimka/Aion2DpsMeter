@@ -87,3 +87,44 @@ pub fn open(app: &tauri::AppHandle, page: Option<&str>) -> Result<(), String> {
 pub async fn a2d_hub_open(app: tauri::AppHandle, page: Option<String>) -> Result<(), String> {
     open(&app, page.as_deref())
 }
+
+const MARKET_KEY: &str = "dpsMeter.blackMarket";
+
+/// Ce que vendent les Marchands de Nuage noir, onglet par onglet, tel que le
+/// jeu l'a envoyé à la dernière ouverture de leur boutique (`91 56`). Gardé
+/// dans les réglages jusqu'au renouvellement, pour survivre à un redémarrage.
+#[tauri::command]
+pub fn a2d_black_market(state: tauri::State<'_, AppState>) -> serde_json::Value {
+    let mut tabs: Vec<serde_json::Value> = state
+        .settings
+        .get(MARKET_KEY)
+        .and_then(|s| serde_json::from_str::<Vec<serde_json::Value>>(&s).ok())
+        .unwrap_or_default();
+    let mut changed = false;
+    if let Some((_, events)) = state.data_storage.black_markets_since(0) {
+        for e in events {
+            let v = serde_json::to_value(&e).unwrap_or_default();
+            let kind = v.get("kind").cloned();
+            let at = e.at;
+            match tabs.iter_mut().find(|t| t.get("kind") == kind.as_ref()) {
+                Some(t) if t.get("at").and_then(serde_json::Value::as_i64).unwrap_or(0) >= at => {}
+                Some(t) => {
+                    *t = v;
+                    changed = true;
+                }
+                None => {
+                    tabs.push(v);
+                    changed = true;
+                }
+            }
+        }
+    }
+    let now = crate::clock::now_ms();
+    let before = tabs.len();
+    // Un stock renouvelé depuis plus d'un jour ne sert plus à rien.
+    tabs.retain(|t| t.get("refreshAt").and_then(serde_json::Value::as_i64).unwrap_or(0) > now - 86_400_000);
+    if changed || tabs.len() != before {
+        state.settings.set(MARKET_KEY, &serde_json::Value::Array(tabs.clone()).to_string());
+    }
+    serde_json::json!({ "now": now, "tabs": tabs })
+}

@@ -4775,6 +4775,7 @@ pub fn run() {
             crate::a2d_panes::a2d_pane_show,
             crate::a2d_panes::a2d_pane_drag,
             crate::a2d_hub::a2d_hub_open,
+            crate::a2d_hub::a2d_black_market,
             crate::plugins::boss_live::plugin_boss_follow,
             crate::plugins::fps::plugin_fps_watch,
             set_run_as_admin,
