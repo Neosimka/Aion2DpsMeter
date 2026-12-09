@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.57",
+      "date": "2026-12-09",
+      "notes": {
+        "fr": "**Légion**\n- Qui a le meter lancé en ce moment (point vert), le dernier kill de chacun, ses kills de la semaine, son meilleur DPS et sa note d'équipement.\n- Trier par puissance, équipement, DPS, dernier kill ou kills ; filtrer par classe, par grade ou « en ligne seulement ».\n- Un clic sur un membre ouvre sa fiche : progression, boss et équipement.\n- Le meter signale qu'il est lancé toutes les 2 minutes, seulement si le partage avec la légion est activé.",
+        "en": "**Légion**\n- Qui a le meter lancé en ce moment (point vert), le dernier kill de chacun, ses kills de la semaine, son meilleur DPS et sa note d'équipement.\n- Trier par puissance, équipement, DPS, dernier kill ou kills ; filtrer par classe, par grade ou « en ligne seulement ».\n- Un clic sur un membre ouvre sa fiche : progression, boss et équipement.\n- Le meter signale qu'il est lancé toutes les 2 minutes, seulement si le partage avec la légion est activé."
+      }
+    },
+    {
       "version": "2.1.56",
       "date": "2026-12-09",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Fenêtre La Chevrerie**\n- **Chroniques** : le détail du groupe pour chaque combat (dégâts, DPS, part, critiques, soins, morts).\n- **Légion** : les membres de La Chevrerie repris du site, par grade et par puissance, avec leur fiche.\n- Les classes s'affichent en français partout (plus de noms coréens).\n- **Horloge** beaucoup plus fluide.",
         "en": "**Fenêtre La Chevrerie**\n- **Chroniques** : le détail du groupe pour chaque combat (dégâts, DPS, part, critiques, soins, morts).\n- **Légion** : les membres de La Chevrerie repris du site, par grade et par puissance, avec leur fiche.\n- Les classes s'affichent en français partout (plus de noms coréens).\n- **Horloge** beaucoup plus fluide."
-      }
-    },
-    {
-      "version": "2.1.51",
-      "date": "2026-12-08",
-      "notes": {
-        "fr": "**Nouvelle fenêtre La Chevrerie (bêta)**\n- Une vraie fenêtre à côté de l'overlay : bouton tableau de bord dans l'en-tête du meter, ou « Ouvrir Aion2DpsMeter » sur l'icône près de l'horloge Windows.\n- **Campement** : ton perso, ce qui est au plafond, ce qui reste à faire, l'horloge des événements, ton dernier combat et ta ménagerie.\n- **Routine** (énergie d'Od, kinah, Points d'Abysse, réserves de clés, jour et semaine), **Horloge** (frise 24 h, événements, boss de terrain), **Chroniques** (tes combats gardés), **Ménagerie** (familiers et où farmer), **Légion** et **Réglages**.\n- Première version : dis-nous ce qu'il faut changer.",
-        "en": "**Nouvelle fenêtre La Chevrerie (bêta)**\n- Une vraie fenêtre à côté de l'overlay : bouton tableau de bord dans l'en-tête du meter, ou « Ouvrir Aion2DpsMeter » sur l'icône près de l'horloge Windows.\n- **Campement** : ton perso, ce qui est au plafond, ce qui reste à faire, l'horloge des événements, ton dernier combat et ta ménagerie.\n- **Routine** (énergie d'Od, kinah, Points d'Abysse, réserves de clés, jour et semaine), **Horloge** (frise 24 h, événements, boss de terrain), **Chroniques** (tes combats gardés), **Ménagerie** (familiers et où farmer), **Légion** et **Réglages**.\n- Première version : dis-nous ce qu'il faut changer."
       }
     }
   ]
