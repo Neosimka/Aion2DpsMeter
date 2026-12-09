@@ -540,6 +540,37 @@ fn pvp_payload<'a>(uploader: &'a str, kills: &'a [crate::a2d_pvp::Kill]) -> PvpP
 }
 
 /// Les kills PvP aux points définitifs, envoyés au site par paquets.
+/// « Meter en ligne » pour la page Légion : le nom du personnage, toutes les
+/// 2 minutes tant que le jeu tourne et que le partage avec la légion est actif.
+static LAST_PING: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+const PING_EVERY_MS: i64 = 2 * 60_000;
+
+fn ping(app: &tauri::AppHandle, now: i64) {
+    if now - LAST_PING.load(std::sync::atomic::Ordering::Relaxed) < PING_EVERY_MS {
+        return;
+    }
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let Some(name) = state.data_storage.local_character_name().filter(|n| !n.trim().is_empty()) else { return };
+    LAST_PING.store(now, std::sync::atomic::Ordering::Relaxed);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(state) = app.try_state::<AppState>() else { return };
+        let body = serde_json::json!({ "name": name }).to_string();
+        let sent = state
+            .http
+            .post(format!("{SITE_API}/ping"))
+            .header("x-chevrerie-key", legion_key())
+            .header("content-type", "application/json")
+            .body(body)
+            .timeout(Duration::from_secs(15))
+            .send()
+            .await;
+        if let Err(e) = sent {
+            tracing::debug!("La Chevrerie : présence non envoyée : {e}");
+        }
+    });
+}
+
 fn send_pvp(app: &tauri::AppHandle, now: i64) {
     let fresh = crate::a2d_pvp::take_final(now);
     let batch: Vec<crate::a2d_pvp::Kill> = {
@@ -603,6 +634,7 @@ pub fn retry_due(app: &tauri::AppHandle, state: &AppState) {
     }
     let now = crate::clock::now_ms();
     send_pvp(app, now);
+    ping(app, now);
     backfill(app, state, now);
     let due: Vec<String> = {
         let _guard = REGISTRY_LOCK.lock();
@@ -693,13 +725,14 @@ async fn site_json(http: &reqwest::Client, kind: &str, name: Option<&str>) -> Re
         "me" => (format!("{SITE_API}/me?name={}", who()?), 5 * 60_000),
         "gear" => (format!("{site}/api/gear?name={}", who()?), 10 * 60_000),
         "ranking" => (format!("{SITE_API}/ranking"), 2 * 60_000),
+        "activity" => (format!("{SITE_API}/activity"), 60_000),
         _ => return Err("rubrique inconnue".into()),
     };
     let now = crate::clock::now_ms();
     if let Some((_, _, v)) = GAZETTE.lock().ok().and_then(|g| g.iter().find(|(k, at, _)| *k == url && now - at < ttl).cloned()) {
         return Ok(v);
     }
-    let resp = http.get(&url).timeout(Duration::from_secs(25)).send().await.map_err(|e| e.to_string())?;
+    let resp = http.get(&url).header("x-chevrerie-key", legion_key()).timeout(Duration::from_secs(25)).send().await.map_err(|e| e.to_string())?;
     let status = resp.status();
     let text = resp.text().await.map_err(|e| e.to_string())?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|_| format!("réponse illisible ({status})"))?;

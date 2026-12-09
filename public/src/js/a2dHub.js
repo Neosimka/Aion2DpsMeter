@@ -583,7 +583,8 @@
     return page("", `La fiche de ${esc(name)}`, "Lue sur le site de la légion : relevés de chaque nuit, combats envoyés par le meter, armurerie officielle.", `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center">${seg}<span class="grow"></span><button type="button" class="btn sm" data-url="${SITE}#joueur/${encodeURIComponent(name)}">Ouvrir sur le site</button></div>${body}`);
   }
   const loadingBox = (r, what) => `<div class="card"><div class="empty">${r?.error ? `<b>${esc(what)} indisponible</b>${esc(r.error)}` : `Lecture ${esc(what)}…`}</div></div>`;
-  function progHtml(name) {
+  function progHtml(name, now, other = false) {
+    const T = other ? { cls: "Dans sa classe", curve: "Sa courbe de la saison", boss: "Ses boss", place: "meilleur DPS et place dans sa classe", best: "meilleur de sa classe", none: "Pas encore de kill envoyé au site" } : { cls: "Dans ta classe", curve: "Ta courbe de la saison", boss: "Tes boss", place: "meilleur DPS et place dans ta classe", best: "meilleur de ta classe", none: "Pas encore de kill envoyé au site" };
     const r = siteGet("me", name);
     const p = r.data;
     if (!p) return loadingBox(r, "de ta fiche");
@@ -592,15 +593,15 @@
     const gain = first && last && first[2] ? Math.round(((last[2] - first[2]) / first[2]) * 100) : null;
     const tiles = `<div class="stats4">
       <div class="stat"><span class="lbl">Puissance</span><b>${p.now ? fmt(p.now.power) : "—"}</b><small>${p.power ? `${ord(p.power.rank)} sur ${p.power.of} dans la légion` : ""}</small></div>
-      <div class="stat"><span class="lbl">Dans ta classe</span><b>${p.powerInClass ? `${ord(p.powerInClass.rank)} / ${p.powerInClass.of}` : "—"}</b><small>${esc(classFr(p.cls))}</small></div>
+      <div class="stat"><span class="lbl">${T.cls}</span><b>${p.powerInClass ? `${ord(p.powerInClass.rank)} / ${p.powerInClass.of}` : "—"}</b><small>${esc(classFr(p.cls))}</small></div>
       <div class="stat"><span class="lbl">Niveau d'objet</span><b>${p.now?.gs ? fmt(p.now.gs) : "—"}</b><small>${p.gs ? `${ord(p.gs.rank)} sur ${p.gs.of}` : ""}</small></div>
       <div class="stat"><span class="lbl">Progression</span><b style="color:${gain > 0 ? "var(--teal)" : "var(--tx)"}">${gain == null ? "—" : `${gain > 0 ? "+" : ""}${gain} %`}</b><small>${first ? `de puissance depuis le ${new Date(first[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : ""}</small></div></div>`;
-    const bosses = (p.bosses || []).slice(0, 14).map((b) => `<div class="lrow" style="grid-template-columns:minmax(0,1.4fr) 130px 130px minmax(160px,.8fr)"><span class="nm"><b>${esc(b.bossName)}</b><small>${esc([b.dungeon, b.difficulty].filter(Boolean).join(" · "))} · ${b.kills} kill${b.kills > 1 ? "s" : ""}</small></span>
+    const bosses = (p.bosses || []).slice(0, 14).map((b) => `<div class="lrow bossRow" style="grid-template-columns:minmax(0,1.4fr) 130px 130px minmax(160px,.8fr)"><span class="nm"><b>${esc(b.bossName)}</b><small>${esc([b.dungeon, b.difficulty].filter(Boolean).join(" · "))} · ${b.kills} kill${b.kills > 1 ? "s" : ""}</small></span>
       <span class="v">${short(b.best)}/s<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">moy. ${short(b.avg)}/s</small></span>
       <span class="v" style="color:${b.rank === 1 ? "var(--gold)" : "var(--tx)"}">${b.rank === 1 ? "♛ 1er" : ord(b.rank)} / ${b.of}<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">${esc(classFr(b.classe))}</small></span>
-      <span>${b.top ? `<div class="bar"><i style="width:${b.pct}%"></i></div><small class="note">${b.pct} % de ${esc(b.top)}</small>` : `<span class="note" style="color:var(--gold)">meilleur de ta classe</span>`}</span></div>`).join("");
-    return `${tiles}<div class="chron"><h3>Ta courbe de la saison</h3>${lineChart(h)}</div>
-      <section class="ledger"><header><h3>Tes boss</h3><small>meilleur DPS et place dans ta classe</small></header>${bosses || `<div class="lrow"><span class="nm"><b>Pas encore de kill envoyé au site</b><small>Les combats de boss partent tout seuls au site quand le partage est activé.</small></span></div>`}</section>`;
+      <span>${b.top ? `<div class="bar"><i style="width:${b.pct}%"></i></div><small class="note">${b.pct} % de ${esc(b.top)}</small>` : `<span class="note" style="color:var(--gold)">${T.best}</span>`}</span></div>`).join("");
+    return `${tiles}<div class="chron"><h3>${T.curve}</h3>${lineChart(h)}</div>
+      <section class="ledger"><header><h3>${T.boss}</h3><small>${T.place}</small></header>${bosses || `<div class="lrow"><span class="nm"><b>Pas encore de kill envoyé au site</b><small>Les combats de boss partent tout seuls au site quand le partage est activé.</small></span></div>`}</section>`;
   }
   const LETTER_COL = { S: "var(--gold)", A: "var(--teal)", B: "#8fcf6a", C: "#e0a24f", D: "var(--red)" };
   function gearHtml(name) {
@@ -608,7 +609,7 @@
     const g = r.data;
     if (!g) return loadingBox(r, "de ton équipement (l'armurerie officielle peut prendre quelques secondes)");
     if (g.status !== "ok") return `<div class="card"><div class="empty"><b>Pas de note pour l'instant</b>${g.status === "noclass" ? "Pas encore de build de référence pour ta classe." : "L'armurerie officielle n'a pas encore été lue."}</div></div>`;
-    const slots = (g.slots || []).map((sl) => `<div class="lrow" style="grid-template-columns:40px minmax(0,1fr) 90px 160px 40px">${sl.icon ? `<img class="gIc" src="${esc(sl.icon)}" alt="">` : `<span class="ic">◇</span>`}
+    const slots = (g.slots || []).map((sl) => `<div class="lrow gearRow" style="grid-template-columns:40px minmax(0,1fr) 90px 160px 40px">${sl.icon ? `<img class="gIc" src="${esc(sl.icon)}" alt="">` : `<span class="ic">◇</span>`}
       <span class="nm"><b>${esc(sl.name || sl.slot)}</b><small>${esc(sl.group || sl.slot)}${(sl.missing || []).length ? ` · vise « ${esc(sl.missing[0].name)} »` : ""}</small></span>
       <span class="v" style="font-weight:500">+${sl.enchant || 0}${sl.maxEnchant ? `<small style="color:var(--sub);font-weight:400"> / +${sl.maxEnchant}</small>` : ""}</span>
       <span><div class="bar"><i style="width:${sl.score ?? 0}%;background:${LETTER_COL[sl.letter] || "var(--gold)"}"></i></div></span>
@@ -641,41 +642,62 @@
       <div class="rkGrid">${cards || `<div class="card"><div class="empty">Personne de ta classe sur ce boss.</div></div>`}</div>`);
   }
 
-  // ---------- Légion ----------
+  // ---------- Légion : membres, activité, fiche de chacun ----------
   const GRADE_ORDER = ["Brigadier général", "Commandant", "Officier d'élite", "Officier", "Soldat"];
-  function pageLegion() {
+  const LEG_SORTS = [["power", "Puissance"], ["gear", "Équipement"], ["dps", "Meilleur DPS"], ["last", "Dernier kill"], ["kills", "Kills (7 j)"], ["name", "Nom"]];
+  const nkey = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  const ago = (t, now) => { if (!t) return "jamais"; const m = Math.round((now - t) / 60000); return m < 60 ? `il y a ${Math.max(1, m)} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
+  function pageLegion(now) {
     const c = state.char;
     if (!state.roster && !state.rosterErr) readRoster();
+    const act = siteGet("activity").data?.members || {};
     const r = state.roster;
     const power = r?.power || {};
     const pw = (n) => power[n] ?? power[n.toLowerCase()] ?? null;
-    let list = r?.roster?.length ? r.roster : (r?.members || []).map((name) => ({ name, cls: "", grade: "" }));
+    const base = r?.roster?.length ? r.roster : (r?.members || []).map((name) => ({ name, cls: "", grade: "" }));
+    const rows = base.map((m) => { const a = act[nkey(m.name)] || {}; return { ...m, clsFr: classFr(m.cls), power: pw(m.name), a }; });
+    const online = rows.filter((m) => m.a.online).length;
+    const kills7 = rows.reduce((n, m) => n + (m.a.kills7 || 0), 0);
+    const L = state.leg || (state.leg = { sort: "power", cls: "", grade: "", online: false, sel: null, tab: "prog" });
     const q = state.lq.trim().toLowerCase();
-    const all = list.length;
-    if (q) list = list.filter((m) => `${m.name} ${m.cls} ${m.grade}`.toLowerCase().includes(q));
-    const me = (c?.name || "").trim().toLowerCase();
-    const byClass = {};
-    for (const m of r?.roster || []) if (m.cls) byClass[m.cls] = (byClass[m.cls] || 0) + 1;
-    const groups = new Map();
-    for (const m of [...list].sort((a, b) => (pw(b.name) || 0) - (pw(a.name) || 0))) {
-      const g = m.grade || "Membres";
-      if (!groups.has(g)) groups.set(g, []);
-      groups.get(g).push(m);
-    }
-    const order = [...groups.keys()].sort((a, b) => ((GRADE_ORDER.indexOf(a) + 1) || 99) - ((GRADE_ORDER.indexOf(b) + 1) || 99));
-    const rows = order.map((g) => `<div class="subHead gold" style="padding:0 16px">${esc(g)} <small>${groups.get(g).length}</small></div>${groups.get(g).map((m) => {
-      const cls = classFr(m.cls);
-      return `<div class="lrow${m.name.trim().toLowerCase() === me ? " meRow" : ""}" style="grid-template-columns:10px minmax(0,1fr) 150px 120px"><span class="cdot" style="--c:${CLASS_COLOR[cls] || "var(--mute)"}"></span><span class="nm"><b>${esc(m.name)}</b><small>${esc(cls || "classe inconnue")}</small></span><span class="v" style="font-weight:500">${pw(m.name) ? `${fmt(pw(m.name))}` : "—"}</span><span style="text-align:right"><button type="button" class="btn sm" data-url="${SITE}#joueur/${encodeURIComponent(m.name)}">fiche</button></span></div>`;
-    }).join("")}`).join("");
+    let list = rows.filter((m) => (!q || `${m.name} ${m.clsFr} ${m.grade}`.toLowerCase().includes(q)) && (!L.cls || m.clsFr === L.cls) && (!L.grade || m.grade === L.grade) && (!L.online || m.a.online));
+    const by = { power: (m) => -(m.power || 0), gear: (m) => -(m.a.gear ?? -1), dps: (m) => -(m.a.bestDps || 0), last: (m) => -(m.a.lastKill || 0), kills: (m) => -(m.a.kills7 || 0), name: () => 0 };
+    list.sort((x, y) => (y.a.online ? 1 : 0) - (x.a.online ? 1 : 0) || by[L.sort](x) - by[L.sort](y) || x.name.localeCompare(y.name, "fr"));
+    const me = nkey(c?.name);
+    const classes = [...new Set(rows.map((m) => m.clsFr).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+    const grades = [...new Set(rows.map((m) => m.grade).filter(Boolean))].sort((a, b) => ((GRADE_ORDER.indexOf(a) + 1) || 99) - ((GRADE_ORDER.indexOf(b) + 1) || 99));
+    const toolbar = `<div class="legBar">
+      <input class="search" id="hubLegionSearch" style="width:200px" placeholder="Chercher un membre" value="${esc(state.lq)}">
+      <label class="note">Trier <select data-leg-sort>${LEG_SORTS.map(([k, n]) => `<option value="${k}"${L.sort === k ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="note">Grade <select data-leg-grade><option value="">tous</option>${grades.map((g) => `<option${L.grade === g ? " selected" : ""}>${esc(g)}</option>`).join("")}</select></label>
+      <label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-leg-online${L.online ? " checked" : ""}>en ligne seulement</label></div>
+      <div class="chips2" style="margin:8px 0 12px"><button type="button" class="chipBtn${!L.cls ? " isOn" : ""}" data-leg-cls="">Toutes les classes<small>${rows.length}</small></button>${classes.map((k) => `<button type="button" class="chipBtn${L.cls === k ? " isOn" : ""}" data-leg-cls="${esc(k)}"><span class="cdot" style="--c:${CLASS_COLOR[k] || "var(--mute)"};display:inline-block;margin-right:6px"></span>${esc(k)}<small>${rows.filter((m) => m.clsFr === k).length}</small></button>`).join("")}</div>`;
+    const LC = { S: "var(--gold)", A: "var(--teal)", B: "#8fcf6a", C: "#e0a24f", D: "var(--red)" };
+    const table = `<section class="ledger" style="margin:0"><div class="legH"><span></span><span>Membre</span><span>Puissance</span><span>Équip.</span><span>Meilleur DPS</span><span>Kills 7 j</span><span>Dernier kill</span></div>
+      ${list.map((m) => `<div class="legR${nkey(m.name) === me ? " meRow" : ""}${L.sel === m.name ? " isOn" : ""}" data-leg-sel="${esc(m.name)}">
+        <span class="onl${m.a.online ? " on" : ""}" title="${m.a.online ? "meter lancé" : m.a.seen ? `meter vu ${ago(m.a.seen, now)}` : "pas de meter vu"}"></span>
+        <span class="nm"><b>${esc(m.name)}</b><small><span class="cdot" style="--c:${CLASS_COLOR[m.clsFr] || "var(--mute)"};display:inline-block;margin-right:5px"></span>${esc(m.clsFr || "classe inconnue")}${m.grade ? ` · ${esc(m.grade)}` : ""}</small></span>
+        <span>${m.power ? fmt(m.power) : "—"}</span>
+        <span style="color:${LC[m.a.gearLetter] || "var(--sub)"};font-weight:700">${m.a.gearLetter || "—"}</span>
+        <span>${m.a.bestDps ? `${short(m.a.bestDps)}/s` : "—"}</span>
+        <span>${m.a.kills7 || "—"}</span>
+        <span class="last">${m.a.lastKill ? `${ago(m.a.lastKill, now)}<small>${esc(m.a.lastBoss || "")}</small>` : "<small>aucun</small>"}</span></div>`).join("") || `<div class="lrow"><span class="nm"><b>Personne</b><small>Aucun membre ne correspond.</small></span></div>`}</section>`;
+    const side = L.sel ? memberPanel(L.sel, now) : `<div class="chron"><h3>La légion en un coup d'œil</h3>
+        <div class="stats2"><div><b style="color:var(--teal)">${online}</b><small>meter lancé</small></div><div><b>${rows.length}</b><small>membres</small></div><div><b>${kills7}</b><small>kills en 7 j</small></div></div>
+        <p class="note" style="margin:10px 0 0">Clique sur un membre pour voir sa fiche : sa puissance, sa courbe, ses boss et son équipement.</p></div>
+      <div class="chron"><h3>Ton profil</h3><b style="font-size:16px">${esc(c?.name || "Personnage inconnu")}</b><div class="note">${esc(classFr(c?.class || ""))}</div>
+        <div class="btns" style="margin-top:10px">${c?.name ? `<button type="button" class="btn gold" data-leg-sel="${esc(c.name)}">Ma fiche</button>` : ""}<button type="button" class="btn" data-url="${SITE}">Le site</button></div></div>`;
     const body = state.rosterErr && !r
       ? `<div class="card"><div class="empty"><b>Liste indisponible</b>Le site de la légion ne répond pas pour l'instant.<div class="btns" style="justify-content:center;margin-top:10px"><button type="button" class="btn" data-roster>Réessayer</button></div></div></div>`
       : !r ? `<div class="card"><div class="empty">Lecture de la liste de la légion…</div></div>`
-      : `<div class="camp"><section class="ledger"><header><h3>Les membres</h3><small>${all} dans La Chevrerie · triés par puissance</small><span class="grow"></span><input class="search" id="hubLegionSearch" style="width:220px" placeholder="Chercher un membre" value="${esc(state.lq)}"></header>${rows || `<div class="lrow"><span></span><span class="nm"><b>Personne</b></span></div>`}</section>
-        <div><div class="chron"><h3>Ton profil</h3><b style="font-size:17px">${esc(c?.name || "Personnage inconnu")}</b><div class="note">${esc(classFr(c?.class || ""))}</div>
-          <div class="btns" style="margin-top:10px"><button type="button" class="btn gold" data-url="${c?.name ? `${SITE}#joueur/${encodeURIComponent(c.name)}` : SITE}">Ma fiche sur le site</button><button type="button" class="btn" data-url="${SITE}">Le site</button></div></div>
-          ${Object.keys(byClass).length ? `<div class="chron"><h3>Les classes</h3>${Object.entries(byClass).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div style="display:flex;justify-content:space-between;padding:3px 0"><span><span class="cdot" style="--c:${CLASS_COLOR[k] || "var(--mute)"};display:inline-block;margin-right:8px"></span>${esc(k)}</span><b>${n}</b></div>`).join("")}</div>` : ""}
-          <div class="chron"><h3>Le partage</h3><p class="note" style="margin:0">Les combats de boss, de donjon et de Cauchemar sont envoyés au site pour tous les membres présents dans le groupe.</p></div></div></div>`;
-    return page("", "La légion", "Les membres de La Chevrerie, repris du site.", body);
+      : `${toolbar}<div class="camp" style="grid-template-columns:minmax(0,1fr) 380px">${table}<div>${side}</div></div>`;
+    return page("", "La légion", `${rows.length} membres dans La Chevrerie${online ? ` · ${online} avec le meter lancé` : ""}.`, body);
+  }
+  function memberPanel(name, now) {
+    const L = state.leg;
+    const seg = `<div class="seg">${[["prog", "Progression"], ["gear", "Équipement"]].map(([k, n]) => `<button type="button" data-leg-tab="${k}" class="${L.tab === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
+    return `<div class="chron memberPanel"><h3>${esc(name)} <a data-leg-sel="">fermer ✕</a></h3><div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">${seg}<span class="grow"></span><button type="button" class="btn sm" data-url="${SITE}#joueur/${encodeURIComponent(name)}">site</button></div>
+      <div class="mp">${L.tab === "gear" ? gearHtml(name) : progHtml(name, now, nkey(name) !== nkey(myName()))}</div></div>`;
   }
 
   // ---------- Réglages ----------
@@ -729,9 +751,13 @@
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-fiche],[data-rk],[data-rk-mine],[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
+    const t = e.target.closest("[data-leg-sel],[data-leg-cls],[data-leg-online],[data-leg-tab],[data-fiche],[data-rk],[data-rk-mine],[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
     if (!t) return;
     const d = t.dataset;
+    if ("legSel" in d) { state.leg.sel = d.legSel && d.legSel !== state.leg.sel ? d.legSel : null; render(); return; }
+    if ("legCls" in d) { state.leg.cls = d.legCls; render(); return; }
+    if ("legOnline" in d) { state.leg.online = t.checked; render(); return; }
+    if (d.legTab) { state.leg.tab = d.legTab; render(); return; }
     if (d.fiche) { state.ficheTab = d.fiche; render(); return; }
     if (d.rk) { state.rkBoss = d.rk; render(); return; }
     if ("rkMine" in d) { state.rkMine = t.checked; render(); return; }
@@ -754,6 +780,11 @@
       invoke("a2d_pane_show", { tab: d.pane, on: true }).catch(() => {});
     } else if (d.set) { state.setTab = d.set; render(); }
     else if (d.check) { toggleCheck(d.check); render(); }
+  });
+  document.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.matches("[data-leg-sort]")) { state.leg.sort = t.value; render(); }
+    else if (t.matches("[data-leg-grade]")) { state.leg.grade = t.value; render(); }
   });
   document.addEventListener("input", (e) => {
     if (e.target.id === "hubSearch") { state.q = e.target.value; render(); }

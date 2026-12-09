@@ -285,3 +285,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rkRow .rkBar { height: 5px; background: rgba(255,255,255,.07); border-radius: 3px; overflow: hidden; } .rkRow .rkBar i { display: block; height: 100%; background: var(--c); }
 .rkRow .v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rkRow.me { background: var(--goldBg); margin: 0 -8px; padding: 5px 8px; border-radius: 6px; } .rkRow.me .nm { color: var(--gold2); font-weight: 600; }
+
+/* Légion */
+.legBar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.legBar select { background: var(--panel2); color: var(--tx); border: 1px solid var(--line2); border-radius: 7px; padding: 5px 8px; font: inherit; margin-left: 6px; }
+.legH, .legR { display: grid; grid-template-columns: 14px minmax(0,1.6fr) 90px 56px 100px 70px minmax(0,1fr); gap: 10px; align-items: center; padding: 8px 14px; }
+.legH { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--sub); border-bottom: 1px solid var(--line); }
+.legH span:nth-child(n+3), .legR > span:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.legR { border-top: 1px solid var(--line); cursor: pointer; font-size: 13.5px; }
+.legR:first-of-type { border-top: 0; } .legR:hover { background: rgba(255,255,255,.03); } .legR.isOn { background: var(--goldBg); box-shadow: inset 2px 0 0 var(--gold); }
+.legR .nm b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .legR .nm small { color: var(--sub); font-size: 11.5px; }
+.legR .last small { display: block; color: var(--sub); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.legR.meRow .nm b { color: var(--gold2); }
+.onl { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.12); }
+.onl.on { background: var(--teal); box-shadow: 0 0 0 3px rgba(70,194,155,.18); }
+.stats2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.stats2 b { display: block; font-size: 24px; } .stats2 small { color: var(--sub); font-size: 12px; }
+.memberPanel .mp .stats4 { grid-template-columns: 1fr 1fr; }
+.memberPanel .mp .camp { grid-template-columns: 1fr !important; }
+.memberPanel .mp .bossRow { grid-template-columns: minmax(0,1fr) 84px 76px !important; padding: 8px 10px; }
+.memberPanel .mp .bossRow > span:nth-child(4) { display: none; }
+.memberPanel .mp .gearRow { grid-template-columns: 30px minmax(0,1fr) 56px 50px 22px !important; gap: 8px; padding: 8px 10px; }
+.memberPanel .mp .gIc { width: 28px; height: 28px; }
+.memberPanel .mp .ledger, .memberPanel .mp .chron { margin: 0 0 10px; }
+.memberPanel .mp .ledger > header { padding: 8px 10px 4px; }
