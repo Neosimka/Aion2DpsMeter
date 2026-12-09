@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.58",
+      "date": "2026-12-09",
+      "notes": {
+        "fr": "**Chroniques**\n- Le détail du groupe affiche les vrais pseudos au lieu de « Pt**e » : ceux retrouvés à la fin du combat, dans ton groupe ou dans la liste de la légion.",
+        "en": "**Chroniques**\n- Le détail du groupe affiche les vrais pseudos au lieu de « Pt**e » : ceux retrouvés à la fin du combat, dans ton groupe ou dans la liste de la légion."
+      }
+    },
+    {
       "version": "2.1.57",
       "date": "2026-12-09",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Style Campement**\n- Nouveau style d'overlay « Campement » : cuir brun et or, comme la fenêtre La Chevrerie (Réglages → Apparence → Style).\n\n**Corrigé**\n- L'onglet Butin (timer de farm) se charge de nouveau : il était cassé depuis la 2.1.50.",
         "en": "**Style Campement**\n- Nouveau style d'overlay « Campement » : cuir brun et or, comme la fenêtre La Chevrerie (Réglages → Apparence → Style).\n\n**Corrigé**\n- L'onglet Butin (timer de farm) se charge de nouveau : il était cassé depuis la 2.1.50."
-      }
-    },
-    {
-      "version": "2.1.52",
-      "date": "2026-12-08",
-      "notes": {
-        "fr": "**Fenêtre La Chevrerie**\n- **Chroniques** : le détail du groupe pour chaque combat (dégâts, DPS, part, critiques, soins, morts).\n- **Légion** : les membres de La Chevrerie repris du site, par grade et par puissance, avec leur fiche.\n- Les classes s'affichent en français partout (plus de noms coréens).\n- **Horloge** beaucoup plus fluide.",
-        "en": "**Fenêtre La Chevrerie**\n- **Chroniques** : le détail du groupe pour chaque combat (dégâts, DPS, part, critiques, soins, morts).\n- **Légion** : les membres de La Chevrerie repris du site, par grade et par puissance, avec leur fiche.\n- Les classes s'affichent en français partout (plus de noms coréens).\n- **Horloge** beaucoup plus fluide."
       }
     }
   ]
