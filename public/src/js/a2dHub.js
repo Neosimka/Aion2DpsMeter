@@ -55,7 +55,7 @@
   const dur = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
   // ---------- données ----------
-  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "", news: null, newsErr: false, roadmap: null, gz: "update", hideRestrict: true, openArt: null, market: null, items: {}, site: {}, farmMap: null, mapId: null, petGenus: "", ficheTab: "prog", rkBoss: null, rkMine: false };
+  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "", news: null, newsErr: false, roadmap: null, gz: "update", hideRestrict: true, openArt: null, market: null, items: {}, site: {}, farmMap: null, mapId: null, petGenus: "", farmNpc: null, farmZoom: 1, ficheTab: "prog", rkBoss: null, rkMine: false };
 
   async function readChar() {
     try {
@@ -280,6 +280,32 @@
     }
     return [...maps.values()].sort((a, b) => b.pets.size - a.pets.size);
   }
+  // La carte elle-même : l'image de la zone et les points d'apparition des monstres qui
+  // donnent une âme qui te manque, de la couleur de la famille du familier.
+  function farmMapSvg(cur) {
+    const info = window.A2D_PET_MAPS?.[cur.id];
+    const spawns = window.A2D_PET_SPAWNS?.[cur.id];
+    if (!info || !spawns) return `<div class="fmapNone note">Pas encore d'image pour cette carte.</div>`;
+    const [minX, minY, maxX, maxY] = info.bounds;
+    const sx = info.w / (maxX - minX), sy = info.h / (maxY - minY);
+    const colOf = (pid) => (GENUS.find((x) => x[0] === PETS.pets[pid]?.genus) || [0, 0, "#aaa"])[2];
+    const dots = [];
+    const r = Math.max(5, info.w / 300);
+    for (const z of cur.zones.values()) for (const m of z.mobs.values()) {
+      const pts = spawns[m.npc];
+      if (!pts) continue;
+      const best = [...m.pets].sort((a, b) => a.miss - b.miss)[0];
+      const col = colOf(best.pid);
+      const on = state.farmNpc == null || state.farmNpc === m.npc;
+      const title = `${m.name} (niv. ${m.level}) : ${m.pets.map((p) => `${petName(p.pid)} ${p.pts}/${p.need}`).join(", ")}`;
+      let g = "";
+      for (let i = 0; i + 1 < pts.length; i += 2) g += `<circle cx="${((pts[i] * 100 - minX) * sx).toFixed(1)}" cy="${((pts[i + 1] * 100 - minY) * sy).toFixed(1)}" r="${r}"/>`;
+      dots.push(`<g class="sp${on ? "" : " off"}${state.farmNpc === m.npc ? " sel" : ""}" fill="${col}" data-npc="${m.npc}"><title>${esc(title)}</title>${g}</g>`);
+    }
+    const z = state.farmZoom;
+    return `<div class="fmapBox"><div class="fmapWrap"><div class="fmap" style="width:${(100 * z).toFixed(0)}%"><img src="/src/assets/petmaps/${cur.id}.webp" alt="" draggable="false"><svg viewBox="0 0 ${info.w} ${info.h}" preserveAspectRatio="none">${dots.join("")}</svg></div></div>
+      <div class="fzoom"><button type="button" data-fzoom="1" aria-label="Zoomer">+</button><button type="button" data-fzoom="-1" aria-label="Dézoomer">−</button></div></div>`;
+  }
   function farmHtml() {
     const maps = farmData();
     if (!maps.length) return "";
@@ -290,10 +316,41 @@
     const genusChips = `<button type="button" class="chipBtn${!state.petGenus ? " isOn" : ""}" data-pgenus="">Toutes</button>${GENUS.map(([g, n, col]) => `<button type="button" class="chipBtn${state.petGenus === g ? " isOn" : ""}" data-pgenus="${g}"><span class="cdot" style="--c:${col};display:inline-block;margin-right:6px"></span>${n}</button>`).join("")}`;
     return `<div class="chron farm"><h3>La carte de farm <small class="note">${cur.pets.size} familier${cur.pets.size > 1 ? "s" : ""} à farmer · ${fmt(cur.spawns)} points d'apparition</small></h3>
       <div class="farmBar"><label class="note">Carte <select data-farm-map>${maps.map((m) => `<option value="${m.id}"${m.id === cur.id ? " selected" : ""}>${esc(m.name)}${m.id === state.mapId ? " (tu es ici)" : ""} · ${m.pets.size}</option>`).join("")}</select></label><div class="chips2">${genusChips}</div></div>
-      <div class="zones">${zones.map((z) => `<div class="zone"><div class="zh"><b>${esc(z.name)}</b><small>${z.tp ? `TP ${esc(z.tp)} · ` : ""}${fmt(z.spawns)} points</small></div>
+      <div class="fgrid">${farmMapSvg(cur)}<div class="fside"><div class="lbl" style="margin-bottom:6px">Les plus proches du niveau suivant ici</div>${farmNear(cur)}</div></div>
+      <details class="fzones"><summary>Zone par zone (${zones.length})</summary><div class="zones">${zones.map((z) => `<div class="zone"><div class="zh"><b>${esc(z.name)}</b><small>${z.tp ? `TP ${esc(z.tp)} · ` : ""}${fmt(z.spawns)} points</small></div>
         ${[...z.mobs.values()].sort((a, b) => b.spawns - a.spawns).map((m) => `<div class="mob"><span class="ml">${esc(m.name)} <small>niv. ${m.level} · ${m.spawns} pts</small></span>
-          ${m.pets.map((p) => `<div class="mp2">${petIco(p.pid)}<span class="mn"><b style="color:${colOf(p.pid)}">${esc(petName(p.pid))}</b><small>${p.l === 0 ? "pas obtenu" : `niveau ${p.l}`} · ${esc(p.chance || "")}</small></span><span class="ms">${p.pts}/${p.need}<div class="bar"><i style="width:${Math.min(100, (p.pts / p.need) * 100).toFixed(0)}%;background:${colOf(p.pid)}"></i></div></span></div>`).join("")}</div>`).join("")}</div>`).join("")}</div>
-      <p class="note" style="margin:10px 0 0">Les zones et leurs points d'apparition viennent des données de familiers du meter. Le radar (monstres à âme autour de toi) reste dans l'onglet Familiers du meter, détachable par-dessus le jeu.</p></div>`;
+          ${m.pets.map((p) => `<div class="mp2">${petIco(p.pid)}<span class="mn"><b style="color:${colOf(p.pid)}">${esc(petName(p.pid))}</b><small>${p.l === 0 ? "pas obtenu" : `niveau ${p.l}`} · ${esc(p.chance || "")}</small></span><span class="ms">${p.pts}/${p.need}<div class="bar"><i style="width:${Math.min(100, (p.pts / p.need) * 100).toFixed(0)}%;background:${colOf(p.pid)}"></i></div></span></div>`).join("")}</div>`).join("")}</div>`).join("")}</div></details>
+      <p class="note" style="margin:10px 0 0">Carte et points d'apparition : A2Tools-Plugins (taengu), d'après la carte d'aion2timers.com. Clique un monstre à droite pour ne voir que ses points. Le radar (monstres à âme autour de toi) reste dans l'onglet Familiers du meter, détachable par-dessus le jeu.</p></div>`;
+  }
+
+  // Recentre la carte sur les points du monstre choisi (ou garde le centre au zoom).
+  function centerFarm() {
+    const wrap = $(".fmapWrap"), svg = wrap?.querySelector("svg");
+    if (!wrap || !svg) return;
+    const sel = svg.querySelectorAll(".sp.sel circle");
+    let cx = 0.5, cy = 0.5;
+    if (sel.length) {
+      const vb = svg.viewBox.baseVal;
+      let x = 0, y = 0;
+      for (const c of sel) { x += c.cx.baseVal.value; y += c.cy.baseVal.value; }
+      cx = x / sel.length / vb.width; cy = y / sel.length / vb.height;
+    }
+    const map = wrap.querySelector(".fmap");
+    wrap.scrollLeft = cx * map.offsetWidth - wrap.clientWidth / 2;
+    wrap.scrollTop = cy * map.offsetHeight - wrap.clientHeight / 2;
+  }
+  function farmNear(cur) {
+    const best = new Map();
+    for (const z of cur.zones.values()) for (const m of z.mobs.values()) for (const p of m.pets) {
+      const k = p.pid;
+      const prev = best.get(k);
+      if (!prev || m.spawns > prev.m.spawns) best.set(k, { p, m, z });
+    }
+    const colOf = (pid) => (GENUS.find((x) => x[0] === PETS.pets[pid]?.genus) || [0, 0, "#aaa"])[2];
+    return [...best.values()].sort((a, b) => a.p.miss - b.p.miss).slice(0, 40).map(({ p, m, z }) => `<div class="fnear${state.farmNpc === m.npc ? " isOn" : ""}" data-fnpc="${m.npc}">
+      <b style="color:${colOf(p.pid)}">${esc(petName(p.pid))}</b> <small>${p.l === 0 ? "pas obtenu" : `niveau ${p.l}`}</small>
+      <small class="d">${p.pts}/${p.need} âmes · ${esc(m.name)} · ${m.spawns} points</small><small class="d">${esc(z.name)}${z.tp ? ` · TP ${esc(z.tp)}` : ""}</small>
+      <div class="bar"><i style="width:${Math.min(100, (p.pts / p.need) * 100).toFixed(0)}%;background:${colOf(p.pid)}"></i></div></div>`).join("");
   }
 
   // ---------- rendu commun ----------
@@ -782,6 +839,7 @@
     const focus = document.activeElement?.id;
     const html = (PAGES[state.page] || pageAccueil)(now);
     if (html !== lastHtml) { main.innerHTML = html; lastHtml = html; }
+    if (state.farmCenter) { state.farmCenter = false; requestAnimationFrame(centerFarm); }
     main.scrollTop = keepScroll;
     if (focus === "hubSearch" || focus === "hubLegionSearch") { const s = $(`#${focus}`); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
     for (const b of document.querySelectorAll(".sideNav button")) b.classList.toggle("isOn", b.dataset.page === state.page);
@@ -808,9 +866,11 @@
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-pgenus],[data-leg-sel],[data-leg-cls],[data-leg-online],[data-leg-tab],[data-fiche],[data-rk],[data-rk-mine],[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
+    const t = e.target.closest("[data-fnpc],[data-fzoom],[data-pgenus],[data-leg-sel],[data-leg-cls],[data-leg-online],[data-leg-tab],[data-fiche],[data-rk],[data-rk-mine],[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
     if (!t) return;
     const d = t.dataset;
+    if (d.fnpc) { const n = Number(d.fnpc); state.farmNpc = state.farmNpc === n ? null : n; if (state.farmNpc && state.farmZoom < 2.25) state.farmZoom = 2.25; state.farmCenter = true; render(); return; }
+    if (d.fzoom) { state.farmZoom = Math.max(1, Math.min(4, state.farmZoom * (d.fzoom === "1" ? 1.5 : 1 / 1.5))); state.farmCenter = true; render(); return; }
     if ("pgenus" in d) { state.petGenus = d.pgenus; render(); return; }
     if ("legSel" in d) { state.leg.sel = d.legSel && d.legSel !== state.leg.sel ? d.legSel : null; render(); return; }
     if ("legCls" in d) { state.leg.cls = d.legCls; render(); return; }
@@ -841,7 +901,7 @@
   });
   document.addEventListener("change", (e) => {
     const t = e.target;
-    if (t.matches("[data-farm-map]")) { state.farmMap = Number(t.value); render(); return; }
+    if (t.matches("[data-farm-map]")) { state.farmMap = Number(t.value); state.farmNpc = null; state.farmZoom = 1; render(); return; }
     if (t.matches("[data-rk-dungeon]")) { state.rkDungeon = t.value; state.rkBoss = null; render(); return; }
     if (t.matches("[data-leg-sort]")) { state.leg.sort = t.value; render(); }
     else if (t.matches("[data-leg-grade]")) { state.leg.grade = t.value; render(); }

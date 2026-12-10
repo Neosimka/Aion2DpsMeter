@@ -325,3 +325,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mp2 img { width: 26px; height: 26px; border-radius: 5px; background: #0e0c09; }
 .mp2 .mn b { display: block; font-weight: 500; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mp2 .mn small { color: var(--sub); font-size: 11px; }
 .mp2 .ms { font-size: 11.5px; text-align: right; color: var(--sub); } .mp2 .ms .bar { height: 4px; margin-top: 2px; }
+.fgrid { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 12px; }
+.fmapWrap { position: relative; height: 640px; overflow: auto; border: 1px solid var(--line2); border-radius: 10px; background: #0b0a08; }
+.fmap { position: relative; min-width: 100%; }
+.fmap img { display: block; width: 100%; height: auto; user-select: none; }
+.fmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fmap .sp circle { stroke: rgba(0,0,0,.7); stroke-width: 1.5; }
+.fmap .sp.off { opacity: .15; } .fmap .sp.sel circle { stroke: #fff; stroke-width: 2.5; }
+.fmapBox { position: relative; min-width: 0; }
+.fzoom { position: absolute; top: 10px; right: 10px; display: grid; gap: 4px; z-index: 2; }
+.fzoom button { width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--line2); background: rgba(19,17,14,.9); color: var(--gold2); font-size: 17px; }
+.fmapNone { height: 200px; display: grid; place-items: center; border: 1px dashed var(--line2); border-radius: 10px; }
+.fside { max-height: 640px; overflow-y: auto; padding-right: 4px; }
+.fnear { padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; cursor: pointer; }
+.fnear:hover { border-color: var(--line2); } .fnear.isOn { border-color: var(--gold); background: var(--goldBg); }
+.fnear b { font-weight: 600; font-size: 13px; } .fnear small { color: var(--sub); font-size: 11.5px; } .fnear .d { display: block; }
+.fnear .bar { height: 4px; margin-top: 4px; }
+.fzones { margin-top: 12px; } .fzones summary { cursor: pointer; color: var(--gold); font-size: 13px; margin-bottom: 10px; }
