@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.59",
+      "date": "2026-12-10",
+      "notes": {
+        "fr": "**Fenêtre La Chevrerie**\n- La **Routine** est maintenant sur le **Campement** : ce qui déborde, chaque jour, chaque semaine et les réserves sur une seule page.\n- **Classement** : tous les boss, rangés par donjon et difficulté (Ludra, Ketu, Réacteur… et les boss de terrain).\n- **Ménagerie** : la carte de farm, zone par zone, avec les monstres qui donnent les âmes qui te manquent, leurs points d'apparition et le téléporteur, sur la carte où tu te trouves.",
+        "en": "**Fenêtre La Chevrerie**\n- La **Routine** est maintenant sur le **Campement** : ce qui déborde, chaque jour, chaque semaine et les réserves sur une seule page.\n- **Classement** : tous les boss, rangés par donjon et difficulté (Ludra, Ketu, Réacteur… et les boss de terrain).\n- **Ménagerie** : la carte de farm, zone par zone, avec les monstres qui donnent les âmes qui te manquent, leurs points d'apparition et le téléporteur, sur la carte où tu te trouves."
+      }
+    },
+    {
       "version": "2.1.58",
       "date": "2026-12-09",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Campement par défaut**\n- Le style Campement (cuir brun et or, comme la fenêtre La Chevrerie) devient le style par défaut de l'overlay.\n- Si tu avais choisi un autre style, tu le gardes. Blason reste disponible dans Réglages → Apparence → Style.",
         "en": "**Campement par défaut**\n- Le style Campement (cuir brun et or, comme la fenêtre La Chevrerie) devient le style par défaut de l'overlay.\n- Si tu avais choisi un autre style, tu le gardes. Blason reste disponible dans Réglages → Apparence → Style."
-      }
-    },
-    {
-      "version": "2.1.53",
-      "date": "2026-12-08",
-      "notes": {
-        "fr": "**Style Campement**\n- Nouveau style d'overlay « Campement » : cuir brun et or, comme la fenêtre La Chevrerie (Réglages → Apparence → Style).\n\n**Corrigé**\n- L'onglet Butin (timer de farm) se charge de nouveau : il était cassé depuis la 2.1.50.",
-        "en": "**Style Campement**\n- Nouveau style d'overlay « Campement » : cuir brun et or, comme la fenêtre La Chevrerie (Réglages → Apparence → Style).\n\n**Corrigé**\n- L'onglet Butin (timer de farm) se charge de nouveau : il était cassé depuis la 2.1.50."
       }
     }
   ]
