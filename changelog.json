@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.60",
+      "date": "2026-12-10",
+      "notes": {
+        "fr": "**Ménagerie : la carte de farm**\n- L'image de la zone avec les points d'apparition des monstres qui donnent les âmes qui te manquent, colorés par famille.\n- À droite, les familiers les plus proches du niveau suivant ; un clic zoome sur les points de son monstre.\n- Verteron, Altgard et Reshanta inférieur. Carte et points : A2Tools-Plugins (taengu), d'après aion2timers.com.",
+        "en": "**Ménagerie : la carte de farm**\n- L'image de la zone avec les points d'apparition des monstres qui donnent les âmes qui te manquent, colorés par famille.\n- À droite, les familiers les plus proches du niveau suivant ; un clic zoome sur les points de son monstre.\n- Verteron, Altgard et Reshanta inférieur. Carte et points : A2Tools-Plugins (taengu), d'après aion2timers.com."
+      }
+    },
+    {
       "version": "2.1.59",
       "date": "2026-12-10",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**La Gazette**\n- Nouvelle page dans la fenêtre La Chevrerie : les notes de version et annonces officielles d'AION 2, en français, avec un résumé de chaque article et le lien vers l'original.\n- **Feuille de route** de la saison 2, étape par étape (passé, en ce moment, dans X jours), tenue à jour par la légion.\n- Une pastille signale les nouveaux articles, et la dernière nouvelle s'affiche au Campement.",
         "en": "**La Gazette**\n- Nouvelle page dans la fenêtre La Chevrerie : les notes de version et annonces officielles d'AION 2, en français, avec un résumé de chaque article et le lien vers l'original.\n- **Feuille de route** de la saison 2, étape par étape (passé, en ce moment, dans X jours), tenue à jour par la légion.\n- Une pastille signale les nouveaux articles, et la dernière nouvelle s'affiche au Campement."
-      }
-    },
-    {
-      "version": "2.1.54",
-      "date": "2026-12-09",
-      "notes": {
-        "fr": "**Campement par défaut**\n- Le style Campement (cuir brun et or, comme la fenêtre La Chevrerie) devient le style par défaut de l'overlay.\n- Si tu avais choisi un autre style, tu le gardes. Blason reste disponible dans Réglages → Apparence → Style.",
-        "en": "**Campement par défaut**\n- Le style Campement (cuir brun et or, comme la fenêtre La Chevrerie) devient le style par défaut de l'overlay.\n- Si tu avais choisi un autre style, tu le gardes. Blason reste disponible dans Réglages → Apparence → Style."
       }
     }
   ]
