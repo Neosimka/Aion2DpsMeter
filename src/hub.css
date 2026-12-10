@@ -309,3 +309,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .memberPanel .mp .gIc { width: 28px; height: 28px; }
 .memberPanel .mp .ledger, .memberPanel .mp .chron { margin: 0 0 10px; }
 .memberPanel .mp .ledger > header { padding: 8px 10px 4px; }
+.rkPick select { background: var(--panel2); color: var(--tx); border: 1px solid var(--line2); border-radius: 7px; padding: 6px 10px; font: inherit; margin-left: 8px; min-width: 320px; }
+
+/* Carte de farm */
+.farm { margin-bottom: 14px; }
+.farmBar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.farmBar select { background: var(--panel2); color: var(--tx); border: 1px solid var(--line2); border-radius: 7px; padding: 6px 10px; font: inherit; margin-left: 8px; min-width: 260px; }
+.zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; max-height: 620px; overflow-y: auto; padding-right: 4px; }
+.zone { border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.02); padding: 10px 12px; align-self: start; }
+.zone .zh { margin-bottom: 6px; }
+.zone .zh b { display: block; font-family: var(--serif); font-size: 17px; color: var(--gold2); line-height: 1.15; } .zone .zh small { color: var(--sub); font-size: 11.5px; }
+.mob { border-top: 1px solid var(--line); padding: 6px 0; }
+.mob .ml { display: block; font-size: 13px; margin-bottom: 4px; } .mob .ml small { color: var(--sub); }
+.mp2 { display: grid; grid-template-columns: 26px minmax(0,1fr) 70px; gap: 8px; align-items: center; padding: 2px 0; }
+.mp2 img { width: 26px; height: 26px; border-radius: 5px; background: #0e0c09; }
+.mp2 .mn b { display: block; font-weight: 500; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mp2 .mn small { color: var(--sub); font-size: 11px; }
+.mp2 .ms { font-size: 11.5px; text-align: right; color: var(--sub); } .mp2 .ms .bar { height: 4px; margin-top: 2px; }

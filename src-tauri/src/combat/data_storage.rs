@@ -2930,6 +2930,11 @@ impl DataStorage {
 
     /// A zone load named the map it loads (`21 36`). The map, once known, is
     /// what says where the player is; see `dungeon_of_map`.
+    /// La carte où se trouve le personnage (dernier chargement vu).
+    pub fn current_map_id(&self) -> Option<i32> {
+        self.inner.read().current_map_id
+    }
+
     pub fn note_map_load(&self, map_id: i32) {
         crate::a2d_nearby::clear();
         let mut inner = self.inner.write();

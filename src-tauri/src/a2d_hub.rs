@@ -128,3 +128,9 @@ pub fn a2d_black_market(state: tauri::State<'_, AppState>) -> serde_json::Value 
     }
     serde_json::json!({ "now": now, "tabs": tabs })
 }
+
+/// La carte où se trouve le personnage, pour ouvrir la carte de farm sur la bonne zone.
+#[tauri::command]
+pub fn a2d_hub_where(state: tauri::State<'_, AppState>) -> serde_json::Value {
+    serde_json::json!({ "mapId": state.data_storage.current_map_id() })
+}

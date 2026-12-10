@@ -55,7 +55,7 @@
   const dur = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
   // ---------- données ----------
-  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "", news: null, newsErr: false, roadmap: null, gz: "update", hideRestrict: true, openArt: null, market: null, items: {}, site: {}, ficheTab: "prog", rkBoss: null, rkMine: false };
+  const state = { char: null, charAt: 0, fights: null, pets: null, feed: null, version: "", page: "accueil", sel: null, filter: "donjons", q: "", agenda: "all", setTab: "general", full: {}, roster: null, rosterErr: false, lq: "", news: null, newsErr: false, roadmap: null, gz: "update", hideRestrict: true, openArt: null, market: null, items: {}, site: {}, farmMap: null, mapId: null, petGenus: "", ficheTab: "prog", rkBoss: null, rkMine: false };
 
   async function readChar() {
     try {
@@ -92,6 +92,7 @@
       .catch((e) => { state.site[key] = { ...(cur || {}), error: String(e || "le site ne répond pas"), at: Date.now() }; render(); });
     return state.site[key];
   }
+  async function readWhere() { try { state.mapId = (await invoke("a2d_hub_where"))?.mapId ?? null; } catch {} }
   async function readMarket() {
     try { state.market = await invoke("a2d_black_market"); } catch {}
     for (const t of state.market?.tabs || []) for (const g of t.goods || []) itemName(g.itemId);
@@ -257,6 +258,44 @@
       }).join("")}</div></div>`).join("");
   }
 
+  // ---------- Carte de farm : par carte puis par zone, les monstres qui donnent les âmes qui te manquent ----------
+  function farmData() {
+    const maps = new Map();
+    for (const [pid, p] of Object.entries(PETS.pets)) {
+      const l = petLevel(pid);
+      if (petsKnown() && l >= 3) continue;
+      if (state.petGenus && p.genus !== state.petGenus) continue;
+      const need = NEEDED[Math.min(l, 2)], pts = petPoints(pid);
+      for (const dr of p.drops || []) {
+        if (!dr.mapId || dr.mapId >= 600000) continue; // les donjons ne se farment pas en zone
+        if (!maps.has(dr.mapId)) maps.set(dr.mapId, { id: dr.mapId, name: dr.map, spawns: 0, pets: new Set(), zones: new Map() });
+        const m = maps.get(dr.mapId);
+        const zk = dr.zone || dr.region || "Zone inconnue";
+        if (!m.zones.has(zk)) m.zones.set(zk, { name: zk, tp: dr.tp || "", spawns: 0, mobs: new Map() });
+        const z = m.zones.get(zk);
+        if (!z.mobs.has(dr.npc)) { z.mobs.set(dr.npc, { npc: dr.npc, name: dr.name, level: dr.level, spawns: dr.spawns || 0, pets: [] }); z.spawns += dr.spawns || 0; m.spawns += dr.spawns || 0; }
+        z.mobs.get(dr.npc).pets.push({ pid, l, pts, need, miss: Math.max(0, need - pts), chance: dr.chance });
+        m.pets.add(pid);
+      }
+    }
+    return [...maps.values()].sort((a, b) => b.pets.size - a.pets.size);
+  }
+  function farmHtml() {
+    const maps = farmData();
+    if (!maps.length) return "";
+    const here = maps.find((m) => m.id === state.mapId);
+    const cur = maps.find((m) => m.id === state.farmMap) || here || maps[0];
+    const zones = [...cur.zones.values()].sort((a, b) => b.spawns - a.spawns);
+    const colOf = (pid) => (GENUS.find((x) => x[0] === PETS.pets[pid]?.genus) || [0, 0, "#aaa"])[2];
+    const genusChips = `<button type="button" class="chipBtn${!state.petGenus ? " isOn" : ""}" data-pgenus="">Toutes</button>${GENUS.map(([g, n, col]) => `<button type="button" class="chipBtn${state.petGenus === g ? " isOn" : ""}" data-pgenus="${g}"><span class="cdot" style="--c:${col};display:inline-block;margin-right:6px"></span>${n}</button>`).join("")}`;
+    return `<div class="chron farm"><h3>La carte de farm <small class="note">${cur.pets.size} familier${cur.pets.size > 1 ? "s" : ""} à farmer · ${fmt(cur.spawns)} points d'apparition</small></h3>
+      <div class="farmBar"><label class="note">Carte <select data-farm-map>${maps.map((m) => `<option value="${m.id}"${m.id === cur.id ? " selected" : ""}>${esc(m.name)}${m.id === state.mapId ? " (tu es ici)" : ""} · ${m.pets.size}</option>`).join("")}</select></label><div class="chips2">${genusChips}</div></div>
+      <div class="zones">${zones.map((z) => `<div class="zone"><div class="zh"><b>${esc(z.name)}</b><small>${z.tp ? `TP ${esc(z.tp)} · ` : ""}${fmt(z.spawns)} points</small></div>
+        ${[...z.mobs.values()].sort((a, b) => b.spawns - a.spawns).map((m) => `<div class="mob"><span class="ml">${esc(m.name)} <small>niv. ${m.level} · ${m.spawns} pts</small></span>
+          ${m.pets.map((p) => `<div class="mp2">${petIco(p.pid)}<span class="mn"><b style="color:${colOf(p.pid)}">${esc(petName(p.pid))}</b><small>${p.l === 0 ? "pas obtenu" : `niveau ${p.l}`} · ${esc(p.chance || "")}</small></span><span class="ms">${p.pts}/${p.need}<div class="bar"><i style="width:${Math.min(100, (p.pts / p.need) * 100).toFixed(0)}%;background:${colOf(p.pid)}"></i></div></span></div>`).join("")}</div>`).join("")}</div>`).join("")}</div>
+      <p class="note" style="margin:10px 0 0">Les zones et leurs points d'apparition viennent des données de familiers du meter. Le radar (monstres à âme autour de toi) reste dans l'onglet Familiers du meter, détachable par-dessus le jeu.</p></div>`;
+  }
+
   // ---------- rendu commun ----------
   const tile = (x, cls) => `<div class="tile ${cls}">
       <div class="top"><span class="name"><span class="ic">${x.ic}</span><span>${esc(x.name)}<br><span class="pill ${x.per === "quotidien" ? "teal" : "violet"}">${x.per}</span></span></span>
@@ -311,14 +350,12 @@
       <h2>${c?.name ? `Le campement de <span>${esc(c.name)}</span>` : "Le campement"}</h2>
       <div class="who">${c?.name ? [classFr(c.class), c.level ? `niveau ${c.level}` : "", c.combatPower ? `${fmt(c.combatPower)} de puissance` : "", c.gearScore ? `GS ${fmt(c.gearScore)}` : ""].filter(Boolean).map(esc).join(" · ") : "Lance AION 2 et connecte-toi : le meter lira ton personnage."}</div></div>
       ${c?.name ? rings(c) : ""}</div>`;
-    const seg = `<div class="seg">${[["all", "Tout"], ["daily", "Jour"], ["weekly", "Semaine"]].map(([k, n]) => `<button type="button" data-agenda="${k}" class="${state.agenda === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
-    const keep = (x) => state.agenda === "all" || (state.agenda === "daily" ? x.per === "quotidien" : x.per === "hebdomadaire");
-    const L = lost.filter(keep), T = todo.filter(keep);
-    const ledger = !c?.name ? noChar : `<section class="ledger"><header><h3>Le registre</h3><small>${lost.length} au plafond · ${todo.length} en cours</small><span class="grow"></span>${seg}</header>
-      ${marketWants(now).slice(0, 3).map((w) => lrow({ ic: "♞", name: `Le Marchand vend ${petName(w.pid)}`, scope: "marchand", sub: w.l === 0 ? `il te manque · en vente jusqu'à ${hhmm(w.until)}` : `niveau ${w.l} → ${w.l + 1} · en vente jusqu'à ${hhmm(w.until)}`, val: fmt(w.g.price), pct: null, per: "quotidien" }, { alert: w.l === 0 })).join("")}
-      ${L.map((x) => lrow({ ...x, sub: `${x.why} : utilise-le avant la prochaine recharge` }, { alert: true })).join("")}
-      ${T.map((x) => { const id = MANUAL.weekly.find(([, , n]) => n === x.name)?.[0]; return lrow(x, { check: id || null }); }).join("")}
-      ${!L.length && !T.length ? `<div class="lrow"><span></span><span class="nm"><b>Rien à faire</b><small>jusqu'à la prochaine réinitialisation</small></span><span></span><span></span></div>` : ""}</section>`;
+    const wants = marketWants(now).slice(0, 3);
+    const alerts = !c?.name ? "" : `<section class="ledger"><header><h3>À ne pas manquer</h3><small>${lost.length + wants.length ? `${lost.length + wants.length} alerte${lost.length + wants.length > 1 ? "s" : ""}` : "rien au plafond"}</small></header>
+      ${wants.map((w) => lrow({ ic: "♞", name: `Le Marchand vend ${petName(w.pid)}`, scope: "marchand", sub: w.l === 0 ? `il te manque · en vente jusqu'à ${hhmm(w.until)}` : `niveau ${w.l} → ${w.l + 1} · en vente jusqu'à ${hhmm(w.until)}`, val: fmt(w.g.price), pct: null, per: "quotidien" }, { alert: w.l === 0 })).join("")}
+      ${lost.map((x) => lrow({ ...x, sub: `${x.why} : utilise-le avant la prochaine recharge` }, { alert: true })).join("")}
+      ${!lost.length && !wants.length ? `<div class="lrow"><span class="ic" style="color:var(--teal)">✓</span><span class="nm"><b>Rien ne déborde</b><small>aucune réserve au plafond, rien chez le Marchand qui te manque</small></span><span></span><span></span></div>` : ""}</section>
+      ${pageChecklist(now, true)}`;
     const f = (state.fights || [])[0];
     const chron = `<div class="chron"><h3>Dernière chronique <a data-go="combats">toutes</a></h3>${f
       ? `<b>${esc(f.bossName || "Combat")}</b> ${f.outcome === "kill" ? `<span class="tag">tué</span>` : f.outcome === "wipe" ? `<span class="tag" style="background:var(--redBg);color:var(--red)">wipe</span>` : ""}
@@ -332,13 +369,13 @@
       : `<span class="note">Connecte-toi avec le meter ouvert : il lira ta collection.</span>`}</div>`;
     const lastNews = (state.news?.items || []).filter((it) => !isNoise(it))[0];
     const gaz = lastNews ? `<div class="chron"><h3>La gazette <a data-go="gazette">tout lire</a></h3><b>${esc(lastNews.title)}</b><div class="note">${esc(artDate(lastNews))}</div>${(lastNews.digest?.highlights || []).length ? `<div class="tags">${lastNews.digest.highlights.slice(0, 4).map((h) => `<span class="tag">${esc(typeof h === "string" ? h : h.text || h.label || "")}</span>`).join("")}</div>` : ""}</div>` : "";
-    return `${banner}<div class="camp"><div>${ledger}</div><div>${horloge(now)}${gaz}${chron}${pets}</div></div>`;
+    return `${banner}<div class="camp"><div>${c?.name ? alerts : noChar}</div><div>${horloge(now)}${gaz}${chron}${pets}</div></div>`;
   }
 
   // ---------- Routine (checklist) ----------
-  function pageChecklist(now) {
+  function pageChecklist(now, embed = false) {
     const c = state.char;
-    if (!c?.name) return page("", "Routine", "Ce que le jeu compte pour toi, jour après jour.", noChar);
+    if (!c?.name) return embed ? "" : page("", "Routine", "Ce que le jeu compte pour toi, jour après jour.", noChar);
     const od = c.odyleEnergy, ap = c.abyssPoints;
     const top = `<div class="banner" style="grid-template-columns:auto minmax(0,1fr)">${rings(c)}<div class="note" style="font-size:13px">
       ${od ? `Énergie d'Od : <b style="color:var(--tx)">${fmt(od.basic)} / 840</b> (+15 toutes les 3 h), pleine ${od.basic >= 840 ? "<b style='color:var(--red)'>maintenant</b>" : `dans <b style="color:var(--tx)">${left(Math.ceil((840 - od.basic) / 15) * 3 * 3600_000)}</b>`} · rechargée ${fmt(od.charged)} / 2 000<br>` : ""}
@@ -360,10 +397,11 @@
       lrow({ ic: "⚗", name: "Énergie d'Od transmutée", scope: "serveur", sub: "lue à l'ouverture de l'artisanat", val: craftS != null || craftC != null ? `${fmt(craftS || 0)} · ${fmt(craftC || 0)} perso` : "ouvre l'artisanat", pct: null, per: "hebdomadaire" }),
       ...MANUAL.weekly.map(([id, ic, name]) => { const done = isChecked(id, "weekly", now); return lrow({ ic, name, scope: "perso", sub: "le jeu ne l'envoie pas : coche-le", val: done ? "fait" : "à faire", pct: null, per: "hebdomadaire" }, { check: id, done }); }),
     ].join("");
+    const lists = `<section class="ledger"><header><h3>Chaque jour</h3><small>nouveau jour dans ${left(nextDaily(now) - now)}</small></header>${jour}</section>
+        <section class="ledger"><header><h3>Chaque semaine</h3><small>nouvelle semaine dans ${left(nextWeekly(now) - now)}</small></header>${semaine}</section>`;
+    if (embed) return `${lists}${reserves}`;
     return page("", "Routine", `Ce que le jeu compte pour ${esc(c.name)}, jour après jour.`, `${top}${reserves}
-      <div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
-        <section class="ledger"><header><h3>Chaque jour</h3><small>nouveau jour dans ${left(nextDaily(now) - now)}</small></header>${jour}</section>
-        <section class="ledger"><header><h3>Chaque semaine</h3><small>nouvelle semaine dans ${left(nextWeekly(now) - now)}</small></header>${semaine}</section></div>`);
+      <div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${lists}</div>`);
   }
 
   // ---------- Minuteurs ----------
@@ -495,6 +533,7 @@
       ${marketHtml(Date.now())}
       <div style="margin-bottom:12px"><b style="font-size:28px">${ps.owned}</b> <span class="note" style="font-size:14px">familiers obtenus sur ${ps.total}, ${ps.max} au niveau 3</span></div>
       <div class="genus" style="grid-template-columns:repeat(4,minmax(0,1fr))">${genus}</div>
+      ${farmHtml()}
       <div class="grid2"><div class="card"><h3>Les plus proches du niveau suivant <small>où farmer leurs âmes</small></h3><div class="rows">${near || `<div class="row note">Rien en cours.</div>`}</div></div>
       <div class="col"><div class="card"><h3>Radar</h3><div class="body note">Le radar à familiers (monstres à âme autour de toi) reste dans l'onglet Familiers du meter, détachable par-dessus le jeu.<div class="btns" style="margin-top:10px"><button type="button" class="btn" data-pane="pets">Détacher le radar</button></div></div></div>
       <div class="card"><h3>Bientôt</h3><div class="body note">Carte de farm par zone.</div></div></div></div>`);
@@ -631,9 +670,22 @@
     if (!bosses.length) return page("", "Le classement", "Les meilleurs DPS de la légion, boss par boss et classe par classe.", loadingBox(r, "du classement"));
     const me = myName().toLowerCase();
     const myCls = classFr(state.char?.class || "");
-    const key = state.rkBoss && bosses.some((b) => b.key === state.rkBoss) ? state.rkBoss : bosses[0].key;
+    // Tous les boss, rangés par donjon (et difficulté) : d'abord le donjon, puis ses boss.
+    const dkey = (x) => `${x.dungeon || "Autres"}|${x.difficulty || ""}`;
+    const dungeons = new Map();
+    for (const x of bosses) {
+      const k = dkey(x);
+      if (!dungeons.has(k)) dungeons.set(k, { k, name: x.dungeon || "Autres", diff: x.difficulty || "", kills: 0, bosses: [] });
+      const d = dungeons.get(k); d.kills += x.kills; d.bosses.push(x);
+    }
+    const dlist = [...dungeons.values()].sort((x, y) => y.kills - x.kills);
+    const cur = bosses.find((x) => x.key === state.rkBoss);
+    const dk = state.rkDungeon && dungeons.has(state.rkDungeon) ? state.rkDungeon : cur ? dkey(cur) : dlist[0].k;
+    const dsel = dungeons.get(dk);
+    const key = cur && dkey(cur) === dk ? cur.key : dsel.bosses[0].key;
     const b = bosses.find((x) => x.key === key);
-    const chips = bosses.slice(0, 16).map((x) => `<button type="button" class="chipBtn${x.key === key ? " isOn" : ""}" data-rk="${esc(x.key)}">${esc(x.bossName)}<small>${x.kills}</small></button>`).join("");
+    const chips = `<label class="note rkPick">Donjon <select data-rk-dungeon>${dlist.map((d) => `<option value="${esc(d.k)}"${d.k === dk ? " selected" : ""}>${esc(d.name)}${d.diff ? ` · ${esc(d.diff)}` : ""} (${d.kills})</option>`).join("")}</select></label>
+      <div class="chips2" style="margin-top:8px">${dsel.bosses.map((x) => `<button type="button" class="chipBtn${x.key === key ? " isOn" : ""}" data-rk="${esc(x.key)}">${esc(x.bossName)}<small>${x.kills}</small></button>`).join("")}</div>`;
     const classes = (b.classes || []).filter((c) => !state.rkMine || classFr(c.classe) === myCls);
     const cards = classes.map((c) => {
       const cls = classFr(c.classe);
@@ -641,7 +693,7 @@
         ${c.players.slice(0, 8).map((p) => `<div class="rkRow${p.name.toLowerCase() === me ? " me" : ""}"><span class="rk">${p.rank === 1 ? "♛" : p.rank}</span><span class="nm">${esc(p.name)}</span><span class="rkBar"><i style="width:${p.pct}%"></i></span><span class="v">${short(p.best)}/s</span></div>`).join("")}</div>`;
     }).join("");
     return page("", "Le classement", "Les meilleurs DPS de la légion, boss par boss et classe par classe, avec les combats envoyés par le meter.", `
-      <div class="chips2">${chips}</div>
+      <div>${chips}</div>
       <div style="display:flex;align-items:center;gap:12px;margin:12px 0"><b style="font-family:var(--serif);font-size:22px;color:var(--gold2)">${esc(b.bossName)}</b><span class="note">${esc([b.dungeon, b.difficulty].filter(Boolean).join(" · "))} · ${b.kills} kills</span><span class="grow"></span>${myCls ? `<label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rk-mine${state.rkMine ? " checked" : ""}>seulement ${esc(myCls)}</label>` : ""}</div>
       <div class="rkGrid">${cards || `<div class="card"><div class="empty">Personne de ta classe sur ce boss.</div></div>`}</div>`);
   }
@@ -741,6 +793,7 @@
     st.querySelector("small").textContent = on ? [classFr(state.char.class), state.char.level ? `niv. ${state.char.level}` : ""].filter(Boolean).join(" · ") || "en jeu" : "lance AION 2";
   }
   function go(p) {
+    if (p === "checklist") p = "accueil"; // la Routine est maintenant au Campement
     if (!PAGES[p]) return;
     state.page = p;
     store.set("a2d.hubPage", p);
@@ -748,16 +801,17 @@
     $("#hubMain").scrollTop = 0;
     if (p === "combats") readFights().then(render);
     if (p === "minuteurs") readFeed().then(render);
-    if (p === "familiers") { readPets().then(render); readMarket().then(render); }
+    if (p === "familiers") { readPets().then(render); readMarket().then(render); readWhere().then(render); }
     if (p === "legion") readRoster();
     if (p === "gazette") readGazette();
     render();
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-leg-sel],[data-leg-cls],[data-leg-online],[data-leg-tab],[data-fiche],[data-rk],[data-rk-mine],[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
+    const t = e.target.closest("[data-pgenus],[data-leg-sel],[data-leg-cls],[data-leg-online],[data-leg-tab],[data-fiche],[data-rk],[data-rk-mine],[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
     if (!t) return;
     const d = t.dataset;
+    if ("pgenus" in d) { state.petGenus = d.pgenus; render(); return; }
     if ("legSel" in d) { state.leg.sel = d.legSel && d.legSel !== state.leg.sel ? d.legSel : null; render(); return; }
     if ("legCls" in d) { state.leg.cls = d.legCls; render(); return; }
     if ("legOnline" in d) { state.leg.online = t.checked; render(); return; }
@@ -787,6 +841,8 @@
   });
   document.addEventListener("change", (e) => {
     const t = e.target;
+    if (t.matches("[data-farm-map]")) { state.farmMap = Number(t.value); render(); return; }
+    if (t.matches("[data-rk-dungeon]")) { state.rkDungeon = t.value; state.rkBoss = null; render(); return; }
     if (t.matches("[data-leg-sort]")) { state.leg.sort = t.value; render(); }
     else if (t.matches("[data-leg-grade]")) { state.leg.grade = t.value; render(); }
   });
@@ -799,7 +855,7 @@
   window.__TAURI__?.event?.listen?.("a2d-hub-page", (e) => go(String(e.payload || "")));
 
   const start = (location.hash || "").slice(1) || store.get("a2d.hubPage") || "accueil";
-  state.page = PAGES[start] ? start : "accueil";
+  state.page = PAGES[start] && start !== "checklist" ? start : "accueil";
   invoke("get_app_version").then((v) => { state.version = v; }).catch(() => {});
   setInterval(readGazette, 30 * 60_000);
   Promise.allSettled([readChar(), readFights(), readPets(), readGazette(), readMarket()]).then(() => { readFeed().then(render); render(); });
