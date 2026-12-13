@@ -2754,6 +2754,10 @@ impl DataStorage {
             let target = summon_resolver::resolve(target_id, &inner.summon_storage);
             if attacker == me && target_id != me && !in_party(&inner, target) {
                 self.kda.lock().note_my_hit(target, pdp.timestamp());
+                // Aion2DpsMeter : tes coups sur un joueur, pour le détail de sa mort (vue PvP).
+                if inner.known_player_ids.contains(&target) {
+                    crate::a2d_pvp::my_hit(target, pdp.timestamp(), skill_code, pdp.total_damage() as i64, pdp.is_crit());
+                }
             }
         }
 
@@ -3228,7 +3232,7 @@ impl DataStorage {
                 let name = name();
                 tracing::info!("PvP: {kind:?} on {victim} named '{name}' at {at_ms}");
                 let how = if k == KdaKind::Assist { crate::a2d_pvp::How::Assist } else { crate::a2d_pvp::How::Kill };
-                crate::a2d_pvp::kill(name, how, at_ms);
+                crate::a2d_pvp::kill_of(victim, name, how, at_ms);
             }
             // Tué par quelqu'un de ton groupe sans que tu le touches : le jeu
             // te donne quand même des Points Abyssaux.
