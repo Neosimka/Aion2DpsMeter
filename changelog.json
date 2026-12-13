@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.65",
+      "date": "2026-12-13",
+      "notes": {
+        "fr": "**Détails : les vrais pseudos et un nouvel habillage**\n- Combats de l'historique : les pseudos des autres joueurs en entier, plus de « C**** ».\n- Thèmes Aion2DpsMeter : joueurs à la couleur de leur classe avec leur rang, toi souligné en or, boss en lettres dorées, statistiques en tuiles, compétences en lignes alternées.\n- Dégâts subis : la colonne Attaque reste visible même quand la section est étroite.",
+        "en": "**Détails : les vrais pseudos et un nouvel habillage**\n- Combats de l'historique : les pseudos des autres joueurs en entier, plus de « C**** ».\n- Thèmes Aion2DpsMeter : joueurs à la couleur de leur classe avec leur rang, toi souligné en or, boss en lettres dorées, statistiques en tuiles, compétences en lignes alternées.\n- Dégâts subis : la colonne Attaque reste visible même quand la section est étroite."
+      }
+    },
+    {
       "version": "2.1.64",
       "date": "2026-12-13",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Ménagerie : la carte de farm**\n- L'image de la zone avec les points d'apparition des monstres qui donnent les âmes qui te manquent, colorés par famille.\n- À droite, les familiers les plus proches du niveau suivant ; un clic zoome sur les points de son monstre.\n- Verteron, Altgard et Reshanta inférieur. Carte et points : A2Tools-Plugins (taengu), d'après aion2timers.com.",
         "en": "**Ménagerie : la carte de farm**\n- L'image de la zone avec les points d'apparition des monstres qui donnent les âmes qui te manquent, colorés par famille.\n- À droite, les familiers les plus proches du niveau suivant ; un clic zoome sur les points de son monstre.\n- Verteron, Altgard et Reshanta inférieur. Carte et points : A2Tools-Plugins (taengu), d'après aion2timers.com."
-      }
-    },
-    {
-      "version": "2.1.59",
-      "date": "2026-12-10",
-      "notes": {
-        "fr": "**Fenêtre La Chevrerie**\n- La **Routine** est maintenant sur le **Campement** : ce qui déborde, chaque jour, chaque semaine et les réserves sur une seule page.\n- **Classement** : tous les boss, rangés par donjon et difficulté (Ludra, Ketu, Réacteur… et les boss de terrain).\n- **Ménagerie** : la carte de farm, zone par zone, avec les monstres qui donnent les âmes qui te manquent, leurs points d'apparition et le téléporteur, sur la carte où tu te trouves.",
-        "en": "**Fenêtre La Chevrerie**\n- La **Routine** est maintenant sur le **Campement** : ce qui déborde, chaque jour, chaque semaine et les réserves sur une seule page.\n- **Classement** : tous les boss, rangés par donjon et difficulté (Ludra, Ketu, Réacteur… et les boss de terrain).\n- **Ménagerie** : la carte de farm, zone par zone, avec les monstres qui donnent les âmes qui te manquent, leurs points d'apparition et le téléporteur, sur la carte où tu te trouves."
       }
     }
   ]
