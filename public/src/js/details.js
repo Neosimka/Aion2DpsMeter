@@ -4269,8 +4269,31 @@ const createDetailsUI = ({
     onBack?.();
   });
 
+  const withRealNames = async (record) => {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (!invoke || !record?.id || !Array.isArray(record.actors)) return record;
+    try {
+      const names = await Promise.race([
+        invoke("a2d_fight_names", { id: String(record.id) }),
+        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
+      if (!names || typeof names !== "object") return record;
+      const actors = record.actors.map((a) => {
+        const real = names[a.actorId] ?? names[String(a.actorId)];
+        return real && String(a.nickname || "").includes("*") ? { ...a, nickname: real } : a;
+      });
+      return { ...record, actors };
+    } catch {
+      return record;
+    }
+  };
+
   const openHistoryFight = async (record) => {
     if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+    // Aion2DpsMeter : les vrais pseudos. Le meter garde ceux des autres masqués
+    // (« C**** ») ; a2d_fight_names les retrouve (fin du combat, groupe, noms vus
+    // en jeu, liste de la légion). Sur une copie : le fichier du combat ne change pas.
+    record = await withRealNames(record);
     detailsMode = "dmg";
     historyRecord = record;
     fightCompare?.reset();
