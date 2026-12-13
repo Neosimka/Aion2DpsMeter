@@ -91,32 +91,56 @@ pub fn resizable_edges(window: &tauri::WebviewWindow, min: tauri::LogicalSize<f6
                 }
             }
         };
-        // Where the pointer is, read ten times a second: tao's band passes no
-        // motion on to other handlers. Pinned again only once the pointer is
-        // back inside, not on its leaving: the window manager's resize takes
-        // the pointer, and pinning then ended the resize as it began.
+        // Where the pointer is, read every 30 ms: tao's band passes no motion
+        // on to other handlers. Pinned again only once the pointer is back
+        // inside, not on its leaving: the window manager's resize takes the
+        // pointer, and pinning then ended the resize as it began. (Every
+        // 100 ms, a quick grab came before the pointer was seen in the band,
+        // and the window stayed pinned for the whole drag: "need to pull
+        // slowly", Catson, 2026-12-06.)
+        let unpinned_now = unpinned.clone();
+        // Looks since the button came up: pinned again only after 10 (300
+        // ms), once the window manager's last size has reached the window;
+        // pinned at once, it kept the size of a moment before and the edge
+        // stopped 15 px short of a fast pull.
+        let released = std::cell::Cell::new(0u32);
         let weak = gtk_window.downgrade();
-        glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+        glib::timeout_add_local(std::time::Duration::from_millis(30), move || {
             let Some(w) = weak.upgrade() else { return glib::ControlFlow::Break };
             let Some(surface) = w.window() else { return glib::ControlFlow::Continue };
             let Some(pointer) = w.display().default_seat().and_then(|seat| seat.pointer()) else {
                 return glib::ControlFlow::Continue;
             };
             let (_, x, y, held) = surface.device_position(&pointer);
+            let (width, height) = (surface.width(), surface.height());
+            let band = surface.scale_factor() * 5 + 1;
+            let in_band = |x: i32, y: i32| {
+                !w.is_maximized()
+                    && x >= 0 && y >= 0 && x < width && y < height
+                    && (x < band || y < band || x >= width - band || y >= height - band)
+            };
             // A button held: a resize (or a drag) under way, the position
-            // stale while the window manager has the pointer. It ends pinned
-            // at its new size, on the next look after the release.
+            // stale while the window manager has the pointer (where it was
+            // pressed). Pressed in the band while still pinned, the resize
+            // began before a look saw the pointer there: unpinned now, so the
+            // window manager can follow it. It ends pinned at its new size, on
+            // the next look after the release.
             if held.contains(gdk::ModifierType::BUTTON1_MASK) {
+                released.set(0);
+                if !unpinned_now.get() && in_band(x, y) {
+                    set(&w, true);
+                }
                 return glib::ControlFlow::Continue;
             }
-            let (width, height) = (surface.width(), surface.height());
+            released.set(released.get().saturating_add(1));
             let inside = x >= 0 && y >= 0 && x < width && y < height;
             if !inside {
                 return glib::ControlFlow::Continue;
             }
-            let band = surface.scale_factor() * 5 + 1;
-            let edge = !w.is_maximized() && (x < band || y < band || x >= width - band || y >= height - band);
-            set(&w, edge);
+            let edge = in_band(x, y);
+            if edge || released.get() >= 10 {
+                set(&w, edge);
+            }
             glib::ControlFlow::Continue
         });
     });
@@ -246,8 +270,8 @@ fn query_pointer() -> Option<(i32, i32, u32)> {
 /// A window `hide_in_place` hid never takes the mouse, whatever asks: it is
 /// invisible but still there, and took every click over it once a screenshot
 /// tool left the front (`screenshot_tool` gives every window the mouse back).
-pub fn click_through_except(window: &tauri::WebviewWindow, ignore: bool, keep: Option<(f64, f64, f64, f64, f64)>) -> bool {
-    input_region(window, ignore, keep.map(|(x, y, w, h, scale)| (vec![(x, y, w, h)], scale)))
+pub fn click_through_except(window: &tauri::WebviewWindow, ignore: bool, keep: Option<(&[(f64, f64, f64, f64)], f64)>) -> bool {
+    input_region(window, ignore, keep.map(|(rects, scale)| (rects.to_vec(), scale)))
 }
 
 /// A plugin widget's click-through: as `click_through_except`, with any
@@ -260,17 +284,62 @@ pub fn widget_click_through(window: &tauri::WebviewWindow, ignore: bool, keep: O
 /// Rectangles in CSS px, and the page's scale.
 type Keep = (Vec<(f64, f64, f64, f64)>, f64);
 
-/// The window's input region: everywhere (`ignore` false), the union of
-/// `keep`'s rectangles, or a single pixel (nothing to keep).
+/// The window's input region as the window asks for it (kept, so it is set
+/// again after a show: `reapply_click_through`, `reveal_in_place`).
 fn input_region(window: &tauri::WebviewWindow, ignore: bool, keep: Option<Keep>) -> bool {
-    use gtk::{cairo, prelude::*};
     click_through_asked().lock().unwrap_or_else(|p| p.into_inner()).insert(window.label().to_string(), (ignore, keep.clone()));
-    let (ignore, keep) = if is_hidden_in_place(window) { (true, None) } else { (ignore, keep) };
+    apply_input_region(window, ignore, keep)
+}
+
+/// For the debug log: what an input region lets the mouse do.
+fn describe_input(ignore: bool, keep: &Option<Keep>, concealed: bool) -> String {
+    if concealed {
+        return "takes no clicks (concealed)".into();
+    }
+    if !ignore {
+        return "takes clicks everywhere".into();
+    }
+    match keep {
+        None => "takes no clicks (click-through)".into(),
+        Some((rects, scale)) => {
+            let shown: Vec<String> =
+                rects.iter().take(4).map(|(x, y, w, h)| format!("{x:.0},{y:.0} {w:.0}x{h:.0}")).collect();
+            let more = if rects.len() > 4 { format!(" and {} more", rects.len() - 4) } else { String::new() };
+            format!("takes clicks only in {} area(s): {}{more} (CSS px, scale {scale})", rects.len(), shown.join("; "))
+        }
+    }
+}
+
+/// The input region each window was last given, as described in the debug
+/// log: a change is logged, a repeat is not.
+fn input_logged() -> &'static std::sync::Mutex<std::collections::HashMap<String, String>> {
+    static LOGGED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, String>>> = std::sync::OnceLock::new();
+    LOGGED.get_or_init(Default::default)
+}
+
+/// The window's input region: everywhere (`ignore` false), the union of
+/// `keep`'s rectangles, or a single pixel (nothing to keep). A window
+/// `hide_in_place` concealed takes no clicks, whatever is asked.
+fn apply_input_region(window: &tauri::WebviewWindow, ignore: bool, keep: Option<Keep>) -> bool {
+    use gtk::{cairo, prelude::*};
+    let concealed = is_hidden_in_place(window);
+    let described = describe_input(ignore, &keep, concealed);
+    let changed = input_logged().lock().unwrap_or_else(|p| p.into_inner()).insert(window.label().to_string(), described.clone())
+        != Some(described.clone());
+    if changed {
+        tracing::debug!(target: "windows", "{}: {described}", window.label());
+    }
+    let (ignore, keep) = if concealed { (true, None) } else { (ignore, keep) };
     let window = window.clone();
     super::dialog::on_gtk_thread(move || {
         let gtk_window = window.gtk_window().ok()?;
+        // On Wayland GTK hands the compositor a new input region with the
+        // window's next frame: one that draws nothing new after it (a locked
+        // tracker, its rows unchanged) could keep the old region. A redraw
+        // sends it now.
         if !ignore {
             gtk_window.input_shape_combine_region(None);
+            gtk_window.queue_draw();
             return Some(());
         }
         let surface = gtk_window.window()?;
@@ -290,6 +359,7 @@ fn input_region(window: &tauri::WebviewWindow, ignore: bool, keep: Option<Keep>)
             let _ = region.union_rectangle(&cairo::RectangleInt::new(0, 0, 1, 1));
         }
         surface.input_shape_combine_region(&region, 0, 0);
+        gtk_window.queue_draw();
         Some(())
     })
     .flatten()
@@ -309,6 +379,10 @@ pub fn activate_from_user(window: &tauri::WebviewWindow, _before: Option<isize>)
 }
 
 pub fn start_drag(window: &tauri::WebviewWindow) {
+    // An overlay surface (COSMIC) is moved by the meter, not the compositor.
+    if super::layer::start_drag(window) {
+        return;
+    }
     let _ = window.start_dragging();
 }
 
@@ -348,22 +422,65 @@ pub fn bring_forward(window: &tauri::WebviewWindow) {
 /// once the window is back.
 pub fn show_on_top_without_focus(window: &tauri::WebviewWindow) {
     use gtk::prelude::*;
-    if let Ok(title) = window.title() {
-        super::focus::note_quiet_show(&title);
+    if is_hidden_in_place(window) {
+        tracing::debug!(target: "windows", "{}: shown while concealed: it stays concealed, taking no clicks", window.label());
     }
+    tracing::debug!(target: "windows", "{}: shown (on top, without focus)", window.label());
+    let title = window.title().ok().map(|t| crate::platform::kwin_rules::plain_title(&t));
+    if let Some(title) = &title {
+        super::focus::note_quiet_show(title);
+    }
+    // A plugin window or the dock KWin will take for a new window (it was
+    // unmapped): titled for the quiet rule as it appears, so it never takes
+    // the focus, not even for the moment until the KWin script handed it
+    // back (Catson, a key held in the game stuck, kwin_rules::QUIET_GROUP).
+    let quiet = (super::focus::kwin_places_windows() && !window.is_visible().unwrap_or(true))
+        .then(|| title.as_deref().and_then(crate::platform::kwin_rules::quiet_title))
+        .flatten();
     let target = window.clone();
+    let marked = quiet.clone();
     super::dialog::on_gtk_thread(move || {
         if let Ok(gtk_window) = target.gtk_window() {
+            if let Some(quiet) = &marked {
+                gtk_window.set_title(quiet);
+            }
             gtk_window.set_focus_on_map(false);
         }
     });
     let _ = window.show();
+    if let (Some(quiet), Some(plain)) = (quiet, title) {
+        // Its own title back once it is up: KWin reads the rule again, and a
+        // click focuses it, for typing in it (tried on Plasma 6.8).
+        let target = window.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+            super::dialog::on_gtk_thread(move || {
+                if let Ok(gtk_window) = target.gtk_window()
+                    && gtk_window.title().is_some_and(|t| t == quiet.as_str())
+                {
+                    gtk_window.set_title(&plain);
+                }
+            });
+        });
+    }
     // A window hidden for good comes back where it was: the compositor placed
     // it again as it was mapped (`hide_in_place`, which kept the place).
     if super::focus::hyprland_places_windows()
         && let Some((x, y)) = super::focus::place_of(window)
+        && (super::focus::hyprland_place_on_screen((x, y)) || {
+            // Off every monitor: left where Hyprland put it (the middle).
+            tracing::debug!(target: "windows", "{}: its place {x},{y} is off every monitor: left where Hyprland put it", window.label());
+            false
+        })
     {
-        let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
+        // Under XWayland the meter moves its own windows; on native Wayland
+        // only Hyprland can (`set_position` does nothing there).
+        tracing::debug!(target: "windows", "{}: back to {x},{y} (Hyprland)", window.label());
+        if super::focus::hyprland_native() {
+            super::focus::hyprland_move(window, x, y);
+        } else {
+            let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
+        }
     }
     let _ = window.set_always_on_top(true);
     reapply_click_through(window);
@@ -378,13 +495,23 @@ fn click_through_asked() -> &'static std::sync::Mutex<std::collections::HashMap<
 }
 
 /// Set a window's last click-through again once it is mapped: shortly after
-/// it is shown, and once more a little later in case the compositor took
-/// its time.
+/// it is shown, and twice more later in case the compositor took its time.
+/// A locked achievement tracker shown again took every click until it was
+/// unlocked and locked (Catson, Bazzite KDE 6.8.3, MX2J9Z): the same region
+/// set again did not reach the new surface, while the lock's change (the
+/// whole tracker, then none) did. So each set is a change: the region is
+/// cleared first, then set.
+/// A window just built: its click-through set again once it is mapped, as
+/// after a show (`reapply_click_through`).
+pub fn settle_click_through(window: &tauri::WebviewWindow) {
+    reapply_click_through(window);
+}
+
 fn reapply_click_through(window: &tauri::WebviewWindow) {
     let label = window.label().to_string();
     let window = window.clone();
     tauri::async_runtime::spawn(async move {
-        for wait in [80, 400] {
+        for wait in [80, 320, 1100] {
             tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
             if !window.is_visible().unwrap_or(false) {
                 return;
@@ -394,6 +521,14 @@ fn reapply_click_through(window: &tauri::WebviewWindow) {
             // put back left the new part of the window click-through.
             let asked = click_through_asked().lock().unwrap_or_else(|p| p.into_inner()).get(&label).cloned();
             let Some((ignore, keep)) = asked else { return };
+            tracing::debug!(target: "windows", "{label}: click-through set again after the show");
+            let target = window.clone();
+            super::dialog::on_gtk_thread(move || {
+                use gtk::prelude::*;
+                if let Ok(gtk_window) = target.gtk_window() {
+                    gtk_window.input_shape_combine_region(None);
+                }
+            });
             input_region(&window, ignore, keep);
         }
     });
@@ -401,6 +536,7 @@ fn reapply_click_through(window: &tauri::WebviewWindow) {
 
 /// Hide a window `show_on_top_without_focus` shows (see the Windows one).
 pub fn hide_without_focus(window: &tauri::WebviewWindow) {
+    tracing::debug!(target: "windows", "{}: hidden (unmapped)", window.label());
     let _ = window.hide();
 }
 
@@ -437,10 +573,12 @@ pub fn hide_in_place(window: &tauri::WebviewWindow) {
     if super::focus::hyprland_places_windows() {
         // Before it goes: Hyprland places a window again whenever it is mapped.
         super::focus::save_place(window);
+        tracing::debug!(target: "windows", "{}: hidden for good (Hyprland places it again)", window.label());
         hide_without_focus(window);
         return;
     }
     if super::focus::kwin_places_windows() {
+        tracing::debug!(target: "windows", "{}: hidden for good (KWin places it again)", window.label());
         hide_without_focus(window);
         return;
     }
@@ -465,17 +603,20 @@ pub fn hide_in_place(window: &tauri::WebviewWindow) {
         hide_without_focus(window);
         return;
     };
+    tracing::debug!(target: "windows", "{}: concealed in place (transparent, mapped)", window.label());
     hidden_in_place().lock().unwrap_or_else(|p| p.into_inner()).insert(window.label().to_string(), skipped_taskbar);
     click_through_except(window, true, None);
     let _ = window.set_skip_taskbar(true);
 }
 
-/// Show a window `hide_in_place` hid, where it is; false if it was not hidden
-/// that way (then it is shown as usual).
-pub fn reveal_in_place(window: &tauri::WebviewWindow) -> bool {
-    let Some(skipped_taskbar) = hidden_in_place().lock().unwrap_or_else(|p| p.into_inner()).remove(window.label()) else {
-        return false;
-    };
+/// The window's concealment, if `hide_in_place` concealed it, taken off its
+/// list: whether it stayed out of the taskbar before.
+fn take_concealed(window: &tauri::WebviewWindow) -> Option<bool> {
+    hidden_in_place().lock().unwrap_or_else(|p| p.into_inner()).remove(window.label())
+}
+
+/// A concealed window visible again, taking clicks.
+fn unconceal(window: &tauri::WebviewWindow, skipped_taskbar: bool) {
     click_through_except(window, false, None);
     // Back as it was: a widget went into the taskbar and Alt+Tab once shown
     // again, and Alt+Tab then gave it the focus, the game's cursor gone and
@@ -488,6 +629,16 @@ pub fn reveal_in_place(window: &tauri::WebviewWindow) -> bool {
             gtk_window.set_opacity(1.0);
         }
     });
+}
+
+/// Show a window `hide_in_place` hid, where it is; false if it was not hidden
+/// that way (then it is shown as usual).
+pub fn reveal_in_place(window: &tauri::WebviewWindow) -> bool {
+    let Some(skipped_taskbar) = take_concealed(window) else {
+        return false;
+    };
+    tracing::debug!(target: "windows", "{}: revealed in place", window.label());
+    unconceal(window, skipped_taskbar);
     let _ = window.set_always_on_top(true);
     true
 }
@@ -514,7 +665,34 @@ pub fn places_own_windows() -> bool {
 /// the meter where the player left each one (`focus::place_of`). None
 /// elsewhere: there the window's own position is right.
 pub fn known_position(window: &tauri::WebviewWindow) -> Option<(i32, i32)> {
-    if super::focus::kwin_places_windows() { super::focus::place_of(window) } else { None }
+    if let Some(at) = super::layer::position(window) {
+        return Some(at);
+    }
+    if !super::focus::kwin_places_windows() {
+        return None;
+    }
+    // KWin's places are in its logical units: the window's scale makes them
+    // pixels, as `outer_size` and every other platform give them, so a plugin
+    // moving its widget by a change in its height moves it by the same units
+    // (`move_through_window_manager` turns them back).
+    let scale = kwin_scale(window);
+    super::focus::place_of(window).map(|(x, y)| ((x as f64 * scale).round() as i32, (y as f64 * scale).round() as i32))
+}
+
+/// The window's scale where KWin places it, for turning pixels into KWin's
+/// logical units and back; 1 elsewhere.
+fn kwin_scale(window: &tauri::WebviewWindow) -> f64 {
+    window.scale_factor().ok().filter(|s| *s > 0.0).unwrap_or(1.0)
+}
+
+/// `(x, y)` in pixels, as KWin keeps a place: its logical units on KDE
+/// Wayland (the window's scale), unchanged elsewhere.
+pub fn window_manager_place(window: &tauri::WebviewWindow, x: i32, y: i32) -> (i32, i32) {
+    if !super::focus::kwin_places_windows() {
+        return (x, y);
+    }
+    let scale = kwin_scale(window);
+    ((x as f64 / scale).round() as i32, (y as f64 / scale).round() as i32)
 }
 
 /// The edge the overlay keeps as it fits its rows (Settings → Meter stays
@@ -527,6 +705,36 @@ pub fn set_main_anchor(anchor: crate::platform::meter_anchor::Anchor) {
 /// (a panel, the promo): the KWin script has it before the resize.
 pub async fn anchor_next_resize(anchored: bool) {
     super::focus::anchor_next_resize(anchored).await;
+}
+
+/// Move a window that is up where the meter cannot move it itself: on KDE
+/// Wayland, through KWin (`focus::move_window`). False elsewhere, where
+/// `set_position` does.
+pub fn move_through_window_manager(window: &tauri::WebviewWindow, x: i32, y: i32) -> bool {
+    let (x, y) = window_manager_place(window, x, y);
+    window.title().is_ok_and(|title| super::focus::move_window(&crate::platform::kwin_rules::plain_title(&title), x, y))
+}
+
+/// Whether the layout editor can arrange the meter's windows: where the meter
+/// places them itself (X11, XWayland), or KWin moves them and says where each
+/// was dropped (KDE Wayland, the script running). Not on native Wayland
+/// elsewhere: no app can read or set its windows' places there.
+pub fn layout_editable() -> bool {
+    on_x11() || super::focus::kwin_places_windows()
+}
+
+/// Whether the window manager keeps the meter's windows' places and reports
+/// each one dropped (KDE Wayland): their own positions say nothing then
+/// (`known_position`), and moves go through it.
+pub fn window_manager_places_windows() -> bool {
+    super::focus::kwin_places_windows()
+}
+
+/// Ask the window manager to report where each of the meter's windows is
+/// (KDE Wayland: through `focus::geometry`, into the places `known_position`
+/// reads). False where it does not keep them.
+pub fn ask_window_manager_places() -> bool {
+    super::focus::report_places()
 }
 
 /// Whether `hide_in_place` has this window hidden.
@@ -674,12 +882,20 @@ pub fn share_process<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
 }
 
 /// A window of the group built: later windows of the group may share its
-/// process, until it closes.
+/// process, until it closes. On COSMIC the meter's windows are made sticky
+/// as they appear (`cosmic_sticky`), or each becomes an overlay surface where
+/// that is asked for (`layer::apply`).
 pub fn joined(window: &tauri::WebviewWindow, group: crate::platform::ProcessGroup) {
+    if super::process::cosmic_overlay_requested() {
+        super::layer::apply(window);
+    } else {
+        super::cosmic_sticky::start();
+    }
     let slot = group_slot(group);
     let label = window.label().to_string();
     let _ = window.with_webview(move |webview| {
         let view = webview.inner();
+        watch_web_process(&label, &view);
         let mut views = GROUP_VIEWS.lock().unwrap_or_else(|p| p.into_inner());
         if !views[slot].iter().any(|v| v.0 == label) {
             views[slot].push(GroupView(label, view));
@@ -691,4 +907,124 @@ pub fn joined(window: &tauri::WebviewWindow, group: crate::platform::ProcessGrou
             GROUP_VIEWS.lock().unwrap_or_else(|p| p.into_inner())[slot].retain(|v| v.0 != label);
         }
     });
+}
+
+/// A window's page process watched (on the GTK thread). WebKit pings it and
+/// says when it stops answering: logged, and still not answering 10 s on,
+/// the process is ended. When it ends, whatever the reason, the page is
+/// loaded again, so the window comes back instead of staying frozen. A
+/// player's meter froze mid-fight while the parser ran on: its page's
+/// process hung, and WebKit's own watchdog killed it, leaving a dead window
+/// until the meter was restarted (Linux Mint, 2026-12-02). At most 3
+/// reloads per window in 5 minutes, so a page that keeps failing can't loop.
+fn watch_web_process(label: &str, view: &webkit2gtk::WebView) {
+    use gtk::glib::object::ObjectExt;
+    use webkit2gtk::WebViewExt;
+    const STUCK: std::time::Duration = std::time::Duration::from_secs(10);
+    const WINDOW: std::time::Duration = std::time::Duration::from_secs(300);
+    const MAX_RELOADS: usize = 3;
+    let reloads = std::rc::Rc::new(std::cell::RefCell::new(Vec::<std::time::Instant>::new()));
+    let name = label.to_string();
+    view.connect_web_process_terminated(move |view, reason| {
+        let mut recent = reloads.borrow_mut();
+        recent.retain(|t| t.elapsed() < WINDOW);
+        if recent.len() >= MAX_RELOADS {
+            tracing::warn!("Window {name}: its page's process ended ({reason:?}), {MAX_RELOADS} times in 5 minutes: not loaded again");
+            return;
+        }
+        recent.push(std::time::Instant::now());
+        tracing::warn!("Window {name}: its page's process ended ({reason:?}): the page is loaded again");
+        view.reload();
+    });
+    let name = label.to_string();
+    view.connect_is_web_process_responsive_notify(move |view| {
+        if view.is_web_process_responsive() {
+            tracing::info!("Window {name}: its page answers again");
+            return;
+        }
+        tracing::warn!("Window {name}: its page stopped answering");
+        let weak = view.downgrade();
+        let name = name.clone();
+        gtk::glib::timeout_add_local_once(STUCK, move || {
+            let Some(view) = weak.upgrade() else { return };
+            if !view.is_web_process_responsive() {
+                tracing::warn!("Window {name}: its page still doesn't answer after 10 s: its process is ended");
+                view.terminate_web_process();
+            }
+        });
+    });
+}
+
+/// Windows only (see the Windows version): WebKitGTK has no such setting.
+pub fn lean_memory(_webview: &tauri::Webview) {}
+
+/// Whether the window is on screen (see the Windows version): tao's flag is
+/// right here.
+pub fn is_on_screen(window: &tauri::WebviewWindow) -> bool {
+    window.is_visible().unwrap_or(false)
+}
+
+/// Another program's window over most of this one: only asked on Windows.
+pub fn covered_by(_window: &tauri::WebviewWindow) -> Option<String> {
+    None
+}
+
+/// For the debug log's window snapshot (`window_diagnostics`): the display
+/// the meter runs on and who places its windows.
+pub fn environment() -> String {
+    let var = |name: &str| std::env::var(name).unwrap_or_else(|_| "-".into());
+    let backend = super::dialog::on_gtk_thread(|| {
+        use gtk::prelude::*;
+        gtk::gdk::Display::default().map(|d| d.type_().name().to_string())
+    })
+    .flatten()
+    .unwrap_or_else(|| "?".into());
+    let kwin = if super::process::is_kde() {
+        std::process::Command::new("kwin_wayland")
+            .arg("--version")
+            .output()
+            .ok()
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "?".into())
+    } else {
+        "-".into()
+    };
+    format!(
+        "session {}, desktop {}, WAYLAND_DISPLAY {}, DISPLAY {}, GDK_BACKEND {}, display {backend}, KWin {kwin}, \
+         Hyprland {}, KWin places windows {}, meter places its own {}, click-through by input region {}, \
+         WEBKIT_DMABUF_RENDERER_FORCE_SHM {}, WEBKIT_DISABLE_DMABUF_RENDERER {}",
+        var("XDG_SESSION_TYPE"),
+        var("XDG_CURRENT_DESKTOP"),
+        var("WAYLAND_DISPLAY"),
+        var("DISPLAY"),
+        var("GDK_BACKEND"),
+        super::process::is_hyprland(),
+        super::focus::kwin_places_windows(),
+        super::focus::places_own_windows(),
+        click_through_by_region(),
+        var("WEBKIT_DMABUF_RENDERER_FORCE_SHM"),
+        var("WEBKIT_DISABLE_DMABUF_RENDERER"),
+    )
+}
+
+/// For the debug log's window snapshot: what only this platform knows of a
+/// window (concealed, its input region, where KWin keeps it).
+pub fn diagnostics(window: &tauri::WebviewWindow) -> String {
+    let concealed = is_hidden_in_place(window);
+    let asked = click_through_asked().lock().unwrap_or_else(|p| p.into_inner()).get(window.label()).cloned();
+    let asked = match asked {
+        Some((ignore, keep)) => describe_input(ignore, &keep, false),
+        None => "never set (takes clicks everywhere)".into(),
+    };
+    let applied = input_logged().lock().unwrap_or_else(|p| p.into_inner()).get(window.label()).cloned();
+    let kept = if super::focus::kwin_places_windows() || super::focus::hyprland_places_windows() {
+        super::focus::place_of(window).map(|(x, y)| format!("{x},{y}")).unwrap_or_else(|| "none".into())
+    } else {
+        "-".into()
+    };
+    format!(
+        "concealed {concealed}, input asked: {asked}, input applied: {}, kept place {kept}",
+        applied.unwrap_or_else(|| "never".into())
+    )
 }

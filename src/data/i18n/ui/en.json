@@ -1,6 +1,8 @@
 {
   "header": {
     "title": "Aion2DpsMeter",
+    "pluginDock": "Plugin dock",
+    "refreshPlugins": "Refresh plugins",
     "display": {
       "dps": "DPS",
       "total": "DMG",
@@ -14,8 +16,6 @@
       "ariaHps": "Showing raw healing per second (excludes passive regen)",
       "ariaHeal": "Showing total raw healing (excludes passive regen)",
       "ariaStagger": "Showing stagger dealt to the boss's gauge",
-      "deaths": "DEATHS",
-      "ariaDeaths": "Showing deaths",
       "names": {
         "dps": "Damage per second",
         "totalDamage": "Total damage",
@@ -26,6 +26,8 @@
         "bossStagger": "Boss stagger %",
         "statColours": "Stat colours",
         "deaths": "Death count",
+        "parse": "DPS percentile",
+        "rank": "Rank numbers",
         "hits": "Hit count"
       },
       "sortBy": "Sort by this",
@@ -34,6 +36,14 @@
       "sortCol": "Sort",
       "showCol": "Show",
       "statColoursTip": "Each stat in its own colour on the rows, the menu and the button",
+      "parseOverall": "Overall",
+      "parseByCp": "By CP",
+      "parseOverallTip": "Against every log on this boss with this class",
+      "parseByCpTip": "Against logs of players with about the same combat power",
+      "parseTip": "Where each player's DPS ranks, 0 to 100, among the logs on a2tools.app for this boss and class",
+      "rankTip": "Each row's place in the current sort, before the class icon",
+      "deaths": "DEATHS",
+      "ariaDeaths": "Showing deaths",
       "hits": "HITS",
       "ariaHits": "Showing hit count"
     },
@@ -170,6 +180,9 @@
       "parryRateTip": "Of your hits: the share the target parried",
       "stagger": "Stagger",
       "staggerTip": "Stagger dealt to the bosses' gauges, and in brackets the share of all the stagger dealt",
+      "parse": "DPS percentile",
+      "parseTip": "At the fight's end, against the logs then; today's in brackets when it differs",
+      "parseAsOf": "Logs as of {date}",
       "a2dMiss": "Misses",
       "a2dMissTip": "Your missed hits, and in brackets their share of all your tries",
       "a2dResist": "Resisted",
@@ -249,6 +262,7 @@
     },
     "fightTimeline": "Fight timeline",
     "replay": {
+      "noOthersTiming": "Replay excludes Others because their hit times were not recorded. End replay to see the observed total.",
       "label": "Replay",
       "title": "Replay",
       "play": "Play replay",
@@ -275,6 +289,15 @@
     "hpsChart": "Healing per second",
     "sectionChart": "Chart",
     "showSections": "Show sections",
+    "zoom": {
+      "label": "Zoom",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "fit": "Fit",
+      "fitTitle": "Show the whole fight",
+      "hint": "Ctrl + mouse wheel zooms around the pointer; drag the lanes to move.",
+      "position": "Visible part of the fight"
+    },
     "compare": {
       "button": "Compare two players",
       "party": "Party",
@@ -400,6 +423,7 @@
     "title": "Settings",
     "lockedPort": "Detected connection",
     "resetDetection": "Detect again",
+    "mirroredCapture": "The game runs on another PC (mirrored capture)",
     "characterName": "Your character",
     "characterNamePlaceholder": "Enter your character name",
     "pinMeToTop": "Keep my row at the top",
@@ -447,7 +471,9 @@
     "roundDps": "Shorten DPS to thousands (13k)",
     "showDpsSuffix": "Add /s to DPS",
     "autoHideMeter": "Hide when AION2 isn't focused",
-    "hideWhenGameClosed": "Hide while AION2 is closed",
+    "hideWhenGameClosed": "Hide the meter while AION2 is closed",
+    "hideForGameMenus": "Hide overlays while game menus are open",
+    "hideForGameMenusAlt": "Holding Alt can't be told from a menu here: the game runs as administrator and the meter doesn't, so Windows hides the Alt key from it. Turn on Run as administrator (under Advanced) for Alt to keep the overlays up.",
     "closeWithGame": "Close the meter when AION2 closes",
     "hideWhenSolo": "Show only in a party",
     "hideOutOfCombat": {
@@ -457,6 +483,13 @@
     },
     "showSuspendBtn": "Show pause capture button",
     "showLockBtn": "Show click-through lock button",
+    "lockKeepButtons": "Buttons stay clickable while locked",
+    "editLayout": "Arrange the meter, pins and widgets",
+    "editLayoutBtn": "Edit layout",
+    "editLayoutUnsupported": "This desktop places the meter's windows itself, so the layout can't be edited here.",
+    "showDockBtn": "Show plugin dock button",
+    "showRefreshPluginsBtn": "Show refresh plugins button",
+    "showEditLayoutBtn": "Show edit layout button",
     "playerLimit": {
       "label": "Max players shown"
     },
@@ -469,7 +502,9 @@
       }
     },
     "partyPresence": "Show A2Tools users in my party",
+    "crashDiagnostics": "Crash diagnostics",
     "debugLogging": "Debug logging",
+    "watchdog": "Freeze watchdog",
     "quit": "Quit",
     "discord": {
       "title": "Discord",
@@ -495,7 +530,13 @@
       "reconnecting": "Reconnecting to the meter…",
       "player": "Player",
       "displayName": "Your name on stream",
-      "displayNamePlaceholder": "Your character name"
+      "displayNamePlaceholder": "Your character name",
+      "sources": "More Browser Sources",
+      "sourcesHelp": "Each piece the meter shows over the game has a URL of its own. The whole layout shows them all where they sit on your screen: size that source like your game capture and place it over the game.",
+      "sourceLayout": "Whole layout (stretch it over the game)",
+      "sourceFpPin": "Flight power pin",
+      "sourceDamageNumbers": "Floating numbers",
+      "sourceWidget": "Widget: {name}"
     },
     "version": "Version",
     "update": {
@@ -565,6 +606,7 @@
       }
     },
     "textureOffset": "Offset textures",
+    "textureMine": "Only apply to my bar",
     "barTexture": {
       "label": "Bar texture",
       "supportersOnly": "For supporters: sign in above, under A2 Tools account, to use it.",
@@ -641,13 +683,17 @@
       "toggle": "Show/Hide window",
       "pressKeys": "Press keys...",
       "tooManyKeys": "Up to 3 keys",
+      "unsupportedKey": "Pick another key",
       "plugins": "Show/Hide plugin windows",
+      "layout": "Edit layout",
       "hidePins": "Hide plugin pins too",
       "notSet": "Not set",
       "restoreDefaults": "Restore defaults",
       "hint": "Click a keybind, then press 1 to 3 keys. Esc cancels.",
       "lock": "Lock/unlock overlay",
-      "openDesktop": "Desktop shortcuts"
+      "openDesktop": "Desktop shortcuts",
+      "pluginsGroup": "Plugins",
+      "clear": "Clear"
     },
     "defaultMeterMode": {
       "label": "Starting target mode"
@@ -674,6 +720,12 @@
         "off": "No limit"
       }
     },
+    "trainAutoReset": {
+      "label": "Train mode auto-reset",
+      "options": {
+        "off": "Off"
+      }
+    },
     "historyLimit": {
       "label": "Fights kept in history",
       "options": {
@@ -695,9 +747,11 @@
       "failed": "Sign-in failed: {error}",
       "supporter": "Supporter",
       "autoUpload": "Upload boss fights automatically",
-      "autoUploadHint": "When a boss fight ends it is uploaded to your account, with the visibility you chose on a2tools.app. Other players stay masked. Training dummies are never uploaded.",
+      "autoUploadHint": "When a boss fight ends it is uploaded to your account, with the visibility you chose on a2tools.app. Other players stay masked. Party members who chose to be named on a2tools.app show in full. Training dummies are never uploaded.",
+      "partyNames": "Show my name in my party's logs",
+      "partyNamesHint": "Your character's name shows in full, and counts on the leaderboards, in logs your party members upload. On: your character is linked from your next signed-in party upload, then the last 30 days are looked through. Off: you leave the leaderboards at once, and stored logs are masked again within a few hours.",
       "guestUpload": "Upload boss fights without an account",
-      "guestUploadHint": "When a boss fight ends it is uploaded to a2tools.app, public, without an account. Other players stay masked. Sign in later and the fights uploaded from this PC become yours.",
+      "guestUploadHint": "When a boss fight ends it is uploaded to a2tools.app, public, without an account. Other players stay masked. Party members who chose to be named on a2tools.app show in full. Sign in later and the fights uploaded from this PC become yours.",
       "guestClaimHint": "Fights uploaded from this PC are kept for you. Sign in here to make them yours, or get a code to claim them from another device.",
       "guestClaimButton": "Get a claim code",
       "guestClaimCode": "Enter {code} at {url} while signed in. The code expires in 15 minutes.",
@@ -722,6 +776,7 @@
       "characterName": "Your in-game name and ID, so the meter knows which row is you. It is usually found on its own.",
       "device": "The network connection the meter reads game traffic from. Auto-detect finds it; pick one by hand if you use a VPN.",
       "lockedPort": "The adapter and port the game was found on.",
+      "mirroredCapture": "For a PC that reads a mirrored copy of the game's traffic while AION2 runs on another PC: every adapter is read, without an address too, in promiscuous mode, and no AION2 window is needed here. Restart the meter to apply.",
       "defaultMeterMode": "The target mode the meter opens in: Boss, Target, Train or All.",
       "playerLimit": "How many player rows the meter shows; the rest are left out.",
       "meterAnchor": "The edge of the meter that stays put as rows come and go.",
@@ -733,6 +788,9 @@
       "roundDps": "13,412 shows as 13k.",
       "showSuspendBtn": "A button on the meter that stops reading game traffic until you press it again.",
       "showLockBtn": "A button that makes the meter ignore the mouse, so clicks go through to the game.",
+      "lockKeepButtons": "While the meter is locked, its buttons still take clicks; everywhere else, clicks go through to the game.",
+      "editLayout": "Unlocks the meter, the FP pin and every plugin widget at once, to drag into place. Done keeps the new places; Cancel puts them back.",
+      "showDockBtn": "A button on the meter that opens and closes the plugin dock.",
       "windowOpacity": "How see-through the meter's background is. Bars and text stay as they are.",
       "titleOpacity": "How see-through the meter's title bar is, apart from the background under it. Until you move it, it follows the background.",
       "meterOpacity": "How solid the coloured damage bars are.",
@@ -741,26 +799,32 @@
       "partyStat": "The number beside each player's name, in the meter and in Details. Only your own party's members have one.",
       "barTexture": "A pattern over the meter's bars. A thank-you for supporting A2 Tools.",
       "textureOffset": "Each bar starts its texture at a different place, so the bars don't all look alike.",
+      "textureMine": "Only your own bar wears the texture; everyone else's keeps the plain bar.",
       "trainingMode": "In Train mode, which dummies the Details window shows: all of them together, or only the one you hit hardest.",
       "trainTimeLimit": "In Train mode, hits on training dummies count for this long after your first one. The meter then stops until you press refresh, which starts the time again.",
+      "trainAutoReset": "In Train mode, hitting a training dummy again after this long without hitting one starts a new fight. The last fight stays on the meter until then.",
       "historyLimit": "How many fights the history keeps. Older ones are deleted as new ones are saved, except fights holding a personal best. A fight takes about 70 KB, so 5,000 take about 350 MB. Lowering it deletes the oldest fights beyond the new limit at the next save.",
       "allTargetsWindow": "In All Targets mode, the meter adds up every target hit within this time of the latest hit.",
       "updateRate": "How often the meter's numbers refresh. Faster shows hits sooner but uses more CPU.",
       "partyPresence": "Party members who also use A2Tools see a small A2 tag beside your name, and you see theirs. Anyone in your party using A2Tools can see it, so they'll know you use a third-party meter. Only hashes of character names and servers are sent.",
+      "crashDiagnostics": "For a meter that closes by itself: turns on debug logging, packet logging, the freeze watchdog and crash dumps, so after a crash Send Logs to Dev has all the developer needs. Windows asks for administrator once. A crash dump holds part of what the meter had in memory, which can include names or chat. It also has Windows track the meter's memory more closely, which slows it a little; that part works from the next start.",
       "debugLogging": "Writes a diagnostic log the developer can use to track down problems.",
+      "watchdog": "Checks every few seconds that each part of the meter still responds, and notes in the log which part stopped if one does. Helps track down freezes; best with debug logging on.",
       "saveRawPackets": "Records raw game traffic for bug reports. Debug logging turns on with it.",
       "globalHotkeys": "The keys below work anywhere, even while the game is in front. Off, they are released for other programs. On Linux your desktop registers them and may ask you to approve them.",
       "pluginDevMode": "Loads plugins from folders on this computer, for building and testing them. They are not reviewed, so only load plugins you trust.",
       "showMeter": "Off: only your plugins show. The meter keeps reading combat and uploading in the background. Bring it back here, with the show/hide hotkey, or with the meter button on a plugin window.",
       "clearOnZone": "When the last fight leaves the meter after the zone changes. Every fight stays in History either way.",
       "hideWhenGameClosed": "The meter hides while the game isn't running, and comes back when it starts.",
+      "hideForGameMenus": "The meter and every overlay hide while a game menu, the inventory or the map is open, and come back when it closes. Holding Alt for the cursor keeps them up, to click.",
       "closeWithGame": "The meter closes itself about 10 seconds after AION2 closes. Started before the game, it waits for it.",
       "hidePins": "The keybind above hides the plugin icons and pins as well as the plugin windows and dock. New ones stay hidden until the next press.",
       "hideWhenSolo": "The meter hides while you're not in a party, and comes back when you join one. The Show/Hide keybind still brings it up.",
       "hideOutOfCombat": "The meter hides once you've been out of combat this long, and comes back with the next hit. It stays up while Settings, History or Details is open, or the mouse is over it.",
       "runAsAdmin": "Needed to show the game's frame rate. Windows asks each time the meter starts.",
-      "shareData": "Shares your server's field boss timers and Supply Requests with a2tools.app, to help keep A2Tools in sync for everyone: the bosses on your map, the ones you see killed and their HP, the request boards after each reset, and the ranking tables you open. Nothing about your character is sent.",
-      "pluginAutoUpdate": "When the meter starts, plugin updates install by themselves, in the background. An update that asks for something new still waits for your yes."
+      "shareData": "Shares your server's field boss timers and Supply Requests with a2tools.app, to help keep A2Tools in sync for everyone: the bosses on your map, the ones you see killed and their HP, the request boards after each reset, the ranking tables you open, and your gathers with your gathering skill levels. With the Roster plugin, also your combat power and gear score changes with the stats and items that changed with them, your class and level, to work out how the game counts combat power. Nothing that names your character is sent.",
+      "pluginAutoUpdate": "When the meter starts, plugin updates install by themselves, in the background. An update that asks for something new still waits for your yes.",
+      "parseAnim": "Each DPS percentile pops in as the boss dies, the highest last and biggest."
     },
     "globalHotkeys": "Use keybinds",
     "hotkeyConsent": {
@@ -823,6 +887,7 @@
       "showMeter": "Show the meter",
       "hideClosed": "Hide while AION2 is closed",
       "hideUnfocused": "Hide when AION2 isn't focused",
+      "hideInMenus": "Hide while game menus are open (with the meter)",
       "inDock": "In the plugin dock (off: its own window)",
       "search": "Search",
       "noMatch": "No plugins match.",
@@ -830,14 +895,46 @@
       "permFps": "Show the game's frame rate (on Windows, the meter asks to run as administrator for it)",
       "permDeathRecap": "After a player kills you: who they were and the damage they did to you",
       "permLootRolls": "See Dice Roll loot: the item, who rolled what, and who won it",
+      "permLoot": "See your loot: the items you pick up or receive, and what you gather",
       "permBlackMarket": "See the Black Cloud Merchants' stock when you open their shop: the items and their prices",
-      "permKda": "Count your kills, assists and deaths against players (no names)",
+      "permKda": "Count your kills, assists and deaths against players, naming the players you kill or help kill",
       "permStats": "See your character's stats, such as cooldown reduction",
+      "permParty": "See your party members' names and classes",
+      "permReady": "See how many of your party have marked Ready, not who",
+      "permInventory": "See the items in your character's bag and personal warehouse",
       "permScreenshot": "Take screenshots of its own window, to the clipboard and your screenshot folder",
+      "permHotkeys": "Use keybinds you set for it in Settings → Keybinds (it is told only of those)",
       "testHint": "Early versions for anyone to try, signed like the others. They may change or have rough edges: tell us what you find.",
       "testTitle": "Test plugins",
       "autoUpdate": "Update plugins automatically",
-      "whatsNew": "What's new in {version}"
+      "whatsNew": "What's new in {version}",
+      "accessTitle": "Access",
+      "accessSees": "Sees",
+      "accessCan": "Can",
+      "optionsTitle": "Settings",
+      "more": "More",
+      "less": "Less",
+      "chipCharacter": "Your character",
+      "chipParty": "Your party",
+      "chipReady": "Ready checks",
+      "chipStats": "Your stats",
+      "chipLoot": "Your loot",
+      "chipInventory": "Bag and warehouse",
+      "chipLootRolls": "Dice rolls",
+      "chipBlackMarket": "Black Cloud Merchants",
+      "chipKda": "PvP kills and deaths",
+      "chipDeathRecap": "Who killed you",
+      "chipBossTimers": "Boss timers",
+      "chipFps": "Frame rate",
+      "chipWindow": "Its own window",
+      "chipWidgets": "Widgets",
+      "chipNotify": "Messages",
+      "chipStorage": "Save data",
+      "chipScreenshot": "Screenshots",
+      "chipHotkeys": "Keybinds",
+      "chipDecoder": "Game data ({n})",
+      "decoderIntro": "The game data it reads may include other players.",
+      "decoderTip": "Reads selected game fields, which may include other players"
     },
     "clearOnZone": {
       "label": "Clear the meter",
@@ -850,7 +947,347 @@
     "runAsAdmin": "Run as administrator",
     "runAsAdminTitle": "A2Tools - Run as administrator",
     "runAsAdminAsk": "Showing the game's frame rate needs the meter to run as administrator.\n\nRestart the meter as administrator now? Windows will ask each time the meter starts. You can turn this off in Settings.",
-    "shareData": "Sync useful data to A2Tools"
+    "shareData": "Sync useful data to A2Tools",
+    "damageNumbers": {
+      "title": "Floating Numbers",
+      "hint": "Your hits as numbers over the game, with the skill's icon and its hit labels. Place them with the layout editor.",
+      "enabled": "Show floating numbers",
+      "preview": "Preview",
+      "place": "Place on screen",
+      "reset": "Reset options",
+      "tabs": {
+        "skills": "Skills",
+        "display": "Display",
+        "appearance": "Appearance"
+      },
+      "hidden": {
+        "hint": "Turn a skill off to hide its numbers. Skills you've used while Floating Numbers was on are marked.",
+        "none": "No skills listed for this class.",
+        "used": "used",
+        "active": "Damage",
+        "other": "Other",
+        "healing": "Healing"
+      },
+      "merge": {
+        "label": "One number per cast",
+        "tip": "A skill's hits that land together show as one number."
+      },
+      "dot": {
+        "label": "Damage over time",
+        "tip": "Show the ticks of damage-over-time skills, smaller and fainter."
+      },
+      "style": {
+        "label": "Style",
+        "tip": "Arc: numbers fall along a curve. Column: straight down. Single: one number at a time, in place.",
+        "options": {
+          "arc": "Arc",
+          "column": "Column",
+          "single": "Single"
+        }
+      },
+      "motion": {
+        "label": "Motion",
+        "tip": "Top to bottom: numbers start at the top and fall. Bottom to top: they start low and rise. From the middle: they appear halfway, damage falling and healing rising.",
+        "options": {
+          "down": "Top to bottom",
+          "rise": "Bottom to top",
+          "middle": "From the middle"
+        }
+      },
+      "side": {
+        "label": "Curve towards",
+        "tip": "Which way an arc bulges.",
+        "options": {
+          "right": "Right",
+          "left": "Left"
+        }
+      },
+      "distance": {
+        "label": "Distance",
+        "tip": "How far a number travels in its life."
+      },
+      "curve": {
+        "label": "Curve",
+        "tip": "How far an arc bulges out."
+      },
+      "gap": {
+        "label": "Gap between the arcs",
+        "tip": "How far apart your numbers and those on you start."
+      },
+      "count": {
+        "label": "Numbers at once",
+        "tip": "At most this many on screen. Hits that come faster wait their turn, the weakest dropped."
+      },
+      "duration": {
+        "label": "Show time",
+        "tip": "How long a number stays. Big crits stay a little longer."
+      },
+      "icon": {
+        "label": "Skill icon"
+      },
+      "name": {
+        "label": "Skill name"
+      },
+      "tags": {
+        "label": "Hit labels",
+        "tip": "Crit, Back, Perfect, Double hit and the hit count under each number."
+      },
+      "position": {
+        "label": "Back and front attacks",
+        "tip": "Mark: back and front attacks as coloured badges, the skill icon edged in the same colour. Labels: in colour with the other hit labels. Off: not shown.",
+        "options": {
+          "mark": "Mark",
+          "tag": "Labels",
+          "off": "Off"
+        }
+      },
+      "dps": {
+        "label": "Your DPS",
+        "tip": "Your damage per second above the numbers, since your first hit after a pause."
+      },
+      "numbers": {
+        "label": "Numbers",
+        "options": {
+          "short": "Short (12.3K)",
+          "full": "Full (12,345)"
+        }
+      },
+      "look": {
+        "label": "Look",
+        "options": {
+          "classic": "Classic",
+          "clean": "Clean",
+          "neon": "Neon",
+          "ink": "Ink"
+        }
+      },
+      "size": {
+        "label": "Size"
+      },
+      "critSize": {
+        "label": "Crit size",
+        "tip": "How much bigger a crit is than a normal hit."
+      },
+      "bigCritSize": {
+        "label": "Big crit size",
+        "tip": "How much bigger a big crit is than a normal hit."
+      },
+      "bigCritTop": {
+        "label": "Big crits: top hits",
+        "tip": "A crit among your best hits of late, by this share, is a big crit."
+      },
+      "color": {
+        "label": "Colour"
+      },
+      "critColor": {
+        "label": "Crit colour"
+      },
+      "bigCritColor": {
+        "label": "Big crit colour"
+      },
+      "backColor": {
+        "label": "Back attack colour"
+      },
+      "frontColor": {
+        "label": "Front attack colour"
+      },
+      "outline": {
+        "label": "Outline",
+        "tip": "A dark edge, so numbers read over bright effects."
+      },
+      "effects": {
+        "label": "Effects",
+        "tip": "The pop, shake and flash as numbers appear. Off: numbers just show and fade.",
+        "options": {
+          "full": "Full",
+          "subtle": "Subtle",
+          "off": "Off"
+        }
+      },
+      "font": {
+        "label": "Font",
+        "options": {
+          "meter": "Meter"
+        }
+      },
+      "fps": {
+        "label": "Animation frame rate",
+        "tip": "Lower uses less CPU and GPU while numbers move, in bigger steps.",
+        "options": {
+          "15": "15 fps",
+          "30": "30 fps",
+          "45": "45 fps",
+          "60": "60 fps"
+        }
+      },
+      "heals": {
+        "label": "Your heals",
+        "tip": "Your heals as green numbers too, shields and life drain included. Off by default."
+      },
+      "minDamage": {
+        "label": "Hide damage below",
+        "tip": "Numbers smaller than this aren't shown (after a skill's hits add up).",
+        "options": {
+          "0": "Show all",
+          "1000": "1K",
+          "5000": "5K",
+          "10000": "10K",
+          "50000": "50K",
+          "100000": "100K"
+        }
+      },
+      "minHeal": {
+        "label": "Hide healing below",
+        "tip": "Heals smaller than this aren't shown.",
+        "options": {
+          "0": "Show all",
+          "500": "500",
+          "2000": "2K",
+          "10000": "10K"
+        }
+      },
+      "mergeWindow": {
+        "label": "Gather hits for",
+        "tip": "Together: a skill's hits that land at once make one number. Longer: its hits within that time do too, so a multi-hit skill shows one total.",
+        "options": {
+          "0": "Together",
+          "250": "0.25 s",
+          "500": "0.5 s",
+          "1000": "1 s"
+        }
+      },
+      "dotEvery": {
+        "label": "Over time, show every",
+        "tip": "Each tick, or the ticks of a damage- or healing-over-time skill added up and shown every few seconds.",
+        "options": {
+          "0": "Each tick",
+          "2": "2 s",
+          "3": "3 s",
+          "5": "5 s"
+        }
+      },
+      "sticky": {
+        "label": "Sticky crits",
+        "tip": "Crits pop near the top and stay in place, then fade, instead of travelling."
+      },
+      "iconSide": {
+        "label": "Icon side",
+        "tip": "Which side of the number the skill icon is on. Auto: after it, before it when numbers line up on the right.",
+        "options": {
+          "auto": "Auto",
+          "left": "Left",
+          "right": "Right"
+        }
+      },
+      "decimals": {
+        "label": "Decimals",
+        "tip": "How many decimals short numbers have. Auto: as the game shows them.",
+        "options": {
+          "auto": "Auto",
+          "0": "12K",
+          "1": "12.3K",
+          "2": "12.34K"
+        }
+      },
+      "opacity": {
+        "label": "Opacity",
+        "tip": "How solid the numbers are: lower lets more of the game show through."
+      },
+      "outlineWeight": {
+        "label": "Outline weight",
+        "options": {
+          "thin": "Thin",
+          "thick": "Thick"
+        }
+      },
+      "shadow": {
+        "label": "Shadow",
+        "tip": "A soft shadow under each number, its icon and labels."
+      },
+      "critFont": {
+        "label": "Crit font",
+        "tip": "Crits in another font, or the same as the other numbers.",
+        "options": {
+          "same": "Same",
+          "meter": "Meter"
+        }
+      },
+      "incoming": {
+        "label": "Damage and healing on you",
+        "tip": "Hits you take and heals others give you, along a second arc on the other side, curving the other way."
+      },
+      "incomingHeals": {
+        "label": "Heals on you",
+        "tip": "Party members' heals on you, in green."
+      },
+      "incomingColor": {
+        "label": "Damage taken colour"
+      },
+      "incomingHits": {
+        "label": "Hits on you",
+        "tip": "Monsters' and players' hits."
+      },
+      "incomingDots": {
+        "label": "Damage over time on you",
+        "tip": "Each tick of poison, bleeding and the like, or added up as \"Over time, show every\" says."
+      },
+      "incomingHots": {
+        "label": "Heals over time on you",
+        "tip": "Party members' heals over time on you, in green."
+      },
+      "hots": {
+        "label": "Your heals over time",
+        "tip": "The ticks of your heals over time, with your heals."
+      },
+      "potions": {
+        "label": "Potions and food",
+        "tip": "Your potions', serums' and food's healing, in green: on the side for you when it shows."
+      },
+      "groups": {
+        "yours": "Your numbers",
+        "onYou": "On you",
+        "combine": "Adding up and hiding",
+        "motion": "Movement",
+        "onEach": "On each number",
+        "format": "Number format",
+        "theme": "Theme",
+        "size": "Size",
+        "colours": "Colours",
+        "text": "Text",
+        "shown": "Skills shown"
+      }
+    },
+    "backup": {
+      "title": "Backup",
+      "label": "Back up everything to A2 Tools",
+      "promo": "Support A2 Tools with a donation ($5 a year) to back up everything: your settings, fight history and every plugin's data (PvP, gathering, crafting), kept privately in your A2 Tools account.",
+      "support": "Support A2 Tools",
+      "now": "Back up now",
+      "auto": "Back up automatically",
+      "autoHint": "After a fight is saved, and when the meter starts, at most once an hour.",
+      "slices": "Include upload slices (large)",
+      "slicesHint": "The packets kept to upload or verify each fight: about 0.5 MB a fight. Only needed to upload fights again later.",
+      "restore": "Restore a backup",
+      "restoreHint": "The meter restarts and puts it in place. Files it replaces are kept in the restore-previous folder.",
+      "snapshot": "Backup",
+      "restoreButton": "Restore",
+      "delete": "Delete backup",
+      "last": "Last backup: {when} ({files} files)",
+      "never": "Not backed up from this PC yet.",
+      "used": "{used} of {quota} MB used",
+      "readOnly": "Your supporter status has ended: you can still restore, but no new backups are made.",
+      "running": "Backing up…",
+      "restoreConfirm": "Press again to restore",
+      "deleteConfirm": "Press again to delete",
+      "restoring": "Downloading the backup… the meter restarts when it's done."
+    },
+    "parseAnim": "Animate DPS percentiles as they appear",
+    "groups": {
+      "fights": "Fights",
+      "hide": "Hide or close the meter",
+      "numbers": "Numbers",
+      "layout": "Layout and buttons"
+    }
   },
   "support": {
     "button": "Support Me",
@@ -896,8 +1333,29 @@
     "a2toolsUser": "Uses A2Tools",
     "dpsSuffix": "/s",
     "others": "Others",
-    "critRate": "Critical hit rate",
-    "deaths": "Died {count} times in this fight"
+    "deaths": "Died {count} times in this fight",
+    "parse": "Percentile {pct}: ahead of {pct}% of {n} logs on this boss with this class",
+    "parseCpUnknown": "CP unknown: compared with all players",
+    "parseFigures": "Best DPS at {cp} CP: typical {p50}/s, top 25% {p75}/s, top 10% {p90}/s",
+    "parseCard": {
+      "head": "{mode} percentile · {n} logs",
+      "bestAt": "Best DPS at {cp} CP",
+      "typical": "typical",
+      "top25": "top 25%",
+      "top10": "top 10%",
+      "typicalCp": "50 is typical for your CP",
+      "typicalAll": "50 is typical for this class"
+    },
+    "parseFew": "Few logs yet ({n})",
+    "parseNone": "Not ranked: under 5% of the damage, or too few logs for this boss and class",
+    "parseVerdict": {
+      "low": "Room to grow",
+      "onTrack": "On track",
+      "great": "Great",
+      "top": "Exceptional"
+    },
+    "parseScale": "50 is typical",
+    "critRate": "Critical hit rate"
   },
   "skills": {
     "fallback": "Skill {code}",
@@ -1005,6 +1463,7 @@
     "showControls": "Show the controls",
     "popOut": "Open in its own window",
     "pluginSettings": "Plugin settings",
+    "editLayout": "Edit layout",
     "hide": "Hide (the plugin keeps running)",
     "close": "Hide the dock (the plugins keep running)",
     "hideMeter": "Hide the DPS meter",
@@ -1028,6 +1487,25 @@
     "never": "Your PC's name and your character's full name are never sent.",
     "policy": "Privacy policy",
     "continue": "Continue"
+  },
+  "layout": {
+    "title": "Edit layout",
+    "hint": "Drag any piece into place. Dropped near an edge, it snaps to it. Double-click a plugin's piece to lock or unlock it.",
+    "snap": "Snap",
+    "gridOff": "Grid: off",
+    "gridOn": "Grid: {px} px",
+    "cancel": "Cancel",
+    "done": "Done",
+    "lockAll": "Lock all",
+    "unlockAll": "Unlock all",
+    "lockAllTip": "Lock the meter and every plugin's widgets: clicks go through them to the game",
+    "unlockAllTip": "Unlock the meter and every plugin's widgets"
+  },
+  "netNotice": {
+    "title": "Can't reach A2 Tools' servers",
+    "text": "Plugins, updates and boss timers couldn't be downloaded, even after trying again. This is usually the internet connection: Cloudflare's free 1.1.1.1 app fixes it for most players.",
+    "ok": "OK",
+    "help": "How to fix it"
   },
   "sharingNotice": {
     "title": "Your fights help build the leaderboards",
@@ -1056,6 +1534,26 @@
     "none": "No release notes yet.",
     "failed": "Couldn't load the release notes. They are also on GitHub, below."
   },
+  "feedback": {
+    "title": "Feedback",
+    "intro": "Found a bug or have an idea? Tell the developer. Only what you type here is sent, with the meter's version and your system (for example Windows): no logs, no character names.",
+    "message": "Message",
+    "messagePlaceholder": "What happened, or what would you like to see?",
+    "contact": "Contact (optional)",
+    "contactPlaceholder": "Email or Discord name",
+    "contactHint": "Only used to reply to you. Leave it empty to send anonymously.",
+    "send": "Send",
+    "sending": "Sending...",
+    "sent": "Sent. Thank you!",
+    "empty": "Write a message first.",
+    "tooLong": "The message is too long: {max} characters at most.",
+    "contactTooLong": "The contact is too long.",
+    "rateLimited": "That's a lot of feedback for one hour. Please try again a little later.",
+    "unavailable": "Feedback can't be received right now. Please try again later.",
+    "offline": "Couldn't reach a2tools.app. Check your connection and try again.",
+    "invalid": "a2tools.app didn't accept it: {error}",
+    "failed": "Couldn't send it. Please try again later."
+  },
   "footerMenu": {
     "tip": "Choose what the footer shows",
     "ttk": "Time to kill estimate",
@@ -1064,7 +1562,8 @@
     "ping": "Ping",
     "jitter": "Jitter: {ms} ms",
     "fpTimer": "Flight power refill time",
-    "fpPin": "Flight power as a pin"
+    "fpPin": "Flight power as a pin",
+    "fpDetailed": "Detailed flight timer"
   },
   "chatCopy": {
     "title": "Copy your result for the game's chat",
@@ -1076,5 +1575,32 @@
   "fpTimer": {
     "tip": "Flight power: {now} / {max} ({pct}%), full in {time}",
     "tipFlying": "Flight power: {now} / {max} ({pct}%), {time} of flight left"
+  },
+  "damageNumbers": {
+    "title": "Floating Numbers",
+    "dps": "DPS",
+    "tags": {
+      "crit": "Crit",
+      "back": "Back",
+      "front": "Front",
+      "perfect": "Perfect",
+      "double": "Double hit",
+      "crits": "{n} crit"
+    }
+  },
+  "fpPin": {
+    "forward": "Forward",
+    "glide": "Glide",
+    "sprint": "Sprint",
+    "flying": "Flying",
+    "refilling": "Refilling",
+    "of": "of {time}",
+    "seconds": "{n} s"
+  },
+  "backupPrompt": {
+    "title": "Back up your meter data?",
+    "text": "As a supporter, your settings, fight history and plugin data (PvP, gathering, crafting) can be backed up to your A2 Tools account automatically, privately, at most once an hour. You can change this in Settings → A2 Tools Account.",
+    "later": "Not now",
+    "on": "Turn on backups"
   }
 }

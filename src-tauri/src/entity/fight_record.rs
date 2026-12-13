@@ -13,7 +13,12 @@ pub struct FightRecord {
     pub target_id: i32,
     pub start_time_ms: i64,
     pub duration_ms: i64,
-    pub total_damage: i32,
+    pub total_damage: i64,
+    /// HP loss observed on an open-world boss, including damage whose hits
+    /// the server did not send. An aggregate only, never attributed to skills
+    /// or actors. Absent in older fights and when no matching reading exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub world_boss_observed_damage: Option<i64>,
     /// Job class prefix IDs (e.g. [11, 14, 17]) for language-independent storage.
     pub jobs: Vec<String>,
     /// Job class prefix IDs for i18n resolution (new field).
@@ -76,6 +81,11 @@ pub struct FightRecord {
     /// when the meter started after the login sheet with no change since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub player_stats: Option<crate::capture::abnormal::FightStats>,
+    /// The recording player's Genus (`capture::genus`) as last read for them,
+    /// in this session or kept from an earlier one, for deriving later.
+    /// `None` before 2.1.7 and while the meter has never seen it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player_genus: Option<crate::capture::genus::Genus>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -86,7 +96,11 @@ pub struct FightSummary {
     pub target_id: i32,
     pub start_time_ms: i64,
     pub duration_ms: i64,
-    pub total_damage: i32,
+    pub total_damage: i64,
+    /// Optional observed aggregate for display; `total_damage` remains the
+    /// recorded hits used by personal bests and derived fights.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub world_boss_observed_damage: Option<i64>,
     pub jobs: Vec<String>,
     #[serde(default)]
     pub job_ids: Vec<i32>,
@@ -159,25 +173,34 @@ impl FightRecord {
     }
 }
 
-/// Obscure a nickname for privacy: keep first char and last char, mask the middle.
-/// For CJK names (2-3 chars), keep first char, mask rest.
-/// The local player's name is NOT obscured.
+/// A party member's name as fights keep and upload it: its first character
+/// and four stars (`Naicha` is `N****`), so neither its end nor its length
+/// shows; a name of one or two characters (common in Chinese and Korean),
+/// whose first is half of it, only `****`. The first two characters, the
+/// last and up to four stars before (`Na***a`) left too much to tell who it
+/// was. The local player's name is not obscured.
 pub fn obscure_nickname(name: &str) -> String {
-    let chars: Vec<char> = name.chars().collect();
-    // One character would be the name itself (#131).
-    if chars.len() <= 1 {
-        return if chars.is_empty() { String::new() } else { "*".to_string() };
+    const STARS: &str = "****";
+    let mut chars = name.trim().chars();
+    match (chars.next(), chars.next(), chars.next()) {
+        (None, _, _) => String::new(),
+        (Some(first), Some(_), Some(_)) => format!("{first}{STARS}"),
+        _ => STARS.to_string(),
     }
-    if chars.len() == 2 {
-        return format!("{}*", chars[0]);
+}
+
+/// A name masked the older way ("Na***a": the first two, the last, stars) as
+/// `obscure_nickname` masks today ("N****"): fights saved before keep theirs,
+/// and are shown in today's form. A name without stars is left as it is.
+pub fn remask(name: &str) -> Option<String> {
+    if !name.contains('*') {
+        return None;
     }
-    if chars.len() == 3 {
-        return format!("{}*{}", chars[0], chars[2]);
-    }
-    // For longer names: first 2 chars + asterisks + last char
-    let mask_len = (chars.len() - 3).min(4);
-    let mask: String = std::iter::repeat_n('*', mask_len).collect();
-    format!("{}{}{}{}", chars[0], chars[1], mask, chars[chars.len() - 1])
+    let today = match name.trim().chars().next() {
+        Some(first) if first != '*' => format!("{first}****"),
+        _ => "****".to_string(),
+    };
+    (today != name).then_some(today)
 }
 
 #[cfg(test)]
@@ -185,8 +208,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_one_character_name_is_masked() {
-        assert_eq!(obscure_nickname("劍"), "*");
+    fn an_older_mask_reads_as_todays() {
+        assert_eq!(remask("Na***a").as_deref(), Some("N****"));
+        assert_eq!(remask("Lu****y").as_deref(), Some("L****"));
+        assert_eq!(remask("**"), Some("****".to_string()));
+        assert_eq!(remask("N****"), None, "already today's");
+        assert_eq!(remask("****"), None);
+        assert_eq!(remask("Naicha"), None, "not masked");
+    }
+
+    #[test]
+    fn a_name_keeps_its_first_character_only() {
+        assert_eq!(obscure_nickname("Naicha"), "N****");
+        assert_eq!(obscure_nickname("ICHFSxKirWee"), "I****", "no length shows");
+        assert_eq!(obscure_nickname("Kai"), "K****");
+        // One or two characters: the first would be half the name (#131).
+        assert_eq!(obscure_nickname("劍"), "****");
+        assert_eq!(obscure_nickname("나무"), "****");
         assert_eq!(obscure_nickname(""), "");
     }
 
@@ -205,7 +243,24 @@ mod tests {
         let record: FightRecord = serde_json::from_value(old_record()).unwrap();
         assert!(record.buffs.is_none());
         assert!(record.stagger.is_none());
+        assert!(record.world_boss_observed_damage.is_none());
         assert_eq!(serde_json::to_value(&record).unwrap(), old_record());
+    }
+
+    #[test]
+    fn observed_world_boss_damage_round_trips_separately_from_hits() {
+        let mut json = old_record();
+        json["worldBossObservedDamage"] = serde_json::json!(5_000_000_000i64);
+        let record: FightRecord = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(record.total_damage, 1000);
+        assert_eq!(record.details.total_target_damage, 1000);
+        #[cfg(feature = "desktop")]
+        {
+            let summary = crate::history::summary::of(&record);
+            assert_eq!(summary.total_damage, 1000);
+            assert_eq!(summary.world_boss_observed_damage, Some(5_000_000_000));
+        }
+        assert_eq!(serde_json::to_value(&record).unwrap(), json);
     }
 
     #[test]

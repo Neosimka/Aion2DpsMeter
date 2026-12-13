@@ -407,6 +407,7 @@ mod tests {
             start_time_ms: 0,
             duration_ms: 1000,
             total_damage: 1,
+            world_boss_observed_damage: None,
             jobs: vec![],
             job_ids: vec![],
             details: TargetDetailsResponse {
@@ -440,6 +441,10 @@ mod tests {
                     level: 0,
                     gear_score: 0,
                     combat_power: 0,
+                    parse: None,
+                    parse_now: None,
+                    parse_cp: None,
+                    parse_cp_now: None,
                 })
                 .collect(),
             is_train: false,
@@ -453,6 +458,7 @@ mod tests {
             killed: None,
             max_hp_from_spawn: None,
             player_stats: None,
+            player_genus: None,
         }
     }
 

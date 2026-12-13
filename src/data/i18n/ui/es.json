@@ -1,6 +1,8 @@
 {
   "header": {
     "title": "Aion2DpsMeter",
+    "pluginDock": "Panel de plugins",
+    "refreshPlugins": "Recargar complementos",
     "display": {
       "dps": "DPS",
       "total": "DÑO",
@@ -23,14 +25,22 @@
         "stagger": "Aturdimiento",
         "bossStagger": "Aturdimiento del jefe %",
         "statColours": "Colores por estadística",
-        "deaths": "Contador de muertes"
+        "deaths": "Contador de muertes",
+        "parse": "Percentil de DPS",
+        "rank": "Números de posición"
       },
       "sortBy": "Ordenar por esto",
       "menuTip": "Elige qué muestran las filas. Rueda o clic derecho: siguiente métrica",
       "bossStaggerTip": "Cuánto se ha vaciado la barra de aturdimiento del jefe, en su barra de vida",
       "sortCol": "Orden",
       "showCol": "Mostrar",
-      "statColoursTip": "Cada estadística en su color en las filas, el menú y el botón"
+      "statColoursTip": "Cada estadística en su color en las filas, el menú y el botón",
+      "parseOverall": "General",
+      "parseByCp": "Por poder",
+      "parseOverallTip": "Frente a todos los registros de este jefe con esta clase",
+      "parseByCpTip": "Frente a registros de jugadores con un poder de combate similar",
+      "parseTip": "Dónde queda el DPS de cada jugador, de 0 a 100, entre los registros de a2tools.app de este jefe y clase",
+      "rankTip": "La posición de cada fila en el orden actual, antes del icono de clase"
     },
     "updates": {
       "meter": "A2Tools DPS Meter {version} está disponible",
@@ -159,7 +169,10 @@
       "parriedTakenTip": "De los golpes recibidos: desviados y, entre paréntesis, desviados a la perfección",
       "parryRateTip": "De tus golpes: la parte que el objetivo desvió",
       "stagger": "Aturdimiento",
-      "staggerTip": "Aturdimiento infligido a las barras de los jefes, y entre paréntesis la parte de todo el aturdimiento"
+      "staggerTip": "Aturdimiento infligido a las barras de los jefes, y entre paréntesis la parte de todo el aturdimiento",
+      "parse": "Percentil de DPS",
+      "parseTip": "Al final del combate, frente a los registros de entonces; el de hoy entre paréntesis si difiere",
+      "parseAsOf": "Registros del {date}"
     },
     "titleFor": "de",
     "titleVs": "contra",
@@ -231,6 +244,7 @@
     },
     "fightTimeline": "Cronología del combate",
     "replay": {
+      "noOthersTiming": "La repetición excluye a los demás porque no se registraron los momentos de sus golpes. Finaliza la repetición para ver el total observado.",
       "label": "Repetición",
       "title": "Repetición",
       "play": "Reproducir repetición",
@@ -257,6 +271,15 @@
     "hpsChart": "Curación por segundo",
     "sectionChart": "Gráfico",
     "showSections": "Secciones visibles",
+    "zoom": {
+      "label": "Zoom",
+      "in": "Acercar",
+      "out": "Alejar",
+      "fit": "Todo",
+      "fitTitle": "Mostrar todo el combate",
+      "hint": "Ctrl + rueda del ratón amplía alrededor del puntero; arrastra las pistas para moverte.",
+      "position": "Parte visible del combate"
+    },
     "hoverTooltip": {
       "loading": "Cargando...",
       "empty": "No hay datos de habilidades de este combate",
@@ -387,6 +410,7 @@
     "title": "Ajustes",
     "lockedPort": "Conexión detectada",
     "resetDetection": "Detectar de nuevo",
+    "mirroredCapture": "El juego se ejecuta en otro PC (captura en espejo)",
     "characterName": "Tu personaje",
     "characterNamePlaceholder": "Introduce el nombre de tu personaje",
     "pinMeToTop": "Mantener mi fila arriba",
@@ -434,7 +458,9 @@
     "roundDps": "Abreviar DPS en miles (13k)",
     "showDpsSuffix": "Añadir /s al DPS",
     "autoHideMeter": "Ocultar cuando AION2 no está activo",
-    "hideWhenGameClosed": "Ocultar mientras AION2 está cerrado",
+    "hideWhenGameClosed": "Ocultar el medidor mientras AION2 está cerrado",
+    "hideForGameMenus": "Ocultar superposiciones con menús del juego abiertos",
+    "hideForGameMenusAlt": "Aquí no se distingue mantener Alt de un menú: el juego se ejecuta como administrador y el medidor no, así que Windows le oculta la tecla Alt. Activa «Ejecutar como administrador» (en Avanzado) para que Alt mantenga visibles las superposiciones.",
     "closeWithGame": "Cerrar el medidor al cerrar AION2",
     "hideWhenSolo": "Mostrar solo en grupo",
     "hideOutOfCombat": {
@@ -444,11 +470,20 @@
     },
     "showSuspendBtn": "Mostrar botón de pausar captura",
     "showLockBtn": "Mostrar botón de bloqueo (clic a través)",
+    "lockKeepButtons": "Botones pulsables aunque esté bloqueado",
+    "editLayout": "Colocar el medidor, los pines y los widgets",
+    "editLayoutBtn": "Editar diseño",
+    "editLayoutUnsupported": "Este escritorio coloca él mismo las ventanas del medidor, así que aquí no se puede editar el diseño.",
+    "showDockBtn": "Mostrar el botón del panel de plugins",
+    "showRefreshPluginsBtn": "Mostrar el botón para recargar complementos",
+    "showEditLayoutBtn": "Mostrar el botón para editar el diseño",
     "playerLimit": {
       "label": "Máx. jugadores mostrados"
     },
     "partyPresence": "Mostrar usuarios de A2Tools en mi grupo",
+    "crashDiagnostics": "Diagnóstico de cierres",
     "debugLogging": "Registro de depuración",
+    "watchdog": "Vigilancia de bloqueos",
     "quit": "Salir",
     "discord": {
       "title": "Discord",
@@ -474,7 +509,13 @@
       "reconnecting": "Reconectando con el medidor…",
       "player": "Jugador",
       "displayName": "Tu nombre en el directo",
-      "displayNamePlaceholder": "Nombre de tu personaje"
+      "displayNamePlaceholder": "Nombre de tu personaje",
+      "sources": "Más fuentes de navegador",
+      "sourcesHelp": "Cada elemento que el medidor muestra sobre el juego tiene su propia URL. El diseño completo los muestra todos donde están en tu pantalla: dale a esa fuente el tamaño de tu captura del juego y colócala sobre el juego.",
+      "sourceLayout": "Diseño completo (estíralo sobre el juego)",
+      "sourceFpPin": "Indicador de poder de vuelo",
+      "sourceDamageNumbers": "Números flotantes",
+      "sourceWidget": "Widget: {name}"
     },
     "version": "Versión",
     "update": {
@@ -544,6 +585,7 @@
       }
     },
     "textureOffset": "Desplazar texturas",
+    "textureMine": "Solo en mi barra",
     "barTexture": {
       "label": "Textura de barras",
       "supportersOnly": "Para quienes apoyan: inicia sesión arriba, en Cuenta de A2 Tools, para usarla.",
@@ -620,13 +662,17 @@
       "toggle": "Mostrar/ocultar ventana",
       "pressKeys": "Pulsa las teclas...",
       "tooManyKeys": "Máximo 3 teclas",
+      "unsupportedKey": "Elige otra tecla",
       "plugins": "Mostrar/ocultar ventanas de plugins",
+      "layout": "Editar diseño",
       "hidePins": "Ocultar también los pines de plugins",
       "notSet": "Sin asignar",
       "restoreDefaults": "Restaurar predeterminados",
       "hint": "Haz clic en un atajo y pulsa de 1 a 3 teclas. Esc cancela.",
       "lock": "Bloquear/desbloquear superposición",
-      "openDesktop": "Atajos del escritorio"
+      "openDesktop": "Atajos del escritorio",
+      "pluginsGroup": "Plugins",
+      "clear": "Quitar"
     },
     "defaultMeterMode": {
       "label": "Modo de objetivo al iniciar"
@@ -653,6 +699,12 @@
         "off": "Sin límite"
       }
     },
+    "trainAutoReset": {
+      "label": "Reinicio automático del modo entrenamiento",
+      "options": {
+        "off": "Desactivado"
+      }
+    },
     "historyLimit": {
       "label": "Combates guardados en el historial",
       "options": {
@@ -674,13 +726,15 @@
       "failed": "Error al iniciar sesión: {error}",
       "supporter": "Mecenas",
       "guestUpload": "Subir combates de jefe sin cuenta",
-      "guestUploadHint": "Al terminar un combate de jefe se sube a a2tools.app, público, sin cuenta. Los demás jugadores siguen ocultos. Si inicias sesión más tarde, los combates subidos desde este PC pasan a ser tuyos.",
+      "guestUploadHint": "Al terminar un combate de jefe se sube a a2tools.app, público, sin cuenta. Los demás jugadores siguen ocultos. Los miembros del grupo que eligieron mostrarse en a2tools.app aparecen con su nombre completo. Si inicias sesión más tarde, los combates subidos desde este PC pasan a ser tuyos.",
       "guestClaimHint": "Los combates subidos desde este PC se guardan para ti. Inicia sesión aquí para que sean tuyos, o consigue un código para reclamarlos desde otro dispositivo.",
       "guestClaimButton": "Obtener un código",
       "guestClaimCode": "Introduce {code} en {url} con la sesión iniciada. El código caduca en 15 minutos.",
       "claimed": "{count} combates subidos desde este PC ahora son tuyos.",
       "autoUpload": "Subir combates de jefe automáticamente",
-      "autoUploadHint": "Cuando termina un combate de jefe, se sube a tu cuenta con la visibilidad que elegiste en a2tools.app. Los demás jugadores quedan ocultos. Los muñecos de entrenamiento nunca se suben."
+      "autoUploadHint": "Cuando termina un combate de jefe, se sube a tu cuenta con la visibilidad que elegiste en a2tools.app. Los demás jugadores quedan ocultos. Los miembros del grupo que eligieron mostrarse en a2tools.app aparecen con su nombre completo. Los muñecos de entrenamiento nunca se suben.",
+      "partyNames": "Mostrar mi nombre en los registros de mi grupo",
+      "partyNamesHint": "El nombre de tu personaje aparece completo, y cuenta en las clasificaciones, en los registros que suben los miembros de tu grupo. Activado: tu personaje se vincula en tu próxima subida de grupo con sesión iniciada y luego se revisan los últimos 30 días. Desactivado: sales de las clasificaciones al instante y los registros guardados se vuelven a ocultar en unas horas."
     },
     "sendLogs": {
       "hint": "Envía tu registro de depuración y tus registros de paquetes más recientes (3 archivos en total) al desarrollador, para un informe de errores.",
@@ -701,6 +755,7 @@
       "characterName": "Tu nombre e ID en el juego, para que el medidor sepa qué fila eres tú. Normalmente se detecta solo.",
       "device": "La conexión de red de la que el medidor lee el tráfico del juego. La detección automática la encuentra; con VPN, elígela a mano.",
       "lockedPort": "El adaptador y el puerto en que se encontró el juego.",
+      "mirroredCapture": "Para un PC que lee una copia en espejo del tráfico del juego mientras AION2 se ejecuta en otro PC: se leen todos los adaptadores, también sin dirección, en modo promiscuo, y aquí no hace falta una ventana de AION2. Reinicia el medidor para aplicarlo.",
       "defaultMeterMode": "El modo de objetivo con el que se abre: Jefe, Objetivo, Entrenamiento o Todos.",
       "playerLimit": "Cuántas filas de jugadores muestra el medidor; el resto se omite.",
       "pinMeToTop": "Tu fila queda primera, sin importar tu daño.",
@@ -711,6 +766,9 @@
       "roundDps": "13.412 se muestra como 13k.",
       "showSuspendBtn": "Un botón en el medidor que deja de leer el tráfico del juego hasta que lo pulses de nuevo.",
       "showLockBtn": "Un botón que hace que el medidor ignore el ratón, para que los clics lleguen al juego.",
+      "lockKeepButtons": "Con el medidor bloqueado, sus botones siguen respondiendo; en el resto, los clics pasan al juego.",
+      "editLayout": "Desbloquea a la vez el medidor, el pin de FP y todos los widgets de plugins para arrastrarlos a su sitio. Listo guarda los nuevos sitios; Cancelar los devuelve.",
+      "showDockBtn": "Un botón en el medidor que abre y cierra el panel de plugins.",
       "windowOpacity": "Cuán transparente es el fondo del medidor. Las barras y el texto no cambian.",
       "titleOpacity": "Qué tan transparente es la barra de título del medidor, aparte del fondo de debajo. Hasta que lo muevas, sigue al fondo.",
       "meterOpacity": "Cuán sólidas son las barras de daño de color.",
@@ -719,27 +777,33 @@
       "partyStat": "El número junto al nombre de cada jugador, en el medidor y en Detalles. Solo los miembros de tu grupo tienen uno.",
       "barTexture": "Un diseño sobre las barras del medidor. Un agradecimiento por apoyar A2 Tools.",
       "textureOffset": "Cada barra empieza su textura en un punto distinto, para que no se vean todas iguales.",
+      "textureMine": "Solo tu barra lleva la textura; las de los demás quedan normales.",
       "trainingMode": "En modo entrenamiento, qué muñecos muestra la ventana de detalles: todos juntos o solo el que más golpeas.",
       "trainTimeLimit": "En el modo Entrenamiento, los golpes a los muñecos cuentan durante este tiempo tras el primero. Después el medidor se detiene hasta que pulses Actualizar, que reinicia el tiempo.",
+      "trainAutoReset": "En el modo entrenamiento, volver a golpear un muñeco de entrenamiento tras este tiempo sin golpear ninguno empieza un combate nuevo. Hasta entonces, el último combate sigue en el medidor.",
       "historyLimit": "Cuántos combates guarda el historial. Los más antiguos se borran al guardar nuevos, salvo los que tienen una marca personal. Un combate ocupa unos 70 KB, así que 5000 ocupan unos 350 MB. Bajar el límite borra en el siguiente guardado los combates más antiguos que lo superen.",
       "allTargetsWindow": "En el modo Todos los objetivos, el medidor suma cada objetivo golpeado dentro de este tiempo antes del último golpe.",
       "updateRate": "Cada cuánto se actualizan los números del medidor. Más rápido muestra los golpes antes pero usa más CPU.",
       "partyPresence": "Los miembros del grupo que también usan A2Tools ven una pequeña etiqueta A2 junto a tu nombre, y tú ves la suya. Cualquiera del grupo que use A2Tools puede verla, así que sabrá que usas un medidor de terceros. Solo se envían hashes de nombres de personaje y servidores.",
+      "crashDiagnostics": "Si el medidor se cierra solo: activa el registro de depuración, el registro de paquetes, la vigilancia de bloqueos y los volcados de fallo, para que tras un cierre «Enviar registros al dev» tenga todo lo necesario. Windows pide permisos de administrador una vez. Un volcado guarda parte de lo que el medidor tenía en memoria, que puede incluir nombres o chat. Además, Windows vigila más de cerca la memoria del medidor, lo que lo ralentiza un poco; esto funciona desde el próximo inicio.",
       "debugLogging": "Escribe un registro de diagnóstico que el desarrollador puede usar para encontrar problemas.",
+      "watchdog": "Comprueba cada pocos segundos que cada parte del medidor sigue respondiendo y anota en el registro cuál se detuvo. Ayuda a encontrar bloqueos; mejor con el registro de depuración activado.",
       "saveRawPackets": "Graba el tráfico bruto del juego para informes de errores. El registro de depuración se activa con él.",
       "globalHotkeys": "Las teclas de abajo funcionan en cualquier momento, incluso con el juego en primer plano. Desactivado, quedan libres para otros programas. En Linux las registra el escritorio, que puede pedirte que las apruebes.",
       "pluginDevMode": "Carga complementos desde carpetas de este equipo, para crearlos y probarlos. No están revisados, así que carga solo los que sean de confianza.",
       "showMeter": "Desactivado: solo se ven tus plugins. El medidor sigue registrando combates y subiéndolos en segundo plano. Vuelve a mostrarlo aquí, con el atajo de mostrar/ocultar o con el botón del medidor en una ventana de plugin.",
       "clearOnZone": "Cuándo desaparece el último combate del medidor tras un cambio de zona. Todos los combates quedan en el Historial igualmente.",
       "hideWhenGameClosed": "El medidor se oculta mientras el juego no está abierto y vuelve cuando se inicia.",
+      "hideForGameMenus": "El medidor y todas las superposiciones se ocultan mientras un menú del juego, el inventario o el mapa está abierto, y vuelven al cerrarlo. Mantener Alt para el cursor las deja visibles para hacer clic.",
       "closeWithGame": "El medidor se cierra solo unos 10 segundos después de cerrar AION2. Si se abre antes que el juego, lo espera.",
       "hidePins": "El atajo de arriba oculta también los iconos y pines de los plugins, además de sus ventanas y el dock. Los nuevos siguen ocultos hasta la siguiente pulsación.",
       "hideWhenSolo": "El medidor se oculta mientras no estás en un grupo y vuelve cuando te unes a uno. El atajo de mostrar/ocultar lo sigue mostrando.",
       "hideOutOfCombat": "El medidor se oculta tras este tiempo fuera de combate y vuelve con el siguiente golpe. Sigue visible mientras Ajustes, Historial o Detalles están abiertos, o el ratón está encima.",
       "runAsAdmin": "Necesario para mostrar los FPS del juego. Windows lo pedirá cada vez que se inicie el medidor.",
-      "shareData": "Comparte los temporizadores de jefes de campo y las Solicitudes de suministros de tu servidor con a2tools.app, para mantener A2Tools al día para todos: los jefes de tu mapa, los que ves morir y su vida, los tablones de solicitudes tras cada reinicio y las clasificaciones que abres. No se envía nada sobre tu personaje.",
+      "shareData": "Comparte los temporizadores de jefes de campo y las Solicitudes de suministros de tu servidor con a2tools.app, para mantener A2Tools al día para todos: los jefes de tu mapa, los que ves morir y su vida, los tablones de solicitudes tras cada reinicio, las clasificaciones que abres y tus recolecciones con los niveles de tus habilidades de recolección. Con el complemento Roster, también los cambios de tu poder de combate y tu puntuación de equipo con los atributos y objetos que cambiaron con ellos, tu clase y tu nivel, para descubrir cómo calcula el juego el poder de combate. No se envía nada que identifique a tu personaje.",
       "pluginAutoUpdate": "Al iniciar el medidor, las actualizaciones de plugins se instalan solas, en segundo plano. Una actualización que pide algo nuevo sigue esperando tu confirmación.",
-      "meterAnchor": "El borde del medidor que no se mueve cuando aparecen o desaparecen filas."
+      "meterAnchor": "El borde del medidor que no se mueve cuando aparecen o desaparecen filas.",
+      "parseAnim": "Cada percentil de DPS aparece de golpe al caer el jefe; el más alto, al final y más grande."
     },
     "globalHotkeys": "Usar atajos de teclado",
     "hotkeyConsent": {
@@ -802,6 +866,7 @@
       "showMeter": "Mostrar el medidor",
       "hideClosed": "Ocultar mientras AION2 está cerrado",
       "hideUnfocused": "Ocultar cuando AION2 no está activo",
+      "hideInMenus": "Ocultar con los menús del juego abiertos (junto al medidor)",
       "inDock": "En el dock de plugins (desactivado: su propia ventana)",
       "search": "Buscar",
       "noMatch": "Ningún plugin coincide.",
@@ -809,14 +874,46 @@
       "permFps": "Mostrar los FPS del juego (en Windows, el medidor pide ejecutarse como administrador para ello)",
       "permDeathRecap": "Cuando un jugador te mata: quién era y el daño que te hizo",
       "permLootRolls": "Ver el botín por dados: el objeto, quién sacó cuánto y quién lo ganó",
+      "permLoot": "Ver tu botín: los objetos que recoges o recibes, y lo que recolectas",
       "permBlackMarket": "Ver las existencias del Mercader de la Nube Negra al abrir la tienda: los objetos y sus precios",
-      "permKda": "Contar tus bajas, asistencias y muertes contra jugadores (sin nombres)",
+      "permKda": "Contar tus bajas, asistencias y muertes contra jugadores, con el nombre de los jugadores que matas o ayudas a matar",
       "permStats": "Ver las estadísticas de tu personaje, como la reducción de reutilización",
+      "permParty": "Ver los nombres y clases de los miembros de tu grupo",
+      "permReady": "Ver cuántos de tu grupo han marcado Listo, no quiénes",
+      "permInventory": "Ver los objetos de la bolsa y el almacén personal de tu personaje",
       "permScreenshot": "Hacer capturas de su propia ventana, al portapapeles y a tu carpeta de capturas",
+      "permHotkeys": "Usar los atajos que le asignes en Ajustes → Atajos de teclado (solo se le avisa de esos)",
       "testHint": "Versiones tempranas para que cualquiera las pruebe, firmadas como las demás. Pueden cambiar o tener detalles sin pulir: cuéntanos lo que encuentres.",
       "testTitle": "Plugins de prueba",
       "autoUpdate": "Autoactualizar plugins",
-      "whatsNew": "Novedades de la {version}"
+      "whatsNew": "Novedades de la {version}",
+      "accessTitle": "Acceso",
+      "accessSees": "Ve",
+      "accessCan": "Puede",
+      "optionsTitle": "Ajustes",
+      "more": "Más",
+      "less": "Menos",
+      "chipCharacter": "Tu personaje",
+      "chipParty": "Tu grupo",
+      "chipReady": "Listos",
+      "chipStats": "Tus estadísticas",
+      "chipLoot": "Tu botín",
+      "chipInventory": "Bolsa y almacén",
+      "chipLootRolls": "Botín por dados",
+      "chipBlackMarket": "Mercader de la Nube Negra",
+      "chipKda": "Bajas y muertes JcJ",
+      "chipDeathRecap": "Quién te mató",
+      "chipBossTimers": "Temporizadores de jefes",
+      "chipFps": "Tasa de fotogramas",
+      "chipWindow": "Su propia ventana",
+      "chipWidgets": "Widgets",
+      "chipNotify": "Mensajes",
+      "chipStorage": "Guardar datos",
+      "chipScreenshot": "Capturas de pantalla",
+      "chipHotkeys": "Atajos",
+      "chipDecoder": "Datos del juego ({n})",
+      "decoderIntro": "Los datos del juego que lee pueden incluir a otros jugadores.",
+      "decoderTip": "Lee campos seleccionados del juego, que pueden incluir a otros jugadores"
     },
     "clearOnZone": {
       "label": "Vaciar el medidor",
@@ -837,6 +934,346 @@
         "middle": "Centro",
         "bottom": "Abajo"
       }
+    },
+    "damageNumbers": {
+      "title": "Números flotantes",
+      "hint": "Tus golpes como números sobre el juego, con el icono de la habilidad y sus etiquetas de golpe. Colócalos con el editor de diseño.",
+      "enabled": "Mostrar números flotantes",
+      "preview": "Vista previa",
+      "place": "Colocar en pantalla",
+      "reset": "Restablecer opciones",
+      "tabs": {
+        "skills": "Habilidades",
+        "display": "Visualización",
+        "appearance": "Apariencia"
+      },
+      "hidden": {
+        "hint": "Desactiva una habilidad para ocultar sus números. Las habilidades que usaste con los números flotantes activados están marcadas.",
+        "none": "No hay habilidades para esta clase.",
+        "used": "usada",
+        "active": "Daño",
+        "other": "Otras",
+        "healing": "Curación"
+      },
+      "merge": {
+        "label": "Un número por lanzamiento",
+        "tip": "Los golpes de una habilidad que llegan juntos se muestran como un número."
+      },
+      "dot": {
+        "label": "Daño en el tiempo",
+        "tip": "Muestra los tics de las habilidades de daño en el tiempo, más pequeños y tenues."
+      },
+      "style": {
+        "label": "Estilo",
+        "tip": "Arco: los números caen siguiendo una curva. Columna: recto hacia abajo. Único: un número cada vez, en su sitio.",
+        "options": {
+          "arc": "Arco",
+          "column": "Columna",
+          "single": "Único"
+        }
+      },
+      "motion": {
+        "label": "Movimiento",
+        "tip": "De arriba abajo: los números empiezan arriba y caen. De abajo arriba: empiezan abajo y suben. Desde el centro: aparecen a media altura, el daño baja y la curación sube.",
+        "options": {
+          "down": "De arriba abajo",
+          "rise": "De abajo arriba",
+          "middle": "Desde el centro"
+        }
+      },
+      "side": {
+        "label": "Curva hacia",
+        "tip": "Hacia dónde se curva el arco.",
+        "options": {
+          "right": "Derecha",
+          "left": "Izquierda"
+        }
+      },
+      "distance": {
+        "label": "Distancia",
+        "tip": "Cuánto recorre un número durante su vida."
+      },
+      "curve": {
+        "label": "Curva",
+        "tip": "Cuánto se abre el arco."
+      },
+      "gap": {
+        "label": "Separación de los arcos",
+        "tip": "Cuánto se separan al empezar tus números y los que recibes."
+      },
+      "count": {
+        "label": "Números a la vez",
+        "tip": "Como mucho estos en pantalla. Los golpes que llegan más rápido esperan su turno y se descartan los más débiles."
+      },
+      "duration": {
+        "label": "Tiempo en pantalla",
+        "tip": "Cuánto dura un número. Los críticos grandes duran un poco más."
+      },
+      "icon": {
+        "label": "Icono de habilidad"
+      },
+      "name": {
+        "label": "Nombre de habilidad"
+      },
+      "tags": {
+        "label": "Etiquetas de golpe",
+        "tip": "Crítico, Espalda, Perfecto, Golpe doble y el número de golpes bajo cada número."
+      },
+      "position": {
+        "label": "Ataques por la espalda y de frente",
+        "tip": "Marcar: los ataques por la espalda y de frente como insignias de color, con el icono de la habilidad bordeado del mismo color. Etiquetas: en color junto a las demás etiquetas de golpe. Desactivado: no se muestran.",
+        "options": {
+          "mark": "Marcar",
+          "tag": "Etiquetas",
+          "off": "Desactivado"
+        }
+      },
+      "dps": {
+        "label": "Tu DPS",
+        "tip": "Tu daño por segundo sobre los números, desde tu primer golpe tras una pausa."
+      },
+      "numbers": {
+        "label": "Números",
+        "options": {
+          "short": "Corto (12.3K)",
+          "full": "Completo (12.345)"
+        }
+      },
+      "look": {
+        "label": "Aspecto",
+        "options": {
+          "classic": "Clásico",
+          "clean": "Limpio",
+          "neon": "Neón",
+          "ink": "Tinta"
+        }
+      },
+      "size": {
+        "label": "Tamaño"
+      },
+      "critSize": {
+        "label": "Tamaño de crítico",
+        "tip": "Cuánto más grande es un crítico que un golpe normal."
+      },
+      "bigCritSize": {
+        "label": "Tamaño de crítico grande",
+        "tip": "Cuánto más grande es un crítico grande que un golpe normal."
+      },
+      "bigCritTop": {
+        "label": "Críticos grandes: mejores golpes",
+        "tip": "Un crítico dentro de esta parte de tus mejores golpes recientes es un crítico grande."
+      },
+      "color": {
+        "label": "Color"
+      },
+      "critColor": {
+        "label": "Color de crítico"
+      },
+      "bigCritColor": {
+        "label": "Color de crítico grande"
+      },
+      "backColor": {
+        "label": "Color de ataque por la espalda"
+      },
+      "frontColor": {
+        "label": "Color de ataque de frente"
+      },
+      "outline": {
+        "label": "Contorno",
+        "tip": "Un borde oscuro para que los números se lean sobre efectos brillantes."
+      },
+      "effects": {
+        "label": "Efectos",
+        "tip": "El salto, la sacudida y el destello al aparecer. Desactivado: los números solo aparecen y se desvanecen.",
+        "options": {
+          "full": "Completo",
+          "subtle": "Suave",
+          "off": "Desactivado"
+        }
+      },
+      "font": {
+        "label": "Fuente",
+        "options": {
+          "meter": "Medidor"
+        }
+      },
+      "fps": {
+        "label": "Fotogramas de animación",
+        "tip": "Más bajo usa menos CPU y GPU mientras se mueven los números, en pasos más grandes.",
+        "options": {
+          "15": "15 fps",
+          "30": "30 fps",
+          "45": "45 fps",
+          "60": "60 fps"
+        }
+      },
+      "heals": {
+        "label": "Tus curaciones",
+        "tip": "También tus curaciones como números verdes, escudos y robo de vida incluidos. Desactivado por defecto."
+      },
+      "minDamage": {
+        "label": "Ocultar daño menor que",
+        "tip": "No se muestran los números menores (tras sumar los golpes de una habilidad).",
+        "options": {
+          "0": "Mostrar todo",
+          "1000": "1K",
+          "5000": "5K",
+          "10000": "10K",
+          "50000": "50K",
+          "100000": "100K"
+        }
+      },
+      "minHeal": {
+        "label": "Ocultar curación menor que",
+        "tip": "No se muestran las curaciones menores.",
+        "options": {
+          "0": "Mostrar todo",
+          "500": "500",
+          "2000": "2K",
+          "10000": "10K"
+        }
+      },
+      "mergeWindow": {
+        "label": "Reunir golpes durante",
+        "tip": "Juntos: los golpes de una habilidad que caen a la vez forman un número. Más tiempo: también sus golpes en ese tiempo, y una habilidad de varios golpes muestra un total.",
+        "options": {
+          "0": "Juntos",
+          "250": "0.25 s",
+          "500": "0.5 s",
+          "1000": "1 s"
+        }
+      },
+      "dotEvery": {
+        "label": "Con el tiempo, mostrar cada",
+        "tip": "Cada tic, o los tics de una habilidad de daño o curación en el tiempo sumados y mostrados cada pocos segundos.",
+        "options": {
+          "0": "Cada tic",
+          "2": "2 s",
+          "3": "3 s",
+          "5": "5 s"
+        }
+      },
+      "sticky": {
+        "label": "Críticos fijos",
+        "tip": "Los críticos aparecen arriba, se quedan quietos y se desvanecen, en lugar de desplazarse."
+      },
+      "iconSide": {
+        "label": "Lado del icono",
+        "tip": "A qué lado del número va el icono de la habilidad. Auto: detrás, delante cuando los números se alinean a la derecha.",
+        "options": {
+          "auto": "Auto",
+          "left": "Izquierda",
+          "right": "Derecha"
+        }
+      },
+      "decimals": {
+        "label": "Decimales",
+        "tip": "Cuántos decimales tienen los números cortos. Auto: como los muestra el juego.",
+        "options": {
+          "auto": "Auto",
+          "0": "12K",
+          "1": "12.3K",
+          "2": "12.34K"
+        }
+      },
+      "opacity": {
+        "label": "Opacidad",
+        "tip": "Lo sólidos que son los números: menos deja ver más el juego."
+      },
+      "outlineWeight": {
+        "label": "Grosor del contorno",
+        "options": {
+          "thin": "Fino",
+          "thick": "Grueso"
+        }
+      },
+      "shadow": {
+        "label": "Sombra",
+        "tip": "Una sombra suave bajo cada número, su icono y sus etiquetas."
+      },
+      "critFont": {
+        "label": "Fuente de críticos",
+        "tip": "Críticos en otra fuente, o la misma que los demás números.",
+        "options": {
+          "same": "Igual",
+          "meter": "Medidor"
+        }
+      },
+      "incoming": {
+        "label": "Daño y curación sobre ti",
+        "tip": "Los golpes que recibes y las curaciones que otros te dan, en un segundo arco al otro lado, curvado al revés."
+      },
+      "incomingHeals": {
+        "label": "Curaciones sobre ti",
+        "tip": "Curaciones de miembros del grupo sobre ti, en verde."
+      },
+      "incomingColor": {
+        "label": "Color del daño recibido"
+      },
+      "incomingHits": {
+        "label": "Golpes sobre ti",
+        "tip": "Golpes de monstruos y jugadores."
+      },
+      "incomingDots": {
+        "label": "Daño en el tiempo sobre ti",
+        "tip": "Cada tic de veneno, sangrado y similares, o sumados según «Con el tiempo, mostrar cada»."
+      },
+      "incomingHots": {
+        "label": "Curación en el tiempo sobre ti",
+        "tip": "Curaciones en el tiempo de miembros del grupo sobre ti, en verde."
+      },
+      "hots": {
+        "label": "Tu curación en el tiempo",
+        "tip": "Los tics de tus curaciones en el tiempo, con tus curaciones."
+      },
+      "potions": {
+        "label": "Pociones y comida",
+        "tip": "La curación de tus pociones, sueros y comida, en verde: en el lado para ti cuando se muestra."
+      },
+      "groups": {
+        "yours": "Tus números",
+        "onYou": "Sobre ti",
+        "combine": "Sumar y ocultar",
+        "motion": "Movimiento",
+        "onEach": "En cada número",
+        "format": "Formato de números",
+        "theme": "Tema",
+        "size": "Tamaño",
+        "colours": "Colores",
+        "text": "Texto",
+        "shown": "Habilidades mostradas"
+      }
+    },
+    "backup": {
+      "title": "Copia de seguridad",
+      "label": "Guardar todo en A2 Tools",
+      "promo": "Apoya a A2 Tools con una donación (5 $ al año) para guardar todo: tus ajustes, el historial de combates y los datos de cada plugin (PvP, recolección, artesanía), en privado en tu cuenta de A2 Tools.",
+      "support": "Apoyar a A2 Tools",
+      "now": "Copiar ahora",
+      "auto": "Copiar automáticamente",
+      "autoHint": "Tras guardar un combate y al iniciar el medidor, como mucho una vez por hora.",
+      "slices": "Incluir fragmentos de subida (grandes)",
+      "slicesHint": "Los paquetes para subir o verificar cada combate: unos 0,5 MB por combate. Solo hacen falta para volver a subir combates más tarde.",
+      "restore": "Restaurar una copia",
+      "restoreHint": "El medidor se reinicia y la aplica. Los archivos que reemplaza se guardan en la carpeta restore-previous.",
+      "snapshot": "Copia",
+      "restoreButton": "Restaurar",
+      "delete": "Borrar la copia",
+      "last": "Última copia: {when} ({files} archivos)",
+      "never": "Aún no hay copia desde este PC.",
+      "used": "{used} de {quota} MB usados",
+      "readOnly": "Tu estado de colaborador terminó: aún puedes restaurar, pero no se hacen copias nuevas.",
+      "running": "Copiando…",
+      "restoreConfirm": "Pulsa otra vez para restaurar",
+      "deleteConfirm": "Pulsa otra vez para borrar",
+      "restoring": "Descargando la copia… el medidor se reinicia al terminar."
+    },
+    "parseAnim": "Animar los percentiles de DPS al aparecer",
+    "groups": {
+      "fights": "Combates",
+      "hide": "Ocultar o cerrar el medidor",
+      "numbers": "Números",
+      "layout": "Diseño y botones"
     }
   },
   "support": {
@@ -883,8 +1320,29 @@
     "a2toolsUser": "Usa A2Tools",
     "dpsSuffix": "/s",
     "others": "Otros",
-    "critRate": "Tasa de críticos",
-    "deaths": "Murió {count} veces en este combate"
+    "deaths": "Murió {count} veces en este combate",
+    "parse": "Percentil {pct}: por delante del {pct} % de {n} registros de este jefe con esta clase",
+    "parseCpUnknown": "Poder de combate desconocido: comparado con todos los jugadores",
+    "parseFigures": "Mejor DPS con {cp} de poder: típico {p50}/s, 25 % superior {p75}/s, 10 % superior {p90}/s",
+    "parseCard": {
+      "head": "Percentil ({mode}) · {n} registros",
+      "bestAt": "Mejor DPS con {cp} de poder",
+      "typical": "típico",
+      "top25": "25 % superior",
+      "top10": "10 % superior",
+      "typicalCp": "50 es lo típico para tu poder",
+      "typicalAll": "50 es lo típico para esta clase"
+    },
+    "parseFew": "Aún pocos registros ({n})",
+    "parseNone": "Sin clasificar: menos del 5 % del daño, o muy pocos registros de este jefe y clase",
+    "parseVerdict": {
+      "low": "Margen de mejora",
+      "onTrack": "Vas bien",
+      "great": "Muy bien",
+      "top": "Excepcional"
+    },
+    "parseScale": "50 es lo típico",
+    "critRate": "Tasa de críticos"
   },
   "skills": {
     "fallback": "Habilidad {code}",
@@ -992,6 +1450,7 @@
     "showControls": "Mostrar los controles",
     "popOut": "Abrir en su propia ventana",
     "pluginSettings": "Ajustes de plugins",
+    "editLayout": "Editar diseño",
     "hide": "Ocultar (el plugin sigue funcionando)",
     "close": "Ocultar el dock (los plugins siguen funcionando)",
     "hideMeter": "Ocultar el medidor de DPS",
@@ -1015,6 +1474,25 @@
     "never": "El nombre de tu PC y el nombre completo de tu personaje nunca se envían.",
     "policy": "Política de privacidad",
     "continue": "Continuar"
+  },
+  "layout": {
+    "title": "Editar diseño",
+    "hint": "Arrastra cada pieza a su sitio. Cerca de un borde, se ajusta a él. Haz doble clic en la pieza de un plugin para bloquearla o desbloquearla.",
+    "snap": "Ajustar",
+    "gridOff": "Cuadrícula: no",
+    "gridOn": "Cuadrícula: {px} px",
+    "cancel": "Cancelar",
+    "done": "Listo",
+    "lockAll": "Bloquear todo",
+    "unlockAll": "Desbloquear todo",
+    "lockAllTip": "Bloquear el medidor y los widgets de todos los plugins: los clics pasan al juego",
+    "unlockAllTip": "Desbloquear el medidor y los widgets de todos los plugins"
+  },
+  "netNotice": {
+    "title": "No se puede conectar con los servidores de A2 Tools",
+    "text": "No se pudieron descargar los plugins, las actualizaciones ni los temporizadores de jefes, ni siquiera tras volver a intentarlo. Suele ser la conexión a internet: la app gratuita 1.1.1.1 de Cloudflare lo soluciona para la mayoría.",
+    "ok": "OK",
+    "help": "Cómo arreglarlo"
   },
   "sharingNotice": {
     "title": "Tus combates ayudan a construir las clasificaciones",
@@ -1043,6 +1521,26 @@
     "none": "Aún no hay notas de versión.",
     "failed": "No se pudieron cargar las notas de la versión. También están en GitHub, abajo."
   },
+  "feedback": {
+    "title": "Comentarios",
+    "intro": "¿Has encontrado un error o tienes una idea? Cuéntaselo al desarrollador. Solo se envía lo que escribas aquí, junto con la versión del medidor y tu sistema (por ejemplo, Windows): sin registros ni nombres de personajes.",
+    "message": "Mensaje",
+    "messagePlaceholder": "¿Qué ha pasado o qué te gustaría ver?",
+    "contact": "Contacto (opcional)",
+    "contactPlaceholder": "Correo electrónico o nombre de Discord",
+    "contactHint": "Solo se usa para responderte. Déjalo vacío para enviarlo de forma anónima.",
+    "send": "Enviar",
+    "sending": "Enviando...",
+    "sent": "Enviado. ¡Gracias!",
+    "empty": "Escribe un mensaje primero.",
+    "tooLong": "El mensaje es demasiado largo: {max} caracteres como máximo.",
+    "contactTooLong": "El contacto es demasiado largo.",
+    "rateLimited": "Has enviado muchos comentarios en una hora. Vuelve a intentarlo un poco más tarde.",
+    "unavailable": "Ahora mismo no se pueden recibir comentarios. Vuelve a intentarlo más tarde.",
+    "offline": "No se pudo conectar con a2tools.app. Comprueba tu conexión y vuelve a intentarlo.",
+    "invalid": "a2tools.app no lo aceptó: {error}",
+    "failed": "No se pudo enviar. Vuelve a intentarlo más tarde."
+  },
   "footerMenu": {
     "tip": "Elige qué muestra el pie",
     "ttk": "Tiempo estimado para matar",
@@ -1051,7 +1549,8 @@
     "ping": "Ping",
     "jitter": "Fluctuación: {ms} ms",
     "fpTimer": "Tiempo de recarga de vuelo",
-    "fpPin": "Poder de vuelo como pin"
+    "fpPin": "Poder de vuelo como pin",
+    "fpDetailed": "Temporizador de vuelo detallado"
   },
   "chatCopy": {
     "title": "Copiar tu resultado para el chat del juego",
@@ -1063,5 +1562,32 @@
   "fpTimer": {
     "tip": "Poder de vuelo: {now} / {max} ({pct} %), lleno en {time}",
     "tipFlying": "Poder de vuelo: {now} / {max} ({pct} %), quedan {time} de vuelo"
+  },
+  "damageNumbers": {
+    "title": "Números flotantes",
+    "dps": "DPS",
+    "tags": {
+      "crit": "Crítico",
+      "back": "Espalda",
+      "front": "Frente",
+      "perfect": "Perfecto",
+      "double": "Golpe doble",
+      "crits": "{n} crít."
+    }
+  },
+  "fpPin": {
+    "forward": "Avance",
+    "glide": "Planeo",
+    "sprint": "Sprint",
+    "flying": "Vuelo",
+    "refilling": "Recargando",
+    "of": "de {time}",
+    "seconds": "{n} s"
+  },
+  "backupPrompt": {
+    "title": "¿Guardar una copia de los datos del medidor?",
+    "text": "Como colaborador, tus ajustes, el historial de combates y los datos de los plugins (PvP, recolección, artesanía) pueden guardarse en tu cuenta de A2 Tools automáticamente, en privado, como mucho una vez por hora. Puedes cambiarlo en Ajustes → Cuenta de A2 Tools.",
+    "later": "Ahora no",
+    "on": "Activar copias"
   }
 }

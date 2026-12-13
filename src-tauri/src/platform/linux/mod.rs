@@ -11,16 +11,22 @@
 pub mod admin;
 pub mod atomic_file;
 pub mod clock;
+#[path = "../unsupported/crash_dumps.rs"]
+pub mod crash_dumps;
 pub mod dialog;
 pub mod discord_ipc;
 /// No frame record to read: under Proton the frames go through Vulkan.
 #[path = "../unsupported/fps.rs"]
 pub mod fps;
+mod cosmic_sticky;
+mod layer;
 mod file_permissions;
 mod focus;
+mod game_cursor;
 pub mod pcap;
 pub mod process;
 pub mod screen;
+pub mod threads;
 pub mod secret;
 pub mod updater;
 pub mod window;

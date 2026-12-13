@@ -92,7 +92,10 @@ pub async fn prepare_resize(_window: &tauri::WebviewWindow, _min: tauri::Logical
 
 /// The click-through lock as an input region, on Linux only (see
 /// `linux/window.rs`). Here the pointer watch in `app.rs` does it instead.
-pub fn click_through_except(_window: &tauri::WebviewWindow, _ignore: bool, _keep: Option<(f64, f64, f64, f64, f64)>) -> bool {
+/// A window just built: its click-through set again once mapped (Linux only).
+pub fn settle_click_through(_window: &tauri::WebviewWindow) {}
+
+pub fn click_through_except(_window: &tauri::WebviewWindow, _ignore: bool, _keep: Option<(&[(f64, f64, f64, f64)], f64)>) -> bool {
     false
 }
 
@@ -107,10 +110,36 @@ pub fn places_own_windows() -> bool {
     true
 }
 
+/// The layout editor works here: the meter places its own windows.
+pub fn layout_editable() -> bool {
+    true
+}
+
+/// The meter knows and sets its own windows' places here (KDE Wayland asks KWin).
+pub fn window_manager_places_windows() -> bool {
+    false
+}
+
+/// Nothing to ask here: each window knows its own place.
+pub fn ask_window_manager_places() -> bool {
+    false
+}
+
 /// Where a window is, when the window cannot say: never here, its own
 /// position is right.
 pub fn known_position(_window: &tauri::WebviewWindow) -> Option<(i32, i32)> {
     None
+}
+
+/// A place in pixels as the window manager keeps it: the same here (KDE
+/// Wayland keeps KWin's logical units).
+pub fn window_manager_place(_window: &tauri::WebviewWindow, x: i32, y: i32) -> (i32, i32) {
+    (x, y)
+}
+
+/// The meter moves its own windows here (`set_position`); KDE Wayland asks KWin.
+pub fn move_through_window_manager(_window: &tauri::WebviewWindow, _x: i32, _y: i32) -> bool {
+    false
 }
 
 /// The edge the overlay keeps: the meter moves it itself here
@@ -187,3 +216,27 @@ pub fn share_process<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
 
 /// Linux only (see the Linux version).
 pub fn joined(_window: &tauri::WebviewWindow, _group: crate::platform::ProcessGroup) {}
+
+/// Windows only (see the Windows version): WebKitGTK has no such setting.
+pub fn lean_memory(_webview: &tauri::Webview) {}
+
+/// Whether the window is on screen (see the Windows version): tao's flag is
+/// right here.
+pub fn is_on_screen(window: &tauri::WebviewWindow) -> bool {
+    window.is_visible().unwrap_or(false)
+}
+
+/// Another program's window over most of this one: only asked on Windows.
+pub fn covered_by(_window: &tauri::WebviewWindow) -> Option<String> {
+    None
+}
+
+/// For the debug log's window snapshot: nothing platform-specific here.
+pub fn environment() -> String {
+    "unsupported platform".into()
+}
+
+/// For the debug log's window snapshot: nothing platform-specific here.
+pub fn diagnostics(_window: &tauri::WebviewWindow) -> String {
+    String::new()
+}

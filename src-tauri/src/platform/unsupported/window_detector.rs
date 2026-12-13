@@ -16,6 +16,27 @@ pub fn watch_focus(_on_change: impl Fn() + Send + Sync + 'static) -> Result<(), 
     Ok(())
 }
 
+/// Whether an Alt key is held: not known here.
+pub fn alt_held() -> Option<bool> {
+    None
+}
+
+/// Whether the cursor sits at the centre of the window in front: not known
+/// here.
+pub fn cursor_at_front_centre() -> Option<bool> {
+    None
+}
+
+/// Whether `alt_held` can see Alt while the game is in front: not known here.
+pub fn alt_readable() -> Option<bool> {
+    None
+}
+
+/// Whether the mouse cursor is showing: not known here.
+pub fn cursor_shown() -> Option<bool> {
+    None
+}
+
 pub fn is_aion2_foreground() -> bool {
     false
 }

@@ -20,6 +20,14 @@ pub mod entity;
 pub mod i18n;
 pub mod rederive;
 pub mod supporters;
+pub mod pairings;
+pub mod ranks;
+pub mod data_files;
+pub mod char_keys;
+#[cfg(all(debug_assertions, feature = "desktop"))]
+pub mod dev_replay;
+#[cfg(feature = "online")]
+pub mod cdn;
 
 // ── desktop only ───────────────────────────────────────────────────────────
 #[cfg(feature = "online")]
@@ -54,9 +62,16 @@ mod tray;
 #[cfg(feature = "online")]
 mod boss_report;
 #[cfg(feature = "online")]
+mod feedback;
+#[cfg(feature = "online")]
 mod update_check;
 #[cfg(feature = "online")]
 mod supply_report;
+#[cfg(feature = "online")]
+mod gather_report;
+#[cfg(feature = "online")]
+mod power_report;
+pub mod power_changes;
 #[cfg(feature = "online")]
 mod ranking_report;
 #[cfg(feature = "online")]
@@ -64,9 +79,13 @@ mod party_presence;
 #[cfg(feature = "online")]
 mod presence;
 #[cfg(feature = "desktop")]
+pub mod character_sheets;
+#[cfg(feature = "desktop")]
 pub mod share;
 #[cfg(feature = "online")]
 pub mod stream_overlay;
+#[cfg(feature = "online")]
+pub mod backup;
 #[cfg(feature = "desktop")]
 mod npcap_setup;
 
@@ -78,6 +97,16 @@ mod fp_pin;
 mod a2d_panes;
 #[cfg(feature = "desktop")]
 mod a2d_hub;
+#[cfg(feature = "desktop")]
+mod damage_numbers;
+#[cfg(feature = "desktop")]
+mod game_menus;
+#[cfg(feature = "desktop")]
+mod layout;
+#[cfg(feature = "desktop")]
+mod window_diagnostics;
+#[cfg(feature = "desktop")]
+mod server_clock;
 
 #[cfg(feature = "desktop")]
 mod atomic_file;

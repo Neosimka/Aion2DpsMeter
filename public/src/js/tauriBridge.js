@@ -19,10 +19,12 @@
       window.a2Build = {
         online: features?.online !== false,
         devSupporter: features?.devSupporter === true,
+        parse: features?.parse === true,
         meterAnchor: features?.meterAnchor !== false,
         meterAnchorDefault: features?.meterAnchorDefault,
       };
       document.documentElement.classList.toggle("a2-offline", !window.a2Build.online);
+      document.documentElement.classList.toggle("a2-noparse", !window.a2Build.parse);
       return window.a2Build;
     })
     .catch(() => window.a2Build);
@@ -295,6 +297,16 @@
 
   if (viewMode !== "settings") listen("flight-power", (event) => {
     window._dpsApp?.updateFlightPower?.(event.payload);
+  });
+
+  // The layout editor started or stopped (layout.rs).
+  if (viewMode !== "settings") listen("layout-editing", (event) => {
+    window._dpsApp?.setLayoutEditing?.(!!event.payload);
+  });
+
+  // Downloads from a2tools' CDN failing even after their tries: once a run.
+  if (viewMode !== "settings") listen("cdn-unreachable", () => {
+    window._dpsApp?.showNetNotice?.();
   });
 
   if (viewMode !== "settings") listen("ping-jitter", (event) => {
@@ -686,6 +698,14 @@
     setFpPin(on) {
       invoke("fp_pin_show", { on: !!on }).catch(() => {});
     },
+    refreshPlugins() {
+      return invoke("plugin_refresh");
+    },
+    // The layout editor (layout.rs): every piece unlocked to arrange. A
+    // promise, refused where the desktop places the windows itself.
+    editLayout() {
+      return invoke("layout_edit_start");
+    },
 
     // --- Window ---
     moveWindow() {
@@ -780,7 +800,16 @@
       return this.getSetting("dpsMeter.pluginWindowsHotkey") || "";
     },
     setPluginWindowsHotkey(mods, vk) {
-      this.setSetting("dpsMeter.pluginWindowsHotkey", this._buildHotkeyLabel(mods, vk));
+      const label = this._buildHotkeyLabel(mods, vk);
+      if (label) this.setSetting("dpsMeter.pluginWindowsHotkey", label);
+    },
+    // The layout editor's (layout.rs): no default either.
+    getCurrentLayoutHotKey() {
+      return this.getSetting("dpsMeter.layoutHotkey") || "";
+    },
+    setLayoutHotkey(mods, vk) {
+      const label = this._buildHotkeyLabel(mods, vk);
+      if (label) this.setSetting("dpsMeter.layoutHotkey", label);
     },
     // Every keybind back to its default (app.rs, HOTKEY_DEFAULTS).
     // Linux: the desktop's own shortcut settings (KDE, GNOME, or the portal's).
@@ -792,14 +821,30 @@
       this.setSetting("dpsMeter.toggleWindowHotkey", "Ctrl+Alt+Up");
       this.setSetting("dpsMeter.lockHotkey", "Ctrl+Alt+L");
       this.setSetting("dpsMeter.pluginWindowsHotkey", "");
+      this.setSetting("dpsMeter.layoutHotkey", "");
+    },
+    // The plugins' hotkeys (plugins/hotkeys.rs): [{ plugin, pluginName, id,
+    // label, key ("" none), default }], of the plugins that are on.
+    getPluginHotkeys() {
+      return invoke("plugin_hotkeys").catch(() => []);
+    },
+    // A plugin hotkey's key: a label, "" none, or null for its default.
+    // Resolves to the rows again.
+    setPluginHotkey(plugin, id, key) {
+      return invoke("plugin_hotkey_set", { plugin, id, key });
+    },
+    resetPluginHotkeys() {
+      return invoke("plugin_hotkeys_reset").catch(() => []);
     },
     // Each key's registration: { <key>: "ok" | "taken" | "unset", and on
-    // Linux "<key>.assigned": the key the desktop gave it }.
+    // Linux "<key>.assigned": the key the desktop gave it }. A plugin's key
+    // is "plugin:<plugin>:<id>".
     getHotkeyStatus() {
       return invoke("get_hotkey_status").catch(() => ({}));
     },
     setLockHotkey(mods, vk) {
-      this.setSetting("dpsMeter.lockHotkey", this._buildHotkeyLabel(mods, vk));
+      const label = this._buildHotkeyLabel(mods, vk);
+      if (label) this.setSetting("dpsMeter.lockHotkey", label);
     },
     // The click-through lock (OverlayLock in app.rs). A promise: whether the
     // backend can keep the lock button clickable here.
@@ -824,31 +869,49 @@
     setLockButtonRect(x, y, width, height, scale) {
       invoke("set_lock_button_rect", { x, y, width, height, scale }).catch(() => {});
     },
+    // Every button kept clickable while locked: [x, y, width, height] each.
+    setLockButtonRects(rects, scale) {
+      invoke("set_lock_button_rects", { rects, scale }).catch(() => {});
+    },
     setHotkey(mods, vk) {
       const label = this._buildHotkeyLabel(mods, vk);
-      this.setSetting("dpsMeter.hotkey", label);
+      if (label) this.setSetting("dpsMeter.hotkey", label);
     },
     setToggleWindowHotkey(mods, vk) {
       const label = this._buildHotkeyLabel(mods, vk);
-      this.setSetting("dpsMeter.toggleWindowHotkey", label);
+      if (label) this.setSetting("dpsMeter.toggleWindowHotkey", label);
     },
+    // A key's name in a saved keybind, as the backend reads it back
+    // (platform/hotkeys.rs, parse_hotkey_label), or null for a key it can't
+    // bind. Up to 2.1.7 any other key was saved as the character of its code:
+    // Num1 as "a" (bound to A) and "-" as one the backend couldn't read (the
+    // default key bound instead), while Settings showed the key pressed.
+    hotkeyKeyName(vk) {
+      if ((vk >= 0x30 && vk <= 0x39) || (vk >= 0x41 && vk <= 0x5A)) return String.fromCharCode(vk);
+      if (vk >= 0x70 && vk <= 0x87) return `F${vk - 0x6F}`;
+      if (vk >= 0x60 && vk <= 0x69) return `Num${vk - 0x60}`;
+      // No "+" in a name: it separates the keys.
+      const vkNames = {
+        0x08: "Backspace", 0x09: "Tab", 0x0D: "Enter", 0x13: "Pause", 0x1B: "Esc",
+        0x20: "Space", 0x21: "PageUp", 0x22: "PageDown", 0x23: "End",
+        0x24: "Home", 0x25: "Left", 0x26: "Up", 0x27: "Right", 0x28: "Down",
+        0x2D: "Insert", 0x2E: "Delete",
+        0x6A: "NumMul", 0x6B: "NumAdd", 0x6D: "NumSub", 0x6E: "NumDot", 0x6F: "NumDiv",
+        0x91: "ScrollLock",
+        0xBA: ";", 0xBB: "=", 0xBC: ",", 0xBD: "-", 0xBE: ".", 0xBF: "/",
+        0xC0: "`", 0xDB: "[", 0xDC: "\\", 0xDD: "]", 0xDE: "'",
+      };
+      return vkNames[vk] || null;
+    },
+    // The saved label ("Ctrl+Alt+R"), or null for a key that can't be bound.
     _buildHotkeyLabel(mods, vk) {
+      const keyName = this.hotkeyKeyName(vk);
+      if (!keyName) return null;
       const parts = [];
       if (mods & 0x02) parts.push("Ctrl");
       if (mods & 0x01) parts.push("Alt");
       if (mods & 0x04) parts.push("Shift");
       if (mods & 0x08) parts.push("Win");
-      // Map common VK codes to names
-      const vkNames = {
-        0x08: "Backspace", 0x09: "Tab", 0x0D: "Enter", 0x1B: "Esc",
-        0x20: "Space", 0x21: "PageUp", 0x22: "PageDown", 0x23: "End",
-        0x24: "Home", 0x25: "Left", 0x26: "Up", 0x27: "Right", 0x28: "Down",
-        0x2D: "Insert", 0x2E: "Delete",
-        0x70: "F1", 0x71: "F2", 0x72: "F3", 0x73: "F4", 0x74: "F5",
-        0x75: "F6", 0x76: "F7", 0x77: "F8", 0x78: "F9", 0x79: "F10",
-        0x7A: "F11", 0x7B: "F12",
-      };
-      const keyName = vkNames[vk] || String.fromCharCode(vk);
       parts.push(keyName);
       return parts.join("+");
     },
@@ -880,6 +943,15 @@
     // prompt was refused. Off takes effect at the next start.
     setRunAsAdmin(enabled) {
       return invoke("set_run_as_admin", { enabled: !!enabled });
+    },
+    // Crash diagnostics: whether Windows keeps crash dumps of the meter
+    // ({ supported, on }), and turning them on or off (Windows asks for
+    // administrator; resolves false when the prompt was refused).
+    crashDumpsStatus() {
+      return invoke("crash_dumps_status");
+    },
+    setCrashDumps(on) {
+      return invoke("set_crash_dumps", { on: !!on });
     },
     setDebugLoggingEnabled(enabled) {
       invoke("set_debug_logging", { enabled: !!enabled }).catch(() => {});
@@ -937,6 +1009,28 @@
       return invoke("guest_claim_code");
     },
 
+    // Supporter backups (backup.rs): the site's state with this PC's last
+    // backup; back up now (files); restore snapshot `id` (the meter restarts);
+    // delete the whole backup.
+    backupStatus() {
+      return invoke("backup_status");
+    },
+    backupNow() {
+      return invoke("backup_now");
+    },
+    backupRestore(id) {
+      return invoke("backup_restore", { id });
+    },
+    backupDelete() {
+      return invoke("backup_delete");
+    },
+
+    // Party naming on a2tools.app: true/false, or null when this account
+    // can't use it. With `enabled`, sets it first.
+    partyNames(enabled) {
+      return invoke("account_party_names", { enabled: enabled ?? null });
+    },
+
     discordActivityAvailable() {
       return invoke("discord_activity_available");
     },
@@ -952,6 +1046,10 @@
     },
     streamOverlayNewKey() {
       return invoke("stream_overlay_new_key");
+    },
+    // How the meter window looks now, for the stream overlay to draw the same.
+    streamOverlayLook(look) {
+      return invoke("stream_overlay_look", { look });
     },
 
     // The last check's answer, at once: null if none has run yet, else
@@ -1203,9 +1301,23 @@
     return operation.finished;
   };
 
+  // A window resize that did not start, for debug.log: only the page sees why
+  // (a fight window would not resize on KDE, Catson, 2026-12-06).
+  const reportResize = (what) => {
+    const line = `Window resize (${window.A2_VIEW || "?"}): ${what}`;
+    if (window.reportUiError) window.reportUiError("Window resize", line);
+    else invoke("log_from_ui", { message: line }).catch(() => {});
+  };
+
   const startNativeResize = async (direction, minWidth, minHeight) => {
-    if (nativeResize && !await finishNativeResize(true)) return;
-    if (!primaryHeld) return;
+    if (nativeResize && !await finishNativeResize(true)) {
+      reportResize(`${direction}: the last resize had not finished`);
+      return;
+    }
+    if (!primaryHeld) {
+      reportResize(`${direction}: no button held`);
+      return;
+    }
     resizeActive = true;
     const operation = { finished: null, started: null, cancel: false };
     nativeResize = operation;
@@ -1224,9 +1336,11 @@
       minWidth, minHeight, scale: window.devicePixelRatio || 1,
     }).then((held) => {
       if (held) return window.__TAURI__.window.getCurrentWindow().startResizeDragging(direction);
+      reportResize(`${direction}: the button was up, or the pointer elsewhere, once the window was ready`);
       queueMicrotask(() => finishNativeResize(true));
     }).catch((error) => {
       console.error("[A2Tools] native window resize failed", error);
+      reportResize(`${direction}: ${error?.message || error}`);
       // Run after this promise settles, so finishing cannot await itself.
       queueMicrotask(() => finishNativeResize(true));
     });
@@ -1384,8 +1498,18 @@
 
   window.javaBridge.updateOverlaySize = updateWindowSize;
 
-  // Watch all class changes on the container to catch panel open/close instantly
-  const containerObserver = new MutationObserver(() => updateWindowSize());
+  // Watch all class changes on the container to catch panel open/close
+  // instantly: once a frame at most, however many classes changed in it.
+  // Every row update toggles classes, and each call read layout (forcing
+  // it), the busiest function in a profile of the pages (2026-12-08).
+  let sizeFrame = 0;
+  const containerObserver = new MutationObserver(() => {
+    if (sizeFrame) return;
+    sizeFrame = requestAnimationFrame(() => {
+      sizeFrame = 0;
+      updateWindowSize();
+    });
+  });
   const startObserving = () => {
     const container = document.querySelector(".container");
     if (container) {
@@ -1436,10 +1560,42 @@
     if (target?.closest?.(".settingsPanel, .historyPanel, .detailsBody, .detailsHeader, .detailsSettingsMenu")) return;
     // Let meter bar item clicks pass through for details/hover
     if (target?.closest?.(".item")) return;
-    // Everything else in .meter: native drag
+    // Everything else in .meter: native drag. While the layout is edited, a
+    // press drags only once the pointer moves, so a double-click gets
+    // through: it locks or unlocks the meter, as on a widget's outline (a
+    // native drag at the press took the clicks).
     if (target?.closest?.(".meter")) {
       e.stopImmediatePropagation();
+      if (document.body.classList.contains("layoutEditing")) {
+        layoutPress = { x: e.screenX, y: e.screenY };
+        return;
+      }
       invoke("start_drag");
+    }
+  }, { capture: true });
+  let layoutPress = null;
+  let layoutLastClick = 0;
+  document.addEventListener("mousemove", (e) => {
+    if (!layoutPress) return;
+    if (!(e.buttons & 1)) {
+      layoutPress = null;
+      return;
+    }
+    if (Math.abs(e.screenX - layoutPress.x) + Math.abs(e.screenY - layoutPress.y) >= 4) {
+      layoutPress = null;
+      layoutLastClick = 0;
+      invoke("start_drag");
+    }
+  }, { capture: true });
+  document.addEventListener("mouseup", (e) => {
+    if (e.button !== 0 || !layoutPress) return;
+    layoutPress = null;
+    const now = Date.now();
+    if (now - layoutLastClick <= 400) {
+      layoutLastClick = 0;
+      window._dpsApp?.toggleLockFromLayout?.();
+    } else {
+      layoutLastClick = now;
     }
   }, { capture: true });
 
@@ -1473,7 +1629,11 @@
   if (window.A2_VIEW !== "main" && isLinux) {
     const MIN_SIZE = { settings: [520, 420], history: [480, 360], details: [520, 360] };
     const [minW, minH] = MIN_SIZE[window.A2_VIEW] || [480, 360];
-    const EDGE = 6;
+    // tao's own band, which hands the resize to the window manager at the
+    // press itself. A wider band here (6) left a 1 px strip where the page
+    // started it, after a repaint: a fast pull lost its start there, 40 of
+    // 100 px on the KDE VM ("need to pull slowly", Catson, 2026-12-06).
+    const EDGE = 5;
 
     const style = document.createElement("style");
     style.textContent = [
@@ -1518,7 +1678,10 @@
               .then(() => window.__TAURI__.window.getCurrentWindow().startResizeDragging(DIRECTION[edge]));
           }
         })
-          .catch((err) => console.error("[A2Tools] tool window resize failed", err));
+          .catch((err) => {
+            console.error("[A2Tools] tool window resize failed", err);
+            reportResize(`${edge}: ${err?.message || err}`);
+          });
         return;
       }
       dragFromHeader(e);

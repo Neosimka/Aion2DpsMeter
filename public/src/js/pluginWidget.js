@@ -9,6 +9,13 @@
   const name = window.__A2_WIDGET__;
   let frame = null;
   let ready = false;
+  let lastSeq = 0;
+  // A page that never says it's ready threw at start, most likely (Boss
+  // Telegraph 0.2.3, 2026-12-09); WebKit tells the page's own error handler
+  // only "Script error." for it, so this says so in the debug log too.
+  setTimeout(() => {
+    if (!ready) invoke("plugin_log", { message: `widget ${name}: its page has not called a2.ready() 15 s after opening (a script error at start?)` }).catch(() => {});
+  }, 15000);
   const queue = [];
   const send = (msg) => frame?.contentWindow?.postMessage({ a2: 1, ...msg }, "*");
   const deliver = (event, data) => {
@@ -37,6 +44,8 @@
       scale: window.devicePixelRatio || 1,
     }),
     "widget.post": ([data]) => invoke("plugin_widget_post", { data: data ?? null }),
+    // A line in the meter's debug log (2.1.20 on; its page's errors too).
+    log: ([message]) => invoke("plugin_log", { message: String(message).slice(0, 1000) }),
   };
 
   window.addEventListener("message", async (event) => {
@@ -52,20 +61,93 @@
     }
   });
 
+  // The game menu last delivered (`undefined` before the first).
+  let gameMenu;
   // Only events sent to this window: a plain `listen` hears every window's.
   const current = window.__TAURI__.webviewWindow.getCurrentWebviewWindow();
   current.listen("plugin-event", (event) => {
     const payload = event.payload || {};
     if (payload.plugin !== id || typeof payload.event !== "string") return;
-    if (payload.event === "widget" || payload.event === "locked" || payload.event === "language") {
+    // The plugin's messages are numbered: one already heard from hello
+    // (below) isn't delivered twice, nor an older one after it.
+    if (payload.event === "widget" && typeof payload.seq === "number") {
+      if (payload.seq <= lastSeq) return;
+      lastSeq = payload.seq;
+    }
+    // A game menu: a repeat (each of the plugin's widgets is sent it) dropped.
+    if (payload.event === "gameMenu") {
+      const open = typeof payload.data?.open === "boolean" ? payload.data.open : null;
+      if (open !== gameMenu) {
+        gameMenu = open;
+        deliver("gameMenu", { open });
+      }
+      return;
+    }
+    if (payload.event === "widget" || payload.event === "locked" || payload.event === "language" || payload.event === "clock") {
       deliver(payload.event, payload.data);
+    }
+    // The outline's lock mark follows the lock, however it changed.
+    if (payload.event === "locked" && typeof showLocked === "function") showLocked(!!payload.data);
+    // The layout being edited (layout.rs): outlined, and its widget told.
+    if (payload.event === "layout") {
+      setLayout(!!payload.data?.editing);
+      deliver("layout", payload.data);
     }
   });
 
+  // An outline and the widget's name while the layout is edited, over the
+  // widget, so even an empty or see-through one can be found and dragged.
+  const layoutFrame = document.createElement("div");
+  layoutFrame.className = "layoutFrame";
+  const layoutName = document.createElement("span");
+  layoutFrame.appendChild(layoutName);
+  // A press drags once the pointer moves, so a double-click gets through:
+  // it locks or unlocks this plugin's widgets (layout_toggle_widget_lock).
+  let framePress = null;
+  layoutFrame.addEventListener("mousedown", (event) => {
+    if (event.button === 0) framePress = { x: event.screenX, y: event.screenY };
+  });
+  layoutFrame.addEventListener("mousemove", (event) => {
+    if (!framePress || !(event.buttons & 1)) return;
+    if (Math.abs(event.screenX - framePress.x) + Math.abs(event.screenY - framePress.y) >= 4) {
+      framePress = null;
+      invoke("plugin_widget_drag").catch(() => {});
+    }
+  });
+  layoutFrame.addEventListener("mouseup", () => { framePress = null; });
+  layoutFrame.addEventListener("dblclick", () => {
+    invoke("layout_toggle_widget_lock").then((on) => showLocked(!!on)).catch(() => {});
+  });
+  let frameTitle = "";
+  function showLocked(on) {
+    layoutName.textContent = on ? `🔒 ${frameTitle}` : frameTitle;
+  }
+  document.body.appendChild(layoutFrame);
+  function setLayout(on) {
+    document.body.classList.toggle("layoutEditing", on);
+  }
+
   invoke("plugin_widget_hello").then((hello) => {
     document.title = name;
+    frameTitle = `${hello.pluginName || id} · ${name}`;
+    showLocked(!!hello.locked);
+    layoutFrame.title = frameTitle;
+    setLayout(!!hello.layout);
     deliver("language", hello.language || "en");
     deliver("locked", !!hello.locked);
+    if (hello.layout) deliver("layout", { editing: true });
+    if (hello.clock) deliver("clock", hello.clock);
+    if ("gameMenu" in hello) {
+      gameMenu = typeof hello.gameMenu === "boolean" ? hello.gameMenu : null;
+      deliver("gameMenu", { open: gameMenu });
+    }
+    // What the plugin sent before this page was listening (it sends straight
+    // after opening the widget), unless a newer one came since.
+    const last = hello.last;
+    if (typeof last?.seq === "number" && last.seq > lastSeq) {
+      lastSeq = last.seq;
+      deliver("widget", last.data);
+    }
     frame = document.createElement("iframe");
     frame.setAttribute("sandbox", "allow-scripts");
     // Copying text on a click (Event Timers' double right-click on an icon);

@@ -93,6 +93,57 @@ fn now_ms() -> i64 {
     crate::clock::now_ms()
 }
 
+/// One hit of yours (or your summon's), for Damage Numbers
+/// (`damage_numbers`): what its page draws.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnHit {
+    /// Packet time, unix ms.
+    pub at: i64,
+    pub skill: i32,
+    /// With a multi-hit's extra hits.
+    pub damage: i64,
+    /// 1, or the hits a multi-hit landed.
+    pub hits: u32,
+    pub crit: bool,
+    /// Where the hit landed, from the damage record's angle byte: behind
+    /// the target (`back`) or in front of it (`front`); neither for a hit
+    /// the game gives no position.
+    pub back: bool,
+    pub front: bool,
+    pub perfect: bool,
+    pub double: bool,
+    pub dot: bool,
+    pub target: i32,
+    /// A heal of yours (or your summon's), not damage: `damage` is the HP
+    /// healed, `dot` a heal over time; no target, crit or labels.
+    pub heal: bool,
+    /// On you, from someone else: a monster's or player's hit (`heal` false)
+    /// or another's heal (`heal` true), for Floating Numbers' incoming side.
+    pub incoming: bool,
+    /// A consumable's heal (a potion, serum, elixir or food: skills 2-2.99M
+    /// and their 8-digit forms), yours on yourself.
+    pub item: bool,
+}
+
+/// Whether a skill is a consumable's (a potion, serum, elixir, food or
+/// scroll): 2,000,000-2,999,999 in the game's tables (2011101 Life Potion),
+/// and the 8-digit forms the game also sends (20111021).
+fn is_item_skill(skill: i32) -> bool {
+    (2_000_000..=2_999_999).contains(&skill) || (20_000_000..=29_999_999).contains(&skill)
+}
+
+/// Whether a heal on you from someone else is one to show: a player's skill
+/// (11-19M) healing more than 1 HP. A replay of a real fight (2026-12-06,
+/// a Cleric in a party) also gave a boss's skills (1604521, 1604531) as heals
+/// on the player, and buffs as heals of 1 HP.
+fn incoming_heal_shown(skill: i32, amount: i64) -> bool {
+    (11_000_000..=19_999_999).contains(&skill) && amount > 1
+}
+
+/// At most this many hits wait for Damage Numbers to take them.
+const OWN_HITS_KEPT: usize = 512;
+
 /// Open-world map ids from the game's Map table: the overworld maps and their
 /// world layers (the overworld itself, split off for quest scenes).
 static OPEN_WORLD_MAPS: std::sync::LazyLock<HashSet<i32>> = std::sync::LazyLock::new(|| {
@@ -321,8 +372,8 @@ pub struct LocalProfile {
     pub server_id: u16,
     pub class: Option<JobClass>,
     pub level: Option<u32>,
-    /// Equipment item level: your own entry in the party roster, else the last
-    /// self record's.
+    /// Equipment item level: as the game last sent it (`1d 56`, the self
+    /// record), else your own entry in the party roster.
     pub gear_score: Option<i32>,
     /// Combat power, from the same two places.
     pub combat_power: Option<i64>,
@@ -362,6 +413,26 @@ pub struct PartyMember {
     /// The member's class, as the roster states it. Lets a member be named
     /// before their entity id is known: see `bind_roster_names_by_class`.
     pub job: Option<JobClass>,
+    /// Marked Ready in a party formed for a dungeon: bit 0x02 of the record's
+    /// mask byte in a roster, then `16 97` (another member) or `15 97` (you)
+    /// as it changes. The leader has none of their own (2026-12-12).
+    pub ready: bool,
+}
+
+/// Your party's Ready marks, for plugins with `events:ready`: no names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartyReady {
+    /// The roster's party key: one party, whoever comes and goes in it.
+    pub party: Option<u32>,
+    /// What the party is formed for (0: nothing).
+    pub dungeon: i32,
+    /// You lead it (the leader has no Ready of their own).
+    pub leader: bool,
+    /// You are marked Ready.
+    pub ready: bool,
+    /// The members besides you and the leader, and how many of them are Ready.
+    pub others: u32,
+    pub others_ready: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -538,6 +609,10 @@ pub struct DataStorage {
     before_reset: RwLock<Option<Arc<dyn Fn() + Send + Sync>>>,
     /// Sees every hit that counts as damage, see `set_on_hit`.
     on_hit: RwLock<Option<HitHook>>,
+    /// Your own hits and your summons' since Damage Numbers last took them
+    /// (`take_own_hits`), kept only while it is on (`want_own_hits`).
+    own_hits: Mutex<Vec<OwnHit>>,
+    own_hits_wanted: AtomicBool,
     /// Buffs, debuffs and stats as the server reports them (see
     /// `capture::abnormal`). Recorded only, nothing reads it into a fight
     /// yet. Its own lock: it is fed every packet, and nothing here needs it
@@ -558,6 +633,21 @@ pub struct DataStorage {
     death_recaps: Mutex<DeathRecaps>,
     /// Dice Roll loot as read (`capture::loot_rolls`), for plugins.
     loot_rolls: Mutex<crate::capture::loot_rolls::LootRolls>,
+    /// Your Genus (`capture::genus`) with the character it was read for, and
+    /// a number that moves on each change. The game sends it only when the
+    /// Genus window opens; the app seeds it from what it kept
+    /// (`character_sheets`), so a fight has it from the login on.
+    genus: Mutex<(u64, Option<(Option<String>, crate::capture::genus::Genus)>)>,
+    /// Your skills' levels and chosen specialities (`capture::skills`), with
+    /// the character they were read for and a number that moves on each
+    /// change. The game sends both at login and on each map load.
+    skills: Mutex<(u64, Option<(Option<String>, OwnSkills)>)>,
+    /// Items gained and gathers (`capture::loot`), for plugins.
+    loot: Mutex<crate::capture::loot::Loot>,
+    /// Gathering skills and finished gathers, for the shared gathering stats.
+    gathering: Mutex<crate::capture::gathering::Tracker>,
+    /// Your combat power's changes, to share (`power_changes`).
+    power: Mutex<crate::power_changes::PowerLog>,
     /// The Black Cloud Merchant's stock as read (`capture::black_market`),
     /// for plugins.
     black_markets: Mutex<crate::capture::black_market::BlackMarkets>,
@@ -600,9 +690,9 @@ struct Inner {
     /// Healing done per (healer actor) -> (skill_code, is_hot) -> aggregate.
     heal_storage: HashMap<i32, HashMap<(i32, bool), HealSkillData>>,
     /// Spawn-time / observed-peak MAX HP per entity (denominator for the HP bar).
-    mob_hp_data: HashMap<i32, i32>,
+    mob_hp_data: HashMap<i32, i64>,
     /// Live CURRENT HP per entity, from the in-place `8D <id> 02 01 00 <u32>` feed.
-    mob_current_hp: HashMap<i32, i32>,
+    mob_current_hp: HashMap<i32, i64>,
     known_player_ids: HashSet<i32>,
     /// Ids whose nickname came from an authoritative source (a 45/44 36 player
     /// spawn or the account char-list). Lower-confidence parsers may not steal
@@ -632,6 +722,9 @@ struct Inner {
     /// or combat power (Vakron, 2026-10-17: three of five, who left at the
     /// end of the run). See `fight_roster`.
     former_party_members: HashMap<String, PartyMember>,
+    /// Members known only from a join notice (`0B 97`), not yet named by a
+    /// roster. See `note_party_join`.
+    joined_only: HashSet<String>,
     /// When the last roster arrived, and whether its members who have not
     /// fought should still get rows. See `party_placeholders_wanted`.
     party_roster_at_ms: i64,
@@ -642,6 +735,8 @@ struct Inner {
     /// Whether a roster since the party began has had you in it. Only then
     /// does a whole roster without you say you left (see `set_party_roster_of`).
     self_in_roster: bool,
+    /// The party leader's `dbid`, as the last roster of your party named it.
+    party_leader: Option<u64>,
     /// Damage records since `bind_roster_names_by_class` last ran. Counted in
     /// records rather than time so a replay names players where a live meter
     /// did.
@@ -658,6 +753,8 @@ struct Inner {
     current_map_id: Option<i32>,
     /// The game's last word on the dungeon run (`00 61`).
     dungeon_run: Option<DungeonRun>,
+    /// Your character's id, from the login record (`53 20`).
+    local_dbid: Option<u64>,
     /// Power-scalar values observed per actor in its damage records. A summon
     /// inherits its owner's, so this links the two when no spawn packet (and
     /// therefore no `parent_key`) ever arrives — the case for a Cleric's Divine
@@ -707,6 +804,12 @@ struct Inner {
     /// death. The game sends no `42 36` death for a player (Ultimate Berk,
     /// 2026-10-11: 184 monster deaths, not one of the four that died).
     last_hp: HashMap<i32, i32>,
+    /// Each player's maximum HP, as the game last said
+    /// (`flight_power::hp_entries`).
+    hp_max: HashMap<i32, i32>,
+    /// Entities whose HP is only their maximum yet (at login no HP comes
+    /// before it): it rises with the maximum as that is worked out.
+    hp_from_max: HashSet<i32>,
     /// Linked summons that left the world (`42 36` flag 7). Their damage over
     /// time ticks on, but the game's Damage Analyzer counts no tick after the
     /// spirit is gone, so the meter does not either. Kept through a reset, like
@@ -736,6 +839,12 @@ struct Inner {
     train_started_at: Option<i64>,
     /// A hit was left out for it: the limit has run out.
     train_limit_hit: bool,
+    /// Train mode auto-reset (Settings): your direct hit on a training dummy
+    /// this long after your last one starts a new dummy fight, as the
+    /// refresh would; 0, off. Until then the last one stays on the meter.
+    train_auto_reset_ms: i64,
+    /// Your last direct hit on a training dummy (packet time), for it.
+    train_last_hit_at: Option<i64>,
     /// On a training dummy, DoT ticks that landed after their actor's latest
     /// direct hit, keyed (target, actor). They are counted when that actor
     /// hits directly again; if the player has stopped attacking, they never
@@ -759,6 +868,10 @@ struct Inner {
     /// Odyle energy, (basic, charged), as the game last sent it. See
     /// `StreamProcessor::parse_odyle_energy_packet`.
     odyle_energy: Option<(u32, u32)>,
+    /// When the account's membership ends (unix ms; 0: the account's list
+    /// holds none), from the subscription list each login sends. None until
+    /// one came. See `StreamProcessor::parse_subscription_packet`.
+    membership_ends: Option<i64>,
     /// The character that energy is, for the window to remember it by
     /// across a meter restart, and the content counts and Daily Duty board
     /// with it. A login's list comes some seconds before the self record
@@ -785,12 +898,33 @@ struct Inner {
     abyss_points: Option<(u64, u64, i64)>,
     login_kinah: Option<(u64, i64)>,
     login_abyss_points: Option<(u64, u64, i64)>,
+    /// Combat power (`56 36`) that came with a login (`LOGIN_POWER_MS` after
+    /// its Abyss Points), with when: whose it is waits for the self record,
+    /// as `login_abyss_points` does. Taken as yours after
+    /// `LOGIN_POWER_CLAIM_MS` alone.
+    login_combat_power: Option<(i64, i64)>,
+    /// When the game last began a login (`63 E2`, `note_login_start`): the
+    /// combat power right behind it is the character being logged into's.
+    login_started: Option<i64>,
+    /// The game moved you to another entity (`bind_unnamed_self`), and its
+    /// self record has not named that one yet: a name from the window title
+    /// or Settings would be the last character's, so none is taken.
+    name_awaits_game: bool,
     /// The Daily Duty board. See `parse_daily_duty_packet`.
     daily_duty: Option<DutyBoard>,
     /// The entry list's time entries (kind `01`) by id: the time and when it
     /// was seen (unix ms). An Abyss passage's usage time left (ms), the times
     /// of others. Gone again as a count.
     content_times: std::collections::BTreeMap<u32, (u64, i64)>,
+    /// The time items added to each time entry (ms), by id (see
+    /// `content_entry_at`): the Abyss zones' Rift Stone hours.
+    content_added: std::collections::BTreeMap<u32, u64>,
+    /// The character's stacks in the bag, the personal warehouse and the
+    /// Server Storage (shared, so the same at each of the server's logins), by
+    /// instance (`capture::inventory`), and whether a login's list came: the
+    /// list at each login, then each change. Odyle energy's owner.
+    inventory: std::collections::BTreeMap<u32, crate::capture::inventory::Stack>,
+    inventory_known: bool,
 
     // Local player
     local_player_id: Option<i64>,
@@ -811,6 +945,11 @@ struct Inner {
     /// Each character's home server, by name, from the records that state it:
     /// the self record and loot records. See `fight_server_id`.
     player_servers: HashMap<String, u16>,
+    /// The names in `player_servers` a self record placed: yours. A loot
+    /// record no longer moves them, since it states a moved character's old
+    /// server (#133), and the Roster then got a second row for it on that
+    /// server (MattTheHuman, Beritra for a Zikel character, 2026-12-02).
+    self_stated_servers: HashSet<String>,
     /// The server your last self record stated (0 when none, or when the
     /// last one was a tutorial character's). Outlives the local name, which
     /// is dropped while the game moves you to a new entity (`note_self_stats`)
@@ -884,15 +1023,18 @@ impl DataStorage {
                 low_id_entities: HashSet::new(),
                 party_members: HashMap::new(),
                 former_party_members: HashMap::new(),
+                joined_only: HashSet::new(),
                 party_roster_at_ms: 0,
                 own_party_key: None,
                 self_in_roster: false,
+                party_leader: None,
                 damage_since_roster_bind: 0,
                 party_placeholders_hidden: false,
                 current_dungeon_id: 0,
                 roster_dungeon_id: 0,
                 current_map_id: None,
                 dungeon_run: None,
+                local_dbid: None,
                 actor_power_scalars: HashMap::new(),
                 hostile_target_ids: HashSet::new(),
                 dead_entity_ids: HashSet::new(),
@@ -912,6 +1054,8 @@ impl DataStorage {
                 boss_events: VecDeque::new(),
                 a2tools_users: HashSet::new(),
                 last_hp: HashMap::new(),
+                hp_max: HashMap::new(),
+                hp_from_max: HashSet::new(),
                 despawned_summon_ids: HashSet::new(),
                 boss_entity_ids: HashSet::new(),
                 training_dummy_ids: HashSet::new(),
@@ -921,12 +1065,15 @@ impl DataStorage {
                 train_mode: false,
                 train_started_at: None,
                 train_limit_hit: false,
+                train_auto_reset_ms: 0,
+                train_last_hit_at: None,
                 held_dot_ticks: HashMap::new(),
                 has_boss_in_segment: false,
                 current_target: 0,
                 game_host: None,
                 host_server: 0,
                 odyle_energy: None,
+                membership_ends: None,
                 odyle_owner: None,
                 odyle_awaits_self_record: false,
                 content_counts: Default::default(),
@@ -936,14 +1083,21 @@ impl DataStorage {
                 abyss_points: None,
                 login_kinah: None,
                 login_abyss_points: None,
+                login_combat_power: None,
+                login_started: None,
+                name_awaits_game: false,
                 daily_duty: None,
                 content_times: Default::default(),
+                content_added: Default::default(),
+                inventory: Default::default(),
+                inventory_known: false,
                 local_player_id: None,
                 supporters: std::sync::Arc::new(crate::supporters::Roster::default()),
                 local_character_name: None,
                 local_identity_from_game: false,
                 loot_identity: LootIdentity::default(),
                 player_servers: HashMap::new(),
+                self_stated_servers: HashSet::new(),
                 self_server: 0,
                 self_server_owner: None,
                 self_profile: None,
@@ -956,11 +1110,18 @@ impl DataStorage {
             combat_reset_requested: AtomicBool::new(false),
             before_reset: RwLock::new(None),
             on_hit: RwLock::new(None),
+            own_hits: Mutex::new(Vec::new()),
+            own_hits_wanted: AtomicBool::new(false),
             abnormals: Mutex::new(AbnormalLog { timeline: abnormal::Timeline::default(), pruned_ms: NEVER_MS }),
             stagger: Mutex::new(StaggerLog::default()),
             entry: Mutex::new(Default::default()),
             death_recaps: Mutex::new(DeathRecaps::default()),
             loot_rolls: Mutex::new(Default::default()),
+            genus: Mutex::new((0, None)),
+            skills: Mutex::new((0, None)),
+            loot: Mutex::new(Default::default()),
+            gathering: Mutex::new(Default::default()),
+            power: Mutex::new(Default::default()),
             black_markets: Mutex::new(Default::default()),
             flight_powers: Mutex::new(Default::default()),
             kda: Mutex::new(Kda::default()),
@@ -1242,6 +1403,185 @@ impl DataStorage {
         *self.on_hit.write() = Some(Arc::new(hook));
     }
 
+    /// Damage Numbers on or off: while off, no hit is kept for it.
+    pub fn want_own_hits(&self, on: bool) {
+        self.own_hits_wanted.store(on, Ordering::Relaxed);
+        if !on {
+            self.own_hits.lock().clear();
+        }
+    }
+
+    /// Your hits and your summons' since the last call, oldest first.
+    pub fn take_own_hits(&self) -> Vec<OwnHit> {
+        std::mem::take(&mut *self.own_hits.lock())
+    }
+
+    /// Keep `pdp` for Damage Numbers if it is yours (or your summon's,
+    /// `actor` resolved) and not on yourself.
+    fn capture_own_hit(&self, inner: &Inner, pdp: &ParsedDamagePacket, actor: i32) {
+        if !self.own_hits_wanted.load(Ordering::Relaxed) {
+            return;
+        }
+        let Some(me) = inner.local_player_id else { return };
+        if i64::from(actor) != me || i64::from(pdp.target_id()) == me || pdp.total_damage() <= 0 {
+            return;
+        }
+        let has = |s: SpecialDamage| pdp.specials().contains(&s);
+        let hit = OwnHit {
+            at: pdp.timestamp(),
+            skill: pdp.skill_code(),
+            damage: i64::from(pdp.total_damage()),
+            hits: 1 + pdp.multi_hit_count().max(0) as u32,
+            crit: has(SpecialDamage::Critical),
+            back: has(SpecialDamage::Back),
+            front: has(SpecialDamage::Frontal),
+            perfect: has(SpecialDamage::Perfect),
+            double: has(SpecialDamage::Double),
+            dot: pdp.is_dot(),
+            target: pdp.target_id(),
+            heal: false,
+            incoming: false,
+            item: false,
+        };
+        let mut hits = self.own_hits.lock();
+        // Nobody took them (the window closed in between): the newest only.
+        if hits.len() >= OWN_HITS_KEPT {
+            hits.drain(..OWN_HITS_KEPT / 2);
+        }
+        hits.push(hit);
+    }
+
+    /// Keep a heal for Damage Numbers if it is yours (or your summon's). Not
+    /// passive HP regeneration (`PASSIVE_REGEN_SKILL`), which everyone has.
+    fn capture_own_heal(&self, inner: &Inner, actor: i32, target: i32, skill: i32, amount: i64, is_hot: bool, at: i64) {
+        if !self.own_hits_wanted.load(Ordering::Relaxed) || skill == PASSIVE_REGEN_SKILL {
+            return;
+        }
+        let Some(me) = inner.local_player_id else { return };
+        if i64::from(summon_resolver::resolve(actor, &inner.summon_storage)) != me {
+            // Another's heal on you: the incoming side.
+            if target != 0
+                && incoming_heal_shown(skill, amount)
+                && i64::from(summon_resolver::resolve(target, &inner.summon_storage)) == me
+            {
+                self.keep_own_hit(OwnHit {
+                    at,
+                    skill,
+                    damage: amount,
+                    hits: 1,
+                    crit: false,
+                    back: false,
+                    front: false,
+                    perfect: false,
+                    double: false,
+                    dot: is_hot,
+                    target,
+                    heal: true,
+                    incoming: true,
+                    item: false,
+                });
+            }
+            return;
+        }
+        let hit = OwnHit {
+            at,
+            skill,
+            damage: amount,
+            hits: 1,
+            crit: false,
+            back: false,
+            front: false,
+            perfect: false,
+            double: false,
+            dot: is_hot,
+            target: 0,
+            heal: true,
+            incoming: false,
+            item: is_item_skill(skill),
+        };
+        let mut hits = self.own_hits.lock();
+        if hits.len() >= OWN_HITS_KEPT {
+            hits.drain(..OWN_HITS_KEPT / 2);
+        }
+        hits.push(hit);
+    }
+
+    /// Keep a hit on you from someone else (a monster, a player) for
+    /// Floating Numbers' incoming side: `heal` for another player's heal or
+    /// buff that the game sends as a hit (`is_friendly_action`).
+    fn capture_incoming(&self, inner: &Inner, pdp: &ParsedDamagePacket, heal: bool) {
+        if !self.own_hits_wanted.load(Ordering::Relaxed) || pdp.total_damage() <= 0 {
+            return;
+        }
+        let Some(me) = inner.local_player_id else { return };
+        let actor = summon_resolver::resolve(pdp.actor_id(), &inner.summon_storage);
+        let target = summon_resolver::resolve(pdp.target_id(), &inner.summon_storage);
+        if i64::from(target) != me || i64::from(actor) == me {
+            return;
+        }
+        if heal && !incoming_heal_shown(pdp.skill_code(), i64::from(pdp.total_damage())) {
+            return;
+        }
+        let has = |s: SpecialDamage| pdp.specials().contains(&s);
+        self.keep_own_hit(OwnHit {
+            at: pdp.timestamp(),
+            skill: pdp.skill_code(),
+            damage: i64::from(pdp.total_damage()),
+            hits: 1 + pdp.multi_hit_count().max(0) as u32,
+            crit: !heal && has(SpecialDamage::Critical),
+            back: !heal && has(SpecialDamage::Back),
+            front: !heal && has(SpecialDamage::Frontal),
+            perfect: false,
+            double: false,
+            dot: pdp.is_dot(),
+            target: pdp.target_id(),
+            heal,
+            incoming: true,
+            item: false,
+        });
+    }
+
+    /// A damage-over-time tick on you from a monster, for Floating Numbers'
+    /// incoming side: the parser keeps only players' DoTs (an allowlist), so
+    /// a monster's ticks never reach `append_damage`.
+    pub fn note_incoming_dot(&self, actor: i32, target: i32, skill: i32, amount: i64, at: i64) {
+        if !self.own_hits_wanted.load(Ordering::Relaxed) || amount <= 1 || !(1_000_000..=9_999_999).contains(&skill) {
+            return;
+        }
+        let inner = self.inner.read();
+        let Some(me) = inner.local_player_id else { return };
+        let actor = summon_resolver::resolve(actor, &inner.summon_storage);
+        let on = summon_resolver::resolve(target, &inner.summon_storage);
+        if i64::from(on) != me || i64::from(actor) == me || inner.known_player_ids.contains(&actor) {
+            return;
+        }
+        drop(inner);
+        self.keep_own_hit(OwnHit {
+            at,
+            skill,
+            damage: amount,
+            hits: 1,
+            crit: false,
+            back: false,
+            front: false,
+            perfect: false,
+            double: false,
+            dot: true,
+            target,
+            heal: false,
+            incoming: true,
+            item: false,
+        });
+    }
+
+    fn keep_own_hit(&self, hit: OwnHit) {
+        let mut hits = self.own_hits.lock();
+        if hits.len() >= OWN_HITS_KEPT {
+            hits.drain(..OWN_HITS_KEPT / 2);
+        }
+        hits.push(hit);
+    }
+
     fn notify_hit(&self, pdp: &ParsedDamagePacket) {
         if let Some(hook) = self.on_hit.read().as_ref() {
             hook(pdp);
@@ -1288,6 +1628,30 @@ impl DataStorage {
         self.inner.write().local_character_name = name;
     }
 
+    /// A name the player typed: theirs to give, even after a switch the
+    /// game's self record has not named yet.
+    pub fn set_typed_character_name(&self, name: Option<String>) {
+        let mut inner = self.inner.write();
+        inner.name_awaits_game = false;
+        inner.local_character_name = name;
+    }
+
+    /// The game moved you to another entity and has not said who that is:
+    /// a name from the window title or Settings is not taken (#213).
+    pub fn name_awaits_game(&self) -> bool {
+        self.inner.read().name_awaits_game
+    }
+
+    /// The game began a login (`63 E2`): sent first in every login,
+    /// character switches and reconnects alike, and at no other time
+    /// (#213: 10 of 10 logins; 5 of 5 here, 6-9 s before the self record).
+    /// Unlike `53 20`, which some players never get, it always comes; it
+    /// names no one.
+    pub fn note_login_start(&self) {
+        tracing::info!("login started");
+        self.inner.write().login_started = Some(now_ms());
+    }
+
     pub fn local_character_name(&self) -> Option<String> {
         self.inner.read().local_character_name.clone()
     }
@@ -1301,15 +1665,29 @@ impl DataStorage {
             || inner.local_character_name != name
             || inner.loot_identity.applied;
         inner.loot_identity.applied = false;
+        inner.login_started = None;
         if let Some(kinah) = inner.login_kinah.take() {
             inner.kinah_today = Some(kinah);
         }
         if let Some(points) = inner.login_abyss_points.take() {
             inner.abyss_points = Some(points);
         }
+        // The login's combat power is this character's. Their self record's
+        // own, if it states one, replaces it straight after.
+        // Only the login just before it: the self record follows within
+        // seconds (4-8 s), and an older one was the last character's.
+        if let (Some((cp, at)), Some(n)) = (inner.login_combat_power.take(), name.as_deref()) {
+            if now_ms() - at <= LOGIN_POWER_CLAIM_MS {
+                inner.self_combat_power = Some((n.to_string(), cp));
+            } else if inner.local_character_name.is_some() {
+                // Held past its wait, it was taken as the one then named.
+                inner.self_combat_power = inner.local_character_name.clone().map(|o| (o, cp));
+            }
+        }
         let known = inner.odyle_energy.is_some()
             || !inner.content_counts.is_empty()
             || !inner.content_times.is_empty()
+            || inner.inventory_known
             || inner.daily_duty.is_some()
             || !inner.shop_limits.is_empty()
             || !inner.craft_counts.is_empty()
@@ -1538,14 +1916,31 @@ impl DataStorage {
         self.inner.read().loot_identity.local_from_scope
     }
 
-    /// `name`'s home server, as a self or loot record states it.
+    /// `name`'s home server, as a loot record states it: not for a name your
+    /// own self record placed (`note_self_record_server`).
     pub fn note_player_server(&self, name: &str, server_id: u16) {
+        if self.inner.read().self_stated_servers.contains(name) {
+            return;
+        }
+        self.put_player_server(name, server_id, false);
+    }
+
+    /// Your `name`'s server, as your own self record states it: where the
+    /// character is now, which no loot record overrides.
+    pub fn note_self_record_server(&self, name: &str, server_id: u16) {
+        self.put_player_server(name, server_id, true);
+    }
+
+    fn put_player_server(&self, name: &str, server_id: u16, from_self: bool) {
         // Only a server that exists: a misread one stuck to a player and went
         // out with their boss reports (2258 for ten days, 2026-10-27).
         if !crate::capture::servers::exists(server_id) {
             return;
         }
         let mut inner = self.inner.write();
+        if from_self && inner.self_stated_servers.len() < 1_000 {
+            inner.self_stated_servers.insert(name.to_string());
+        }
         // Bounded: one entry per character met, and a session meets hundreds.
         if inner.player_servers.len() < 10_000 || inner.player_servers.contains_key(name) {
             inner.player_servers.insert(name.to_string(), server_id);
@@ -1618,6 +2013,90 @@ impl DataStorage {
         self.inner.write().self_combat_power = Some((name.to_string(), combat_power));
     }
 
+    /// Your own combat power as the game stated it for the character you
+    /// play (`local_profile`'s, without the roster's): what your row and
+    /// your fights take when no party roster names you (playing solo).
+    pub fn own_combat_power(&self) -> Option<i64> {
+        let inner = self.inner.read();
+        let me = inner.local_character_name.as_deref().map(str::trim);
+        let held = inner.login_combat_power.filter(|(_, at)| now_ms() - at > LOGIN_POWER_CLAIM_MS).map(|(cp, _)| cp);
+        held.or_else(|| stated_for(&inner.self_combat_power, me)).filter(|&c| c > 0)
+    }
+
+    /// Your gear score as the game sent it on a change (`1d 56`), for the
+    /// character you are playing (as `note_own_combat_power`).
+    pub fn note_own_gear_score(&self, gear_score: i32) {
+        let name = {
+            let mut inner = self.inner.write();
+            let Some(name) = inner.local_character_name.clone() else { return };
+            inner.self_gear_score = Some((name.clone(), gear_score));
+            name
+        };
+        let stats_since = |from: i64| self.abnormals.lock().timeline.stat_changes_since(from);
+        let profile = self.local_profile();
+        let ctx = crate::power_changes::Context { stats_since: &stats_since, class: profile.class.map(|c| format!("{c:?}")), level: profile.level };
+        self.power.lock().gear_score(name.trim(), now_ms(), gear_score, ctx);
+    }
+
+    /// Your combat power as the game worked it out again (`56 36`), for the
+    /// character you are playing. Before the meter knows who that is, the
+    /// self record that names you brings it.
+    pub fn note_own_combat_power(&self, combat_power: i64) {
+        let name = {
+            let mut inner = self.inner.write();
+            // A login's (right behind its Abyss Points): the character being
+            // logged into, whose self record has not come yet. Booked to the
+            // one still named, a switch gave the last character the next
+            // one's combat power (MattTheHuman: 193389 to 56141, 2026-12-01).
+            // Some logins send no Abyss Points before it (#213: one
+            // character's, every time); the login's start comes first in all.
+            let now = now_ms();
+            let after_points = inner.login_abyss_points.is_some_and(|(_, _, at)| (0..=LOGIN_POWER_MS).contains(&(now - at)));
+            let after_start = inner.login_started.is_some_and(|at| (0..=LOGIN_START_POWER_MS).contains(&(now - at)));
+            if after_points || after_start {
+                tracing::info!("Combat power {combat_power} at login, held for the self record");
+                inner.login_combat_power = Some((combat_power, now));
+                return;
+            }
+            inner.login_combat_power = None;
+            let Some(name) = inner.local_character_name.clone() else { return };
+            let was = inner.self_combat_power.as_ref().filter(|(n, _)| n.trim() == name.trim()).map(|(_, cp)| *cp);
+            match was {
+                Some(w) if w != combat_power => tracing::info!("Combat power {combat_power} ({:+})", combat_power - w),
+                None => tracing::info!("Combat power {combat_power}"),
+                _ => {}
+            }
+            inner.self_combat_power = Some((name.clone(), combat_power));
+            name
+        };
+        let now = now_ms();
+        let stats_since = |from: i64| self.abnormals.lock().timeline.stat_changes_since(from);
+        let profile = self.local_profile();
+        let ctx = crate::power_changes::Context { stats_since: &stats_since, class: profile.class.map(|c| format!("{c:?}")), level: profile.level };
+        self.power.lock().combat_power(name.trim(), now, combat_power, ctx);
+    }
+
+    /// Combat power changes waiting to be shared: how many, and the oldest's
+    /// time (unix s).
+    pub fn power_changes_waiting(&self) -> Option<(usize, i64)> {
+        self.power.lock().waiting()
+    }
+
+    /// The changes whose item packets are all in.
+    pub fn take_power_changes(&self) -> Vec<crate::power_changes::PowerChange> {
+        self.power.lock().take(now_ms())
+    }
+
+    /// An item packet (`power_changes::ITEM_OPCODES`), for the changes
+    /// around it.
+    pub fn note_power_packet(&self, packet: &[u8]) {
+        self.power.lock().packet(now_ms(), packet);
+    }
+
+    pub fn put_back_power_changes(&self, changes: Vec<crate::power_changes::PowerChange>) {
+        self.power.lock().put_back(changes);
+    }
+
     /// Who you are playing, as far as the game has said: name, server, class
     /// and level. Class falls back to the one your skills show, for a meter
     /// started before the self record came; level has no such fallback.
@@ -1635,14 +2114,17 @@ impl DataStorage {
         if class.is_none() {
             class = inner.local_player_id.and_then(|id| inner.actor_jobs.get(&(id as i32)).copied());
         }
-        // The roster's is the fresher while in a party (it follows gear
-        // changes); the self record's is from the last teleport.
+        // Yours as the game last sent it (`1d 56`, `56 36`: on every change)
+        // comes first; the party roster's when none was read.
         let me = name.as_deref().map(str::trim);
         let roster = me.and_then(|n| inner.party_members.get(n));
         let gear_score =
-            roster.map(|m| m.gear_score).filter(|&g| g > 0).or_else(|| stated_for(&inner.self_gear_score, me));
-        let combat_power =
-            roster.map(|m| m.combat_power).filter(|&c| c > 0).or_else(|| stated_for(&inner.self_combat_power, me));
+            stated_for(&inner.self_gear_score, me).or_else(|| roster.map(|m| m.gear_score).filter(|&g| g > 0));
+        // A login's held past its wait with no self record: yours.
+        let held = inner.login_combat_power.filter(|(_, at)| now_ms() - at > LOGIN_POWER_CLAIM_MS).map(|(cp, _)| cp);
+        let combat_power = held
+            .or_else(|| stated_for(&inner.self_combat_power, me))
+            .or_else(|| roster.map(|m| m.combat_power).filter(|&c| c > 0));
         LocalProfile { name, server_id: server, class, level, gear_score, combat_power }
     }
 
@@ -1748,6 +2230,91 @@ impl DataStorage {
         inner.local_player_id = id;
     }
 
+    /// Genus read from the game, for the character playing now. Read before
+    /// the meter knows who that is (a meter started mid-session learns the
+    /// name later), it waits for the name: Genus comes from the playing
+    /// character's own window.
+    pub fn note_genus(&self, genus: crate::capture::genus::Genus) {
+        let name = self.inner.read().local_character_name.clone();
+        let mut held = self.genus.lock();
+        if held.1.as_ref() != Some(&(name.clone(), genus.clone())) {
+            tracing::info!("Genus: {} insights, preset {}", genus.insights.len(), genus.preset);
+            *held = (held.0 + 1, Some((name, genus)));
+        }
+    }
+
+    /// Your skills' levels (`00 51`), for the character playing now.
+    pub fn note_skill_levels(&self, levels: Vec<crate::capture::skills::SkillLevel>) {
+        self.note_skills(|s| s.levels = levels);
+    }
+
+    /// Your skills' chosen specialities (`00 39`), for the character playing now.
+    pub fn note_specialities(&self, specialities: Vec<crate::capture::skills::Specialities>) {
+        self.note_skills(|s| s.specialities = specialities);
+    }
+
+    fn note_skills(&self, change: impl FnOnce(&mut OwnSkills)) {
+        let name = self.inner.read().local_character_name.clone();
+        let mut held = self.skills.lock();
+        let mut next = match &held.1 {
+            Some((n, s)) if *n == name || n.is_none() => s.clone(),
+            _ => OwnSkills::default(),
+        };
+        change(&mut next);
+        if held.1.as_ref().map(|(_, s)| s) != Some(&next) {
+            *held = (held.0 + 1, Some((name, next)));
+        }
+    }
+
+    /// The skills held since `seq`, with whose they are (once known): the
+    /// next `seq` with them.
+    pub fn skills_since(&self, seq: u64) -> Option<(u64, String, OwnSkills)> {
+        let now_name = self.inner.read().local_character_name.clone();
+        let mut held = self.skills.lock();
+        let at = held.0;
+        (at != seq).then_some(())?;
+        let (name, skills) = held.1.as_mut()?;
+        if name.is_none() {
+            *name = now_name;
+        }
+        Some((at, name.clone()?, skills.clone()))
+    }
+
+    /// Genus kept from before (`character_sheets`), for `name`: taken only
+    /// while none was read for them since.
+    pub fn seed_genus(&self, name: &str, genus: crate::capture::genus::Genus) {
+        let mut held = self.genus.lock();
+        if held.1.as_ref().and_then(|(n, _)| n.as_deref()) != Some(name) {
+            *held = (held.0 + 1, Some((Some(name.to_string()), genus)));
+        }
+    }
+
+    /// The held Genus with whose it is, a nameless one given the name the
+    /// meter has now.
+    fn named_genus(&self) -> Option<(String, crate::capture::genus::Genus)> {
+        let now = self.inner.read().local_character_name.clone();
+        let mut held = self.genus.lock();
+        let (name, genus) = held.1.as_mut()?;
+        if name.is_none() {
+            *name = now;
+        }
+        Some((name.clone()?, genus.clone()))
+    }
+
+    /// Your Genus, when it is the playing character's.
+    pub fn own_genus(&self) -> Option<crate::capture::genus::Genus> {
+        let me = self.inner.read().local_character_name.clone()?;
+        self.named_genus().filter(|(n, _)| n.trim() == me.trim()).map(|(_, g)| g)
+    }
+
+    /// The Genus held since `seq`, with whose it is (once known): the next
+    /// `seq` with them.
+    pub fn genus_since(&self, seq: u64) -> Option<(u64, String, crate::capture::genus::Genus)> {
+        let now = self.genus.lock().0;
+        (now != seq).then_some(())?;
+        self.named_genus().map(|(n, g)| (now, n, g))
+    }
+
     pub fn local_player_id(&self) -> Option<i64> {
         self.inner.read().local_player_id
     }
@@ -1767,7 +2334,7 @@ impl DataStorage {
     /// The game's entry counts, without the energy or times (see
     /// `set_entry_list`).
     pub fn set_content_counts(&self, counts: crate::capture::stream_processor::ContentCounts, whole_list: bool) {
-        let entries = crate::capture::stream_processor::ContentEntries { counts, times: Vec::new() };
+        let entries = crate::capture::stream_processor::ContentEntries { counts, times: Vec::new(), added: Vec::new() };
         self.set_entry_list(entries, None, whole_list, now_ms());
     }
 
@@ -1785,7 +2352,7 @@ impl DataStorage {
         whole_list: bool,
         now: i64,
     ) {
-        let crate::capture::stream_processor::ContentEntries { counts, times } = entries;
+        let crate::capture::stream_processor::ContentEntries { counts, times, added } = entries;
         let mut inner = self.inner.write();
         own_list(&mut inner, whole_list);
         if let Some((basic, charged)) = energy.filter(|&e| inner.odyle_energy != Some(e)) {
@@ -1811,6 +2378,10 @@ impl DataStorage {
             inner.kinah_today = None;
             inner.abyss_points = None;
             inner.content_times.clear();
+            inner.content_added.clear();
+            // The new character's items come in their own list just after.
+            inner.inventory.clear();
+            inner.inventory_known = false;
             let list: Vec<String> = counts.iter().map(|(id, v)| format!("{id}={}+{}", v[0], v[1])).collect();
             tracing::debug!("Content counts: {}", list.join(" "));
         }
@@ -1830,6 +2401,40 @@ impl DataStorage {
                     inner.content_times.insert(id, (time, now));
                 }
             }
+        }
+        for (id, ms) in added {
+            if ms == 0 {
+                inner.content_added.remove(&id);
+            } else if inner.content_added.insert(id, ms) != Some(ms) {
+                tracing::info!("Content time {id}: {ms} added");
+            }
+        }
+    }
+
+    /// The character's items, a login's whole list (`whole`) or the stacks
+    /// that changed: a stack used up, or gone from the bag, the warehouse and
+    /// the Server Storage (worn, sold), leaves.
+    pub fn set_inventory(&self, stacks: impl IntoIterator<Item = crate::capture::inventory::Stack>, whole: bool) {
+        use crate::capture::inventory::{BAG, SERVER_STORAGE, WAREHOUSE};
+        let mut inner = self.inner.write();
+        own_list(&mut inner, false);
+        if whole {
+            inner.inventory.clear();
+            inner.inventory_known = true;
+        }
+        for s in stacks {
+            if s.count == 0 || ![BAG, WAREHOUSE, SERVER_STORAGE].contains(&s.place) {
+                inner.inventory.remove(&s.instance);
+            } else {
+                inner.inventory.insert(s.instance, s);
+            }
+        }
+        if whole {
+            let shared = inner.inventory.values().filter(|s| s.place == SERVER_STORAGE).count();
+            tracing::info!(
+                "Items: {} stacks in the bag and warehouse, {shared} in the Server Storage",
+                inner.inventory.len() - shared
+            );
         }
     }
 
@@ -1858,6 +2463,8 @@ impl DataStorage {
             kinah_today: kinah_today_of(&inner, now),
             abyss_points: abyss_points_of(&inner, now),
             times: inner.content_times.clone(),
+            added: inner.content_added.clone(),
+            inventory: inner.inventory_known.then(|| inner.inventory.values().copied().collect()),
         }
     }
 
@@ -1932,12 +2539,19 @@ impl DataStorage {
     pub fn set_abyss_points(&self, points: u64, limit: u64, at: i64) {
         let mut inner = self.inner.write();
         tracing::debug!("Abyss Points: {points} of {limit}");
+        // The last one, past its hold, was the character's: kept as theirs,
+        // so this one's hold shows it rather than the points of the last self
+        // record (the login's). The value dropped back to those for 3 s after
+        // every kill, and Shugo's Ledger counted the climb back each time.
+        if let Some(last) = inner.login_abyss_points.filter(|(_, _, seen)| at - seen >= ABYSS_POINTS_HOLD_MS) {
+            inner.abyss_points = Some(last);
+        }
         inner.login_abyss_points = Some((points, limit, at));
     }
 
-    /// The Abyss Points total the game just sent, for the K/D/A feed.
-    pub fn note_abyss_points_total(&self, total: u64, at: i64) {
-        self.kda.lock().abyss_points(total, at);
+    /// The week's Abyss Points and cap the game just sent, for the K/D/A feed.
+    pub fn note_abyss_points_total(&self, total: u64, limit: u64, at: i64) {
+        self.kda.lock().abyss_points(total, limit, at);
         crate::a2d_loot::abyss_total(total, at);
         crate::a2d_pvp::abyss_total(total, at);
     }
@@ -2021,6 +2635,19 @@ impl DataStorage {
         self.inner.read().odyle_energy
     }
 
+    /// The account's membership end, as the last subscription list said it.
+    pub fn set_membership_ends(&self, ends: i64) {
+        let mut inner = self.inner.write();
+        if inner.membership_ends != Some(ends) {
+            tracing::info!("Membership ends: {ends} (unix ms; 0 none)");
+            inner.membership_ends = Some(ends);
+        }
+    }
+
+    pub fn membership_ends(&self) -> Option<i64> {
+        self.inner.read().membership_ends
+    }
+
     /// The game server the locked connection reads from (see `game_host`).
     pub fn set_game_host(&self, host: Option<std::net::Ipv4Addr>) {
         self.inner.write().game_host = host;
@@ -2072,6 +2699,7 @@ impl DataStorage {
         {
             // Track damage received on the player target
             let resolved_target = summon_resolver::resolve(target_id, &inner.summon_storage);
+            self.capture_incoming(&inner, &pdp, false);
             if inner.known_player_ids.contains(&resolved_target) {
                 let dmg = pdp.total_damage() as i64;
                 if let Some(actor_data) = fight_of(&mut inner, resolved_target, Some(actor_id)) {
@@ -2115,6 +2743,16 @@ impl DataStorage {
 
         // Party healing: player-on-player damage is actually healing/buffs
         if is_friendly_action(&inner, actor_id, target_id) {
+            // On you: a party member's heal or buff; another player's (an
+            // enemy in PvP) a hit.
+            let healer = summon_resolver::resolve(actor_id, &inner.summon_storage);
+            self.capture_incoming(&inner, &pdp, in_party(&inner, healer));
+            // Yours on a player outside your party: a hit on an enemy in
+            // PvP, for Floating Numbers, as the incoming side and assists
+            // read it (Kenski, 2026-12-11).
+            if !in_party(&inner, summon_resolver::resolve(target_id, &inner.summon_storage)) {
+                self.capture_own_hit(&inner, &pdp, healer);
+            }
             let heal_amount = pdp.total_damage();
             if heal_amount > 0 {
                 if let Some(actor_data) = fight_of(&mut inner, actor_id, None) {
@@ -2159,6 +2797,23 @@ impl DataStorage {
             inner.has_boss_in_segment = true;
         }
 
+        // Train mode auto-reset: your direct hit on a dummy after a pause of
+        // the setting's length clears the dummies' fights first, as the
+        // refresh does, so the meter shows the last fight until you start
+        // the next one.
+        let on_dummy = inner.training_dummy_ids.contains(&target_id) || inner.hp_reset_dummy_ids.contains(&target_id);
+        if inner.train_mode && inner.train_auto_reset_ms > 0 && on_dummy && !pdp.is_dot()
+            && inner.local_player_id == Some(resolved as i64)
+        {
+            let at = pdp.timestamp();
+            if inner.train_last_hit_at.is_some_and(|last| at - last >= inner.train_auto_reset_ms) {
+                clear_dummy_fights(&mut inner);
+                inner.train_started_at = None;
+                inner.train_limit_hit = false;
+            }
+            inner.train_last_hit_at = Some(at);
+        }
+
         // The Train time limit: on a dummy, only the player's own damage (and
         // their summons'), from their first direct hit, for train_limit_ms;
         // nothing after it until the refresh. Other players at the dummies
@@ -2188,6 +2843,8 @@ impl DataStorage {
                 Some(_) => {}
             }
         }
+        self.capture_own_hit(&inner, &pdp, resolved);
+        self.capture_incoming(&inner, &pdp, false);
         if inner.training_dummy_ids.contains(&target_id) {
             let key = (target_id, actor_id);
             if pdp.is_dot() {
@@ -2275,12 +2932,12 @@ impl DataStorage {
     }
 
     /// The max HP an entity's spawn record gave, if one came.
-    pub fn spawn_max_hp(&self, id: i32) -> Option<i32> {
+    pub fn spawn_max_hp(&self, id: i32) -> Option<i64> {
         let inner = self.inner.read();
         inner.spawn_hp_ids.contains(&id).then(|| inner.mob_hp_data.get(&id).copied()).flatten()
     }
 
-    pub fn append_mob_hp(&self, mid: i32, hp: i32) {
+    pub fn append_mob_hp(&self, mid: i32, hp: i64) {
         if hp > 0 {
             let mut inner = self.inner.write();
             inner.mob_hp_data.insert(mid, hp);
@@ -2359,18 +3016,53 @@ impl DataStorage {
         inner.boss_hp_now.remove(&entity_id);
         inner.boss_hp_sent.remove(&entity_id);
         self.stagger.lock().note_gone(entity_id, now_ms(), true);
-        inner.dead_entity_ids.insert(entity_id);
+        let first_death = inner.dead_entity_ids.insert(entity_id);
         inner.hp_floored_ids.remove(&entity_id);
         inner.death_log.push_back((entity_id, now_ms(), None));
         while inner.death_log.len() > MAX_DEATHS {
             inner.death_log.pop_front();
         }
+        // A monster's death, for drop rates: who of yours hit it.
+        let kill = inner.mob_storage.get(&entity_id).copied().filter(|_| first_death).map(|mob| {
+            let me = inner.local_player_id.and_then(|id| i32::try_from(id).ok());
+            let hitters: Vec<i32> = inner
+                .target_combat
+                .get(&entity_id)
+                .map(|t| t.actors.keys().map(|a| inner.summon_storage.get(a).copied().unwrap_or(*a)).collect())
+                .unwrap_or_default();
+            let by_you = me.is_some_and(|me| hitters.contains(&me));
+            let by_party = hitters.iter().any(|a| {
+                Some(*a) != me
+                    && inner.nickname_storage.get(a).is_some_and(|name| inner.party_members.contains_key(name))
+            });
+            (mob, by_you, by_party)
+        });
+        drop(inner);
+        if let Some((mob, by_you, by_party)) = kill {
+            let place = self.loot_place();
+            self.loot.lock().kill(now_ms(), entity_id, mob, by_you, by_party, place);
+        }
+    }
+
+    /// The party members whose HP the game sends (`1b 92`, everyone but you):
+    /// each one's id, name and class where known, by id. For plugins with
+    /// `events:party` (Heal Alert's pin).
+    pub fn party_hp_members(&self) -> Vec<(i32, Option<String>, Option<JobClass>)> {
+        let inner = self.inner.read();
+        let mut out: Vec<_> = inner
+            .last_hp
+            .keys()
+            .map(|&id| (id, inner.nickname_storage.get(&id).cloned(), inner.actor_jobs.get(&id).copied()))
+            .collect();
+        out.sort_by_key(|m| m.0);
+        out
     }
 
     /// A party member's HP (`1b 92`). Dropping to 0 from above logs a death;
     /// coming back up (revived) arms the next one.
     pub fn note_hp(&self, entity_id: i32, hp: i32) {
         let mut inner = self.inner.write();
+        inner.hp_from_max.remove(&entity_id);
         let before = inner.last_hp.insert(entity_id, hp);
         // Aion2DpsMeter : joueurs autour de toi, morts ou en vie.
         if hp == 0 {
@@ -2388,6 +3080,42 @@ impl DataStorage {
             if let Some(death) = inner.death_log.iter_mut().rev().find(|d| d.0 == entity_id && d.2.is_none()) {
                 death.2 = Some(now);
             }
+        }
+    }
+
+    /// The last HP read for an entity (`note_hp`): players, yours included.
+    pub fn last_hp_of(&self, entity_id: i32) -> Option<i32> {
+        self.inner.read().last_hp.get(&entity_id).copied()
+    }
+
+    /// Your HP and its maximum: the HP as last read (the live HP records in
+    /// combat packets, `StreamProcessor::scan_for_entity_hp`, or a resource
+    /// sheet's tail), the maximum as the sheet last said; None until known.
+    /// The resource entries never carry the HP: their first one is the mana.
+    pub fn own_hp(&self) -> Option<(i32, Option<i32>)> {
+        let inner = self.inner.read();
+        let me = i32::try_from(inner.local_player_id?).ok()?;
+        let hp = *inner.last_hp.get(&me)?;
+        Some((hp, inner.hp_max.get(&me).copied()))
+    }
+
+    /// An HP entry of a `00 8D` (`flight_power::hp_entries`): the maximum or
+    /// the HP now.
+    pub fn note_hp_tail(&self, tail: crate::capture::flight_power::HpTail) {
+        let Ok(hp) = i32::try_from(tail.hp) else { return };
+        if tail.max {
+            let mut inner = self.inner.write();
+            inner.hp_max.insert(tail.entity, hp);
+            // At login it comes before any HP, rising as it is worked out
+            // (14552 ... 19604): you are full then, so the HP goes with it
+            // until an HP comes. After that the game sends the HP itself
+            // (a gear swap back to more: the HP stayed and refilled).
+            if !inner.last_hp.contains_key(&tail.entity) || inner.hp_from_max.contains(&tail.entity) {
+                inner.last_hp.insert(tail.entity, hp);
+                inner.hp_from_max.insert(tail.entity);
+            }
+        } else {
+            self.note_hp(tail.entity, hp);
         }
     }
 
@@ -2433,17 +3161,23 @@ impl DataStorage {
         self.death_recaps.lock().push(recap);
     }
 
-    /// The record that names who killed `victim` came at `at`. Counted when
-    /// the victim is a player and the record names you (a kill) or you hit
-    /// them just before (an assist).
-    pub fn note_player_killed(&self, victim: i32, killer: i32, at_ms: i64) -> Option<KdaKind> {
-        let by_me = {
+    /// The record that names who killed `victim` (`killer`, of server
+    /// `killer_server`) came at `at`. Counted when the victim is a player and
+    /// the record names you (a kill), or names someone on your side and you
+    /// hit the victim just before (an assist). Your side: your party, or as
+    /// `kda::killer_on_your_side` has it (the game's Abyss pairing, else your
+    /// server or faction). Your "hits" take in buffs on players near you, and
+    /// an ally an enemy killed was counted as your assist.
+    pub fn note_player_killed(&self, victim: i32, killer: i32, killer_server: u16, at_ms: i64) -> Option<KdaKind> {
+        let own_server = self.own_server();
+        let (by_me, ally_killer, who) = {
             let inner = self.inner.read();
             let me = inner.local_player_id.and_then(|id| i32::try_from(id).ok())?;
             if victim == me {
                 return None;
             }
-            let player = inner.known_player_ids.contains(&victim) || self.death_recaps.lock().knows(victim);
+            let recaps = self.death_recaps.lock();
+            let player = inner.known_player_ids.contains(&victim) || recaps.knows(victim);
             if !player {
                 // A mob's loot record, unless you had just hit it.
                 if let Some(age) = self.kda.lock().hit_age(victim, at_ms) {
@@ -2451,9 +3185,27 @@ impl DataStorage {
                 }
                 return None;
             }
-            killer == me
+            let profile = recaps.profile_of(victim).cloned().unwrap_or_default();
+            let name = profile.name.clone().or_else(|| inner.nickname_storage.get(&victim).cloned());
+            let server = profile
+                .server_id
+                .or_else(|| name.as_deref().and_then(|n| inner.player_servers.get(n.trim()).copied()))
+                .filter(|&s| s != 0);
+            let pairing = crate::capture::matchup::latest().map(|m| m.servers);
+            let ally_killer = in_party(&inner, killer)
+                || crate::combat::kda::killer_on_your_side(own_server, killer_server, server, pairing.as_deref());
+            let who = crate::combat::kda::Victim {
+                name,
+                server_id: server,
+                class: profile.class.map(death_recap::class_key),
+                level: profile.level,
+                legion: profile.legion,
+                abyss_grade: profile.abyss_grade,
+            };
+            (killer == me, ally_killer, who)
         };
-        let kind = self.kda.lock().player_died(victim, by_me, at_ms);
+        let kind = self.kda.lock().player_died(victim, by_me, ally_killer, at_ms, who);
+        // Aion2DpsMeter : le journal PvP (a2d_pvp) en plus du K/D/A d'A2Tools.
         let name = || self.get_nickname(victim).unwrap_or_else(|| format!("#{victim}"));
         match kind {
             Some(k @ (KdaKind::Kill | KdaKind::Assist)) => {
@@ -2471,7 +3223,10 @@ impl DataStorage {
             }
             _ => {}
         }
-        tracing::debug!("KDA: player {victim} died, killer {killer}{}: {kind:?}", if by_me { " (you)" } else { "" });
+        tracing::debug!(
+            "KDA: player {victim} died, killer {killer} of {killer_server}{}: {kind:?}",
+            if by_me { " (you)" } else if ally_killer { " (your side)" } else { "" }
+        );
         kind
     }
 
@@ -2502,6 +3257,122 @@ impl DataStorage {
     pub fn note_loot_roll(&self, roll: crate::capture::loot_rolls::LootRoll) {
         let at = crate::clock::now_ms();
         self.loot_rolls.lock().push(crate::capture::loot_rolls::LootRollEvent { at, roll });
+    }
+
+    /// Where the player is, for loot: the map, the dungeon and the timed
+    /// content the game last stated.
+    fn loot_place(&self) -> crate::capture::loot::Whereabouts {
+        let inner = self.inner.read();
+        crate::capture::loot::Whereabouts {
+            map: inner.current_map_id.unwrap_or(0),
+            dungeon: inner.current_dungeon_id,
+            content: inner.dungeon_run.map_or(0, |r| r.content),
+            content_state: inner.dungeon_run.map_or(0, |r| r.state),
+        }
+    }
+
+    /// Items gained (`1B 56`), kept for plugins.
+    pub fn note_items(&self, entries: &[crate::capture::loot::ItemEntry]) {
+        let place = self.loot_place();
+        self.loot.lock().items(crate::clock::now_ms(), entries, place);
+    }
+
+    /// Your character's id, from the login record (`53 20`): the id drops
+    /// name their owner by.
+    pub fn note_local_dbid(&self, dbid: u64) {
+        self.inner.write().local_dbid = Some(dbid);
+    }
+
+    /// Your character's id from the login record, when read this run.
+    pub fn local_dbid(&self) -> Option<u64> {
+        self.inner.read().local_dbid
+    }
+
+    /// The timed abnormals (buffs and debuffs) on your character now, by
+    /// abnormal id: what the stat records include while they last.
+    pub fn own_timed_abnormals(&self) -> Vec<u32> {
+        let Some(me) = self.local_player_id().and_then(|v| i32::try_from(v).ok()) else { return Vec::new() };
+        let now = now_ms();
+        let mut ids: Vec<u32> = self
+            .abnormal_instances(now, now)
+            .into_iter()
+            .filter(|i| i.entity == me && !i.endless && i.end_ms.is_none())
+            .map(|i| i.abnormal)
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
+    /// Drops seen (`1E 56`), kept for plugins: each with its monster's NPC
+    /// code, and whose it is (yours, a party member's, someone else's).
+    pub fn note_drops(&self, drops: &[crate::capture::loot::Drop]) {
+        use crate::capture::loot::{DropSeen, Owner};
+        let place = self.loot_place();
+        let seen: Vec<DropSeen> = {
+            let inner = self.inner.read();
+            drops
+                .iter()
+                .map(|d| {
+                    let owner = if d.owner_kind == 2 && inner.local_dbid == Some(d.owner) {
+                        Owner::You
+                    } else if d.owner_kind == 2 && inner.party_members.values().any(|m| m.dbid == d.owner) {
+                        Owner::Party
+                    } else {
+                        Owner::Other
+                    };
+                    let mob = i32::try_from(d.source).ok().and_then(|e| inner.mob_storage.get(&e).copied());
+                    DropSeen { source: d.source, mob, item: d.item, count: d.count, owner }
+                })
+                .collect()
+        };
+        self.loot.lock().drops(now_ms(), seen, place);
+    }
+
+    /// A timed content's reward cards (`0A 57`), kept for plugins.
+    pub fn note_reward_cards(&self, cards: Vec<crate::capture::reward_cards::Card>) {
+        let place = self.loot_place();
+        let count = cards.len();
+        if self.loot.lock().cards(now_ms(), cards, place) {
+            tracing::info!("Reward cards: {count} read");
+        }
+    }
+
+    /// A gather (`31 8D`, `33 8D`), kept for plugins.
+    pub fn note_gather(&self, gather: crate::capture::loot::Gather) {
+        let place = self.loot_place();
+        let now = crate::clock::now_ms();
+        if let crate::capture::loot::Gather::Done { node, status, item, count, bonus, extra_item, .. } = gather {
+            self.gathering.lock().done(now, node, status, item, count, bonus, extra_item);
+        }
+        self.loot.lock().gather(now, gather, place);
+    }
+
+    pub fn note_gather_skills(&self, change: crate::capture::gathering::SkillChange) {
+        self.gathering.lock().skill_change(change);
+    }
+
+    pub fn note_gather_start(&self, start: crate::capture::gathering::StartOutcome) {
+        self.gathering.lock().started(crate::clock::now_ms(), start);
+    }
+
+    /// The gathers waiting to be shared: how many, and the oldest's time (unix s).
+    pub fn gathers_waiting(&self) -> Option<(usize, i64)> {
+        self.gathering.lock().waiting()
+    }
+
+    pub fn take_gathers(&self) -> Vec<crate::capture::gathering::Gathered> {
+        self.gathering.lock().take()
+    }
+
+    pub fn put_back_gathers(&self, gathers: Vec<crate::capture::gathering::Gathered>) {
+        self.gathering.lock().put_back(gathers);
+    }
+
+    /// The loot events read since `seq`, and the count to ask with next
+    /// time; None when there are none.
+    pub fn loot_since(&self, seq: u64) -> Option<(u64, Vec<crate::capture::loot::LootEvent>)> {
+        self.loot.lock().since(seq)
     }
 
     /// The roll events read since `seq`, and the count to ask with next
@@ -2584,6 +3455,11 @@ impl DataStorage {
         std::mem::take(&mut self.inner.write().rankings)
     }
 
+    /// The boards as last told (empty before the login sends them).
+    pub fn supply_requests(&self) -> Vec<crate::capture::supply_requests::Board> {
+        self.inner.read().supply_requests.clone()
+    }
+
     /// The boards, when told since `seq`: (the new seq, the boards).
     pub fn supply_requests_since(&self, seq: u64) -> Option<(u64, Vec<crate::capture::supply_requests::Board>)> {
         let inner = self.inner.read();
@@ -2615,6 +3491,11 @@ impl DataStorage {
         self.inner.read().dead_entity_ids.clone()
     }
 
+    /// Whether `entity_id` has died, without copying the set.
+    pub fn is_dead(&self, entity_id: i32) -> bool {
+        self.inner.read().dead_entity_ids.contains(&entity_id)
+    }
+
     pub fn register_boss(&self, entity_id: i32) {
         self.inner.write().boss_entity_ids.insert(entity_id);
     }
@@ -2630,6 +3511,13 @@ impl DataStorage {
         inner.train_limit_ms = ms.max(0);
         inner.train_started_at = None;
         inner.train_limit_hit = false;
+    }
+
+    /// Train mode auto-reset (Settings → Advanced), in ms; 0 turns it off.
+    pub fn set_train_auto_reset_ms(&self, ms: i64) {
+        let mut inner = self.inner.write();
+        inner.train_auto_reset_ms = ms.max(0);
+        inner.train_last_hit_at = None;
     }
 
     /// Whether the meter is in Train mode, the only one the time limit
@@ -2832,13 +3720,37 @@ impl DataStorage {
             return;
         }
 
+        // Members known only from a join notice: the game's roster can leave
+        // them out (a slot freed by a kick, see `note_party_join`). Kept
+        // while the roster is the same party as before and their slot still
+        // empty in it; a roster that changes says the party moved on, and
+        // the game sends nothing when such a member is kicked.
+        let carried: Vec<(String, PartyMember)> = if complete {
+            let before: HashSet<&String> =
+                inner.party_members.keys().filter(|n| !inner.joined_only.contains(*n)).collect();
+            let now: HashSet<&String> = members.iter().map(|(n, _)| n).collect();
+            if before == now {
+                inner
+                    .joined_only
+                    .iter()
+                    .filter(|n| !now.contains(n))
+                    .filter_map(|n| inner.party_members.get(n).map(|m| (n.clone(), m.clone())))
+                    .filter(|(_, m)| !members.iter().any(|(_, x)| x.slot == m.slot))
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        } else {
+            Vec::new()
+        };
+        let kept = |name: &String| members.iter().any(|(n, _)| n == name) || carried.iter().any(|(n, _)| n == name);
         let joined = members.iter().any(|(name, _)| !inner.party_members.contains_key(name));
-        let left = complete && inner.party_members.keys().any(|name| !members.iter().any(|(n, _)| n == name));
+        let left = complete && inner.party_members.keys().any(|name| !kept(name));
         if joined || left {
             inner.party_generation += 1;
         }
         if complete {
-            let gone: Vec<String> = inner.party_members.keys().filter(|n| !members.iter().any(|(m, _)| m == *n)).cloned().collect();
+            let gone: Vec<String> = inner.party_members.keys().filter(|n| !kept(n)).cloned().collect();
             for name in gone {
                 if let Some(member) = inner.party_members.remove(&name) {
                     inner.former_party_members.insert(name, member);
@@ -2846,9 +3758,49 @@ impl DataStorage {
             }
             inner.party_members.clear();
         }
-        for (name, member) in members {
+        for (name, _) in &members {
+            inner.joined_only.remove(name);
+        }
+        if complete {
+            inner.joined_only.retain(|n| carried.iter().any(|(c, _)| c == n));
+        }
+        for (name, member) in members.into_iter().chain(carried) {
             inner.party_members.insert(name, member);
         }
+        bind_roster_names_by_class(&mut inner);
+    }
+
+    /// Someone joined your party (`0B 97`), with their roster record. The
+    /// roster that follows normally names them, but after a kick it can
+    /// leave the freed slot empty while the game's party has the newcomer in
+    /// it: BeeG and Luxvile in a lobby party (2026-11-27) never showed. Taken
+    /// only while you are in a party; whoever had their slot has gone.
+    pub fn note_party_join(&self, name: String, member: PartyMember) {
+        let mut inner = self.inner.write();
+        if inner.party_members.is_empty() || !inner.self_in_roster {
+            return;
+        }
+        let replaced: Vec<String> = inner
+            .party_members
+            .iter()
+            .filter(|(n, m)| m.slot == member.slot && **n != name)
+            .map(|(n, _)| n.clone())
+            .collect();
+        for n in replaced {
+            inner.joined_only.remove(&n);
+            if let Some(m) = inner.party_members.remove(&n) {
+                inner.former_party_members.insert(n, m);
+            }
+        }
+        tracing::info!("Party join: {name} in slot {}", member.slot);
+        if !inner.party_members.contains_key(&name) {
+            inner.joined_only.insert(name.clone());
+        }
+        inner.party_members.insert(name, member);
+        inner.party_generation += 1;
+        inner.names_generation += 1;
+        inner.party_roster_at_ms = now_ms();
+        inner.party_placeholders_hidden = false;
         bind_roster_names_by_class(&mut inner);
     }
 
@@ -2862,9 +3814,11 @@ impl DataStorage {
         let mut inner = self.inner.write();
         let members = std::mem::take(&mut inner.party_members);
         inner.former_party_members.extend(members);
+        inner.joined_only.clear();
         inner.party_generation += 1;
         inner.party_ended_at_ms = now_ms();
         inner.own_party_key = None;
+        inner.party_leader = None;
         inner.self_in_roster = false;
         inner.roster_dungeon_id = 0;
         inner.current_dungeon_id = dungeon_of_map(0, inner.current_map_id);
@@ -2885,6 +3839,54 @@ impl DataStorage {
     /// nobody but you on the meter. Should the game ever send one of these in
     /// another case (an invite declined or failed, a login, a zone change
     /// while solo), a fight of your own is not wiped.
+    /// The leader of the roster just taken for your party.
+    pub fn set_party_leader(&self, leader: u64) {
+        self.inner.write().party_leader = (leader != 0).then_some(leader);
+    }
+
+    /// Another member marked Ready or not (`16 97`), by their `dbid`.
+    pub fn note_member_ready(&self, dbid: u64, ready: bool) -> bool {
+        let mut inner = self.inner.write();
+        let Some(member) = inner.party_members.values_mut().find(|m| m.dbid == dbid) else { return false };
+        member.ready = ready;
+        true
+    }
+
+    /// You marked Ready or not (`15 97`).
+    pub fn note_self_ready(&self, ready: bool) -> bool {
+        let mut inner = self.inner.write();
+        let Some(local) = inner.local_character_name.clone() else { return false };
+        let Some(member) = inner.party_members.iter_mut().find(|(n, _)| n.trim() == local.trim()).map(|(_, m)| m) else {
+            return false;
+        };
+        member.ready = ready;
+        true
+    }
+
+    /// Your party's Ready marks; None outside a party of two or more with you in it.
+    pub fn party_ready(&self) -> Option<PartyReady> {
+        let inner = self.inner.read();
+        if inner.party_members.len() < 2 || !inner.self_in_roster {
+            return None;
+        }
+        let local = inner.local_character_name.as_deref().map(str::trim)?;
+        let me = inner.party_members.iter().find(|(n, _)| n.trim() == local).map(|(_, m)| m)?;
+        let leader = inner.party_leader;
+        let others: Vec<&PartyMember> = inner
+            .party_members
+            .values()
+            .filter(|m| m.dbid != me.dbid && Some(m.dbid) != leader)
+            .collect();
+        Some(PartyReady {
+            party: inner.own_party_key,
+            dungeon: inner.roster_dungeon_id,
+            leader: leader == Some(me.dbid),
+            ready: me.ready,
+            others: others.len() as u32,
+            others_ready: others.iter().filter(|m| m.ready).count() as u32,
+        })
+    }
+
     pub fn note_party_left(&self) {
         {
             let inner = self.inner.read();
@@ -3153,11 +4155,11 @@ impl DataStorage {
         self.inner.read().known_player_ids.contains(&id)
     }
 
-    pub fn get_mob_hp_data(&self) -> HashMap<i32, i32> {
+    pub fn get_mob_hp_data(&self) -> HashMap<i32, i64> {
         self.inner.read().mob_hp_data.clone()
     }
 
-    pub fn get_mob_hp(&self, id: i32) -> Option<i32> {
+    pub fn get_mob_hp(&self, id: i32) -> Option<i64> {
         self.inner.read().mob_hp_data.get(&id).copied()
     }
 
@@ -3165,7 +4167,7 @@ impl DataStorage {
     /// feed). Also seeds/raises the entity's MAX HP from the observed peak, so a
     /// boss whose spawn packet was missed still gets a usable denominator (current
     /// HP never exceeds max in-game, so taking the max never overstates it).
-    pub fn set_mob_current_hp(&self, id: i32, hp: i32) {
+    pub fn set_mob_current_hp(&self, id: i32, hp: i64) {
         if hp < 0 {
             return;
         }
@@ -3238,19 +4240,26 @@ impl DataStorage {
         self.inner.read().hp_reset_dummy_ids.contains(&id)
     }
 
-    pub fn get_mob_current_hp(&self, id: i32) -> Option<i32> {
+    pub fn get_mob_current_hp(&self, id: i32) -> Option<i64> {
         self.inner.read().mob_current_hp.get(&id).copied()
     }
 
     /// Record a heal tick done by `actor_id` with `skill_code` (is_hot marks a HoT).
     /// Keyed by the healer so "healing done" can be shown per player. Self-heals count.
     pub fn append_heal(&self, actor_id: i32, skill_code: i32, amount: i64, is_hot: bool, timestamp: i64) {
+        self.append_heal_on(actor_id, 0, skill_code, amount, is_hot, timestamp);
+    }
+
+    /// `append_heal` with whom it healed (`target_id`, 0 unknown): another's
+    /// heal on you shows on Floating Numbers' incoming side.
+    pub fn append_heal_on(&self, actor_id: i32, target_id: i32, skill_code: i32, amount: i64, is_hot: bool, timestamp: i64) {
         // Aion2DpsMeter : qui soigne est en vie.
         crate::a2d_nearby::alive(actor_id);
         if amount <= 0 || !self.is_plausible_entity_id(actor_id) {
             return;
         }
         let mut inner = self.inner.write();
+        self.capture_own_heal(&inner, actor_id, target_id, skill_code, amount, is_hot, timestamp);
         let e = inner
             .heal_storage
             .entry(actor_id)
@@ -3708,15 +4717,7 @@ fn forget_entity(inner: &mut Inner, id: i32) {
             target.actors.entry(owner).or_insert_with(ActorCombatData::new).absorb(data);
         }
     }
-    if let Some(heals) = inner.heal_storage.remove(&id) {
-        let mine = inner.heal_storage.entry(owner).or_default();
-        for (key, h) in heals {
-            let e = mine.entry(key).or_default();
-            e.total_heal += h.total_heal;
-            e.tick_count += h.tick_count;
-            e.ticks.extend(h.ticks);
-        }
-    }
+    move_heals(inner, id, owner);
     let held: Vec<(i32, i32)> = inner.held_dot_ticks.keys().filter(|k| k.1 == id).copied().collect();
     for key in held {
         let mut ticks = inner.held_dot_ticks.remove(&key).unwrap_or_default();
@@ -3760,6 +4761,10 @@ pub struct EntryList {
     pub abyss_points: Option<(u64, u64)>,
     /// `(time, seen at unix ms)` by id.
     pub times: std::collections::BTreeMap<u32, (u64, i64)>,
+    /// The time items added (ms) by id, where any.
+    pub added: std::collections::BTreeMap<u32, u64>,
+    /// The bag's and personal warehouse's stacks, once a login's list came.
+    pub inventory: Option<Vec<crate::capture::inventory::Stack>>,
 }
 
 /// The shop's limits at `now` (`DataStorage::shop_limits_at`).
@@ -3787,6 +4792,14 @@ fn game_local_id(inner: &Inner) -> Option<i64> {
 /// `note_login_record`).
 fn bind_unnamed_self(inner: &mut Inner, entity_id: i32) {
     inner.loot_identity.stats_streak = None;
+    // Moved off another entity: a switch, whoever named the last one. A name
+    // from Settings stayed on before (#213: after a meter restart, the next
+    // character's gear score and stats went on the last one's sheet). A
+    // meter's first id keeps it: then it is most likely the one playing.
+    if inner.local_player_id.is_some() {
+        inner.local_character_name = None;
+        inner.name_awaits_game = true;
+    }
     inner.local_player_id = Some(entity_id as i64);
     inner.loot_identity.local_from_scope = true;
     inner.loot_identity.local_from_stats = true;
@@ -3802,6 +4815,17 @@ fn bind_unnamed_self(inner: &mut Inner, entity_id: i32) {
 /// How long the Abyss Points the game sent wait for a self record before
 /// they count as the current character's.
 const ABYSS_POINTS_HOLD_MS: i64 = 3_000;
+/// How soon after a login's Abyss Points its combat power comes: the same
+/// millisecond in every login of 2026-12-01's log; a change later than this
+/// is a recalculation.
+const LOGIN_POWER_MS: i64 = 500;
+/// How soon after a login's start (`63 E2`) its combat power comes: in the
+/// first packets of the login (#213), well inside this.
+const LOGIN_START_POWER_MS: i64 = 3_000;
+/// How long a login's combat power waits for the self record (4.2 s after it
+/// in that log, up to 8 s elsewhere) before it is taken as the character
+/// already named.
+const LOGIN_POWER_CLAIM_MS: i64 = 15_000;
 /// The daily reset, 07:00 UTC, and the weekly, Wednesday 07:00 UTC (the
 /// Daily Duty board's, the Supply Requests', the shop's weekly limits'), as
 /// offsets from the epoch (a Thursday).
@@ -3852,6 +4876,7 @@ fn set_game_identity(inner: &mut Inner, id: i64, name: Option<String>) {
     inner.loot_identity.local_from_stats = false;
     inner.loot_identity.stats_streak = None;
     inner.local_identity_from_game = true;
+    inner.name_awaits_game = false;
     inner.local_player_id = Some(id);
     // Another character: the last one's self record is not this one's.
     let named = name.as_deref().map(str::trim).filter(|n| !n.is_empty());
@@ -3981,6 +5006,15 @@ fn append_nickname_inner_with_force(inner: &mut Inner, uid: i32, nickname: &str,
                 }
             }
         }
+        // Their healing goes the same way. Left on the old id, which has no
+        // name any more, it made a row of its own: a Cleric back in the lobby
+        // after a run saw "#10230" under her own row, heals only, and the
+        // Chanter and a Ranger the same at the next run (2026-11-27).
+        if same_character {
+            move_heals(inner, old_id, uid);
+        } else {
+            inner.heal_storage.remove(&old_id);
+        }
     }
 
     inner.nickname_storage.insert(uid, nickname.to_string());
@@ -4000,6 +5034,19 @@ fn append_nickname_inner_with_force(inner: &mut Inner, uid: i32, nickname: &str,
     if let Some(ref local_name) = inner.local_character_name {
         if local_name.trim() == nickname.trim() {
             inner.local_player_id = Some(uid as i64);
+        }
+    }
+}
+
+/// `from`'s healing, as `to`'s.
+fn move_heals(inner: &mut Inner, from: i32, to: i32) {
+    if let Some(heals) = inner.heal_storage.remove(&from) {
+        let mine = inner.heal_storage.entry(to).or_default();
+        for (key, h) in heals {
+            let e = mine.entry(key).or_default();
+            e.total_heal += h.total_heal;
+            e.tick_count += h.tick_count;
+            e.ticks.extend(h.ticks);
         }
     }
 }
@@ -4174,9 +5221,41 @@ fn is_mob(inner: &Inner, id: i32) -> bool {
         && !inner.nickname_storage.contains_key(&id)
 }
 
+/// Your skills as last read (`capture::skills`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OwnSkills {
+    pub levels: Vec<crate::capture::skills::SkillLevel>,
+    pub specialities: Vec<crate::capture::skills::Specialities>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Your HP from the resource sheets' tails: at login the maximum rises as
+    /// it is worked out and you are full with it; a hit then lowers the HP,
+    /// not the maximum (the capture of 2026-12-05).
+    #[test]
+    fn your_hp_and_its_maximum_from_the_sheets() {
+        use crate::capture::flight_power::HpTail;
+        let s = DataStorage::new();
+        s.set_local_identity_from_game(387, Some("Main".into()));
+        assert_eq!(s.own_hp(), None);
+        for max in [14531, 15763, 18738, 19580] {
+            s.note_hp_tail(HpTail { entity: 387, max: true, hp: max });
+        }
+        assert_eq!(s.own_hp(), Some((19580, Some(19580))));
+        s.note_hp_tail(HpTail { entity: 387, max: false, hp: 19422 });
+        assert_eq!(s.own_hp(), Some((19422, Some(19580))));
+        // A maximum while hurt leaves the HP as it is; so does one after a
+        // gear swap, the game sending the HP as it refills.
+        s.note_hp_tail(HpTail { entity: 387, max: true, hp: 20000 });
+        assert_eq!(s.own_hp(), Some((19422, Some(20000))));
+        s.note_hp_tail(HpTail { entity: 387, max: false, hp: 19418 });
+        s.note_hp_tail(HpTail { entity: 387, max: true, hp: 19418 });
+        s.note_hp_tail(HpTail { entity: 387, max: true, hp: 19604 });
+        assert_eq!(s.own_hp(), Some((19418, Some(19604))));
+    }
 
     /// Your party's members are told by the roster's names, so a heal on one
     /// is no hit on an enemy (an assist counts only those).
@@ -4205,6 +5284,55 @@ mod tests {
         storage.note_player_hp(2695, 12_419); // you are revived 40 s later
         crate::clock::set_override(None);
         assert_eq!(storage.deaths_between(0, 50_000), vec![(2695, 2_000, Some(42_000)), (14106, 2_000, None)]);
+    }
+
+    /// The Abyss, 2026-11-14 (an Elyos of 1304): your buffs and hits on the
+    /// players around you, then the kill records. One named Shiozuki of 1304
+    /// (your side) is an assist and names the player; one named Tayna of
+    /// 2303 killing your ally was counted as an assist too, and is none.
+    #[test]
+    fn an_assist_is_on_an_enemy_your_side_killed() {
+        let storage = DataStorage::new();
+        storage.set_local_player_id(Some(1000));
+        storage.note_self_server(1304);
+        storage.append_nickname_authoritative(3312, "Mocha");
+        storage.note_player_server("Mocha", 2303);
+        storage.note_player_profile(3312, death_recap::Profile { legion: Some("Dusk".into()), ..Default::default() });
+        storage.append_nickname_authoritative(3533, "Ally");
+        storage.note_player_server("Ally", 1304);
+        {
+            let mut kda = storage.kda.lock();
+            kda.note_my_hit(3312, 1_000);
+            kda.note_my_hit(3533, 1_000);
+        }
+        assert_eq!(storage.note_player_killed(3533, 16233, 2303, 2_000), None);
+        assert_eq!(storage.note_player_killed(3312, 3396, 1304, 2_000), Some(KdaKind::Assist));
+        let (_, events) = storage.kda_since(0).unwrap();
+        let victim = events[0].victim.clone().unwrap();
+        assert_eq!((victim.name.as_deref(), victim.server_id, victim.legion.as_deref()), (Some("Mocha"), Some(2303), Some("Dusk")));
+    }
+
+    /// 2026-11-25, a 2303 player's log: the Abyss pairs Asmodian 2303 with
+    /// Asmodian 2304. A 2303 player killed one of 2304 the player had just
+    /// hit, and it was no assist, because both servers looked like one side.
+    #[test]
+    fn an_assist_counts_when_the_abyss_pairs_one_faction() {
+        let storage = DataStorage::new();
+        storage.set_local_player_id(Some(5005));
+        storage.note_self_server(2303);
+        storage.append_nickname_authoritative(2545, "Foe");
+        storage.note_player_server("Foe", 2304);
+        storage.note_player_profile(2545, death_recap::Profile::default());
+        storage.append_nickname_authoritative(3223, "Friend");
+        storage.note_player_server("Friend", 2303);
+        storage.note_player_profile(3223, death_recap::Profile::default());
+        {
+            let mut kda = storage.kda.lock();
+            kda.note_my_hit(2545, 1_000);
+            kda.note_my_hit(3223, 1_000);
+        }
+        assert_eq!(storage.note_player_killed(3223, 1371, 2304, 2_000), None);
+        assert_eq!(storage.note_player_killed(2545, 1623, 2303, 2_000), Some(KdaKind::Assist));
     }
 
     fn who(s: &DataStorage) -> (Option<i64>, Option<String>, bool) {
@@ -4351,6 +5479,53 @@ mod tests {
 
     fn member(slot: u8) -> PartyMember {
         PartyMember { slot, level: 45, gear_score: 3000, combat_power: 39_000, ..Default::default() }
+    }
+
+    /// #221: counts of the members besides you and the leader, and how many
+    /// are Ready, from the roster and as marks change (2026-12-12 capture's
+    /// shape: three Ready when the player joined, the player not leading).
+    #[test]
+    fn party_ready_counts_the_others_besides_you_and_the_leader() {
+        let s = DataStorage::new();
+        assert_eq!(s.party_ready(), None, "no party");
+        s.set_local_character_name(Some("Me".into()));
+        let at = |slot: u8, id: u64, ready: bool| PartyMember { dbid: (1304u64 << 48) | id, ready, ..member(slot) };
+        s.set_party_roster_of(
+            Some(7),
+            vec![
+                ("Lead".into(), at(1, 1, false)),
+                ("A".into(), at(2, 2, true)),
+                ("B".into(), at(3, 3, true)),
+                ("C".into(), at(4, 4, false)),
+                ("Me".into(), at(5, 5, false)),
+            ],
+            true,
+        );
+        s.set_party_leader((1304u64 << 48) | 1);
+        let r = s.party_ready().unwrap();
+        assert_eq!((r.party, r.leader, r.ready, r.others, r.others_ready), (Some(7), false, false, 3, 2));
+        assert!(s.note_member_ready((1304u64 << 48) | 4, true));
+        assert!(s.note_self_ready(true));
+        let r = s.party_ready().unwrap();
+        assert_eq!((r.ready, r.others, r.others_ready), (true, 3, 3));
+        assert!(!s.note_member_ready((1304u64 << 48) | 99, true), "nobody of ours");
+        // B leaves: the roster without them.
+        s.set_party_roster_of(
+            Some(7),
+            vec![
+                ("Lead".into(), at(1, 1, false)),
+                ("A".into(), at(2, 2, true)),
+                ("C".into(), at(4, 4, true)),
+                ("Me".into(), at(5, 5, true)),
+            ],
+            true,
+        );
+        let r = s.party_ready().unwrap();
+        assert_eq!((r.others, r.others_ready), (2, 2));
+        // You lead: the four others count.
+        s.set_party_leader((1304u64 << 48) | 5);
+        let r = s.party_ready().unwrap();
+        assert_eq!((r.leader, r.others, r.others_ready), (true, 3, 2));
     }
 
     #[test]
@@ -4566,6 +5741,107 @@ mod tests {
     }
 
     #[test]
+    fn a_logins_combat_power_is_the_character_logged_into() {
+        // MattTheHuman, 2026-12-01 22:13: Amadani at 193389 switches to
+        // Matthaius; the login sends Matthaius's 56141 four seconds before
+        // Matthaius's self record.
+        let s = DataStorage::new();
+        crate::clock::set_override(Some(1_000_000));
+        s.set_local_identity_from_game(13670, Some("Amadani".into()));
+        s.note_own_combat_power(193_389);
+        crate::clock::set_override(Some(2_000_000));
+        s.set_abyss_points(0, 4_500_000, 2_000_000);
+        s.note_own_combat_power(56_141);
+        assert_eq!(s.local_profile().combat_power, Some(193_389), "not Amadani's");
+        crate::clock::set_override(Some(2_004_200));
+        assert_eq!(s.local_profile().combat_power, Some(193_389), "still waiting for the self record");
+        s.set_local_identity_from_game(8148, Some("Matthaius".into()));
+        assert_eq!(s.local_profile().combat_power, Some(56_141), "Matthaius's");
+        // A recalculation later is the one playing's at once.
+        crate::clock::set_override(Some(2_100_000));
+        s.note_own_combat_power(56_200);
+        assert_eq!(s.local_profile().combat_power, Some(56_200));
+        // A login whose self record never comes: the one named, after the wait.
+        crate::clock::set_override(Some(3_000_000));
+        s.set_abyss_points(0, 4_500_000, 3_000_000);
+        s.note_own_combat_power(57_000);
+        crate::clock::set_override(Some(3_000_000 + LOGIN_POWER_CLAIM_MS + 1));
+        assert_eq!(s.local_profile().combat_power, Some(57_000));
+        crate::clock::set_override(None);
+    }
+
+    #[test]
+    fn a_login_with_no_abyss_points_first_still_holds_its_combat_power() {
+        // #213: switching A -> C, C's login sends `63 E2`, then its combat
+        // power with no Abyss Points before it; the self record 6 s later.
+        let s = DataStorage::new();
+        crate::clock::set_override(Some(1_000_000));
+        s.set_local_identity_from_game(6854, Some("A".into()));
+        s.note_own_combat_power(110_980);
+        crate::clock::set_override(Some(2_000_000));
+        s.note_login_start();
+        crate::clock::set_override(Some(2_000_234));
+        s.note_own_combat_power(176_650);
+        assert_eq!(s.local_profile().combat_power, Some(110_980), "not A's");
+        crate::clock::set_override(Some(2_006_117));
+        s.set_local_identity_from_game(12_082, Some("C".into()));
+        assert_eq!(s.local_profile().combat_power, Some(176_650), "C's");
+        // Later recalculations, no login in sight: the one playing's.
+        crate::clock::set_override(Some(2_100_000));
+        s.note_own_combat_power(176_700);
+        assert_eq!(s.local_profile().combat_power, Some(176_700));
+        crate::clock::set_override(None);
+    }
+
+    #[test]
+    fn a_switch_drops_a_settings_name_until_the_game_names_the_next() {
+        // #213: a meter restarted while playing C, C's name from Settings;
+        // switching to B must not file B's gear score on C's sheet.
+        let s = DataStorage::new();
+        s.set_local_character_name(Some("C".into()));
+        for _ in 0..3 {
+            s.note_self_stats(10_449);
+        }
+        assert_eq!(s.local_character_name().as_deref(), Some("C"), "the meter's first id keeps it");
+        assert!(!s.name_awaits_game());
+        for _ in 0..3 {
+            s.note_self_stats(6075);
+        }
+        assert_eq!(s.local_character_name(), None, "another entity: a switch");
+        assert!(s.name_awaits_game(), "the window's or Settings' name is not taken back");
+        s.note_own_gear_score(2107);
+        assert_eq!(s.local_profile().gear_score, None);
+        s.set_local_identity_from_game(6075, Some("B".into()));
+        assert!(!s.name_awaits_game());
+        assert_eq!(s.local_character_name().as_deref(), Some("B"));
+        // A name typed meanwhile is taken.
+        for _ in 0..3 {
+            s.note_self_stats(7000);
+        }
+        s.set_typed_character_name(Some("D".into()));
+        assert!(!s.name_awaits_game());
+        assert_eq!(s.local_character_name().as_deref(), Some("D"));
+    }
+
+    #[test]
+    fn a_loot_record_does_not_move_a_character_your_self_record_placed() {
+        // A Zikel character made on Beritra: loot records name Beritra (#133).
+        let s = DataStorage::new();
+        s.set_local_identity_from_game(4099, Some("Me".into()));
+        s.note_self_record_server("Me", 2302);
+        s.note_self_server(2302);
+        s.note_player_server("Me", 2308);
+        assert_eq!(s.player_server("Me"), 2302);
+        // Another character and back: until the self record comes again, the
+        // fallback is still where the self record put you.
+        s.set_local_identity_from_game(5000, Some("Alt".into()));
+        s.set_local_identity_from_game(4099, Some("Me".into()));
+        assert_eq!(s.own_server(), 2302);
+        s.note_player_server("Ally", 2308);
+        assert_eq!(s.player_server("Ally"), 2308, "anyone else's loot record still counts");
+    }
+
+    #[test]
     fn a_party_member_is_named_by_class_when_only_one_fits() {
         let s = DataStorage::new();
         s.set_party_roster(
@@ -4664,6 +5940,100 @@ mod tests {
     /// first direct hit, for the limit. Other players' hits never count,
     /// nothing on a dummy counts after it, a boss still does, and only the
     /// refresh starts it again (after which the dummy is still known for one).
+    #[test]
+    fn damage_numbers_get_your_hits_and_your_summons_only_while_on() {
+        let s = DataStorage::new();
+        s.set_local_player_id(Some(1454));
+        s.append_summon(1454, 7001);
+        s.append_damage(hit(1454, 500, 1_000, 100, false));
+        assert!(s.take_own_hits().is_empty(), "off: nothing kept");
+        s.want_own_hits(true);
+        let mut crit = hit(1454, 500, 2_000, 250, false);
+        crit.set_specials(vec![SpecialDamage::Critical, SpecialDamage::Back]);
+        s.append_damage(crit);
+        s.append_damage(hit(7001, 500, 2_100, 40, true));
+        s.append_damage(hit(2000, 500, 2_200, 999, false));
+        let hits = s.take_own_hits();
+        assert_eq!(hits.len(), 2, "yours and your summon's, not another player's");
+        assert!(hits[0].crit && hits[0].back && !hits[0].perfect && hits[0].damage == 250);
+        assert!(hits[1].dot && hits[1].damage == 40);
+        assert!(s.take_own_hits().is_empty(), "taken");
+        // Heals: yours and your summon's, not passive regeneration or another's.
+        s.append_heal(1454, 17090000, 800, true, 2_300);
+        s.append_heal(7001, 17100000, 300, false, 2_400);
+        s.append_heal(1454, PASSIVE_REGEN_SKILL, 50, true, 2_500);
+        s.append_heal(2000, 17090000, 999, false, 2_600);
+        let heals = s.take_own_hits();
+        assert_eq!(heals.len(), 2);
+        assert!(heals.iter().all(|h| h.heal) && heals[0].dot && heals[0].damage == 800);
+        // A potion of yours: a heal, marked as an item's.
+        s.append_heal(1454, 2011102, 2_200, true, 2_650);
+        let potion = s.take_own_hits();
+        assert!(potion.len() == 1 && potion[0].item && potion[0].heal && !potion[0].incoming);
+        // A monster's tick on you, which the DoT allowlist leaves out.
+        s.note_incoming_dot(9001, 1454, 1604425, 900, 2_660);
+        s.note_incoming_dot(9001, 3000, 1604425, 900, 2_661);
+        let ticks = s.take_own_hits();
+        assert!(ticks.len() == 1 && ticks[0].incoming && ticks[0].dot && !ticks[0].heal && ticks[0].damage == 900);
+        // On you: a monster's hit and another player's heal, as incoming.
+        s.append_heal_on(2000, 1454, 17090000, 640, true, 2_700);
+        s.append_heal_on(2000, 3000, 17090000, 640, true, 2_710);
+        let incoming = s.take_own_hits();
+        assert_eq!(incoming.len(), 1, "only the heal on you");
+        assert!(incoming[0].incoming && incoming[0].heal && incoming[0].damage == 640);
+        s.want_own_hits(false);
+        s.append_damage(hit(1454, 500, 3_000, 100, false));
+        assert!(s.take_own_hits().is_empty());
+    }
+
+    /// Kenski (2026-12-11): no floating numbers on players in PvP. A hit
+    /// between two players went the party-heal way only.
+    #[test]
+    fn damage_numbers_get_your_hits_on_players_outside_your_party() {
+        let s = DataStorage::new();
+        s.set_local_player_id(Some(1454));
+        s.append_nickname_authoritative(1454, "Me");
+        s.append_nickname_authoritative(2000, "Friend");
+        s.append_nickname_authoritative(3000, "Foe");
+        s.set_party_roster(vec![("Me".into(), member(1)), ("Friend".into(), member(2))], true);
+        // Each known as a player by a player skill of their own.
+        for (actor, at) in [(1454, 900), (2000, 910), (3000, 920)] {
+            s.append_damage(hit(actor, 500, at, 10, false));
+        }
+        s.want_own_hits(true);
+        s.append_damage(hit(1454, 3000, 1_000, 4_200, false));
+        s.append_damage(hit(1454, 2000, 1_100, 800, false));
+        s.append_damage(hit(2000, 3000, 1_200, 999, false));
+        s.append_damage(hit(1454, 1454, 1_300, 50, false));
+        let hits = s.take_own_hits();
+        assert_eq!(hits.len(), 1, "yours on the enemy only, not your heal on your party, another's hit or one on you");
+        assert!(hits[0].target == 3000 && hits[0].damage == 4_200 && !hits[0].heal && !hits[0].incoming);
+    }
+
+    #[test]
+    fn train_mode_auto_reset_starts_a_new_dummy_fight_after_a_pause() {
+        let s = DataStorage::new();
+        s.set_local_player_id(Some(1454));
+        s.register_training_dummy(500);
+        s.set_train_auto_reset_ms(10_000);
+        let total = |s: &DataStorage| s.get_combat_snapshot().get(&500).map(|t| t.total_damage);
+        // Not in Train mode: no reset.
+        s.append_damage(hit(1454, 500, 0, 100, false));
+        s.append_damage(hit(1454, 500, 30_000, 100, false));
+        assert_eq!(total(&s), Some(200));
+        s.set_train_mode(true);
+        s.append_damage(hit(1454, 500, 31_000, 100, false));
+        s.append_damage(hit(1454, 500, 40_999, 100, false));
+        assert_eq!(total(&s), Some(400), "9.999 s apart: the same fight");
+        // A DoT or another player in the pause neither resets nor keeps it going.
+        s.append_damage(hit(2000, 500, 45_000, 10, false));
+        s.append_damage(hit(1454, 500, 51_000, 100, false));
+        assert_eq!(total(&s), Some(100), "10 s after your last hit: a new fight");
+        s.set_train_auto_reset_ms(0);
+        s.append_damage(hit(1454, 500, 52_000, 100, false));
+        assert_eq!(total(&s), Some(200), "off");
+    }
+
     #[test]
     fn the_train_time_limit_ends_a_dummy_fight_until_the_refresh() {
         let s = DataStorage::new();
@@ -5061,6 +6431,24 @@ mod tests {
     /// with your row a masked `#id`). The `4A 36` records about your own stats
     /// name the new entity from the first seconds.
     #[test]
+    fn genus_read_before_the_name_is_known_goes_to_the_character_named_next() {
+        let s = DataStorage::new();
+        let genus = crate::capture::genus::parse(include_bytes!("../capture/genus_sample.bin")).unwrap();
+        s.note_genus(genus.clone());
+        assert_eq!(s.own_genus(), None, "no character yet");
+        s.set_local_character_name(Some("Naicha".into()));
+        assert_eq!(s.own_genus(), Some(genus.clone()));
+        let (_, who, _) = s.genus_since(0).unwrap();
+        assert_eq!(who, "Naicha");
+        // Another character's login: not theirs, and a kept one for them
+        // is taken.
+        s.set_local_character_name(Some("Alt".into()));
+        assert_eq!(s.own_genus(), None);
+        s.seed_genus("Alt", genus.clone());
+        assert_eq!(s.own_genus(), Some(genus));
+    }
+
+    #[test]
     fn own_stats_records_follow_you_past_a_missed_self_record() {
         let s = DataStorage::new();
         s.set_local_identity_from_game(4294, Some("Mine".into()));
@@ -5228,6 +6616,20 @@ mod tests {
         assert_eq!(s.current_dungeon_id(), 610073);
         s.note_map_load(610073);
         assert_eq!(s.current_dungeon_id(), 610073, "a teleport inside keeps it");
+    }
+
+    /// A character the game names again as a new entity (back in the lobby
+    /// after a run, 2026-11-27) takes their healing with them, as their
+    /// damage: left on the old id it was a row of its own, "#10230".
+    #[test]
+    fn healing_follows_a_character_to_their_new_entity() {
+        let s = DataStorage::new();
+        s.append_nickname_authoritative(10230, "Naicha");
+        s.append_heal(10230, 17010000, 5_000, false, 1_000);
+        s.append_nickname_authoritative(8620, "Naicha");
+        let heals = s.get_heal_totals_in_window(0, 10_000);
+        assert_eq!(heals.get(&8620), Some(&5_000));
+        assert_eq!(heals.get(&10230), None);
     }
 
     /// A "no longer in a party" record with no party to clear (no roster,

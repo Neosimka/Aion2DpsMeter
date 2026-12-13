@@ -43,7 +43,7 @@ test("one metric sorts, others ride along as columns; stagger always offered", (
   const dps = app("Mine");
   dps.updateDisplayToggleLabel = () => {};
   dps.extraMetrics = [];
-  assert.deepEqual(Array.from(dps.displayModes()), ["totalDamage", "damageReceived", "hps", "totalHeal", "stagger"]);
+  assert.deepEqual(Array.from(dps.displayModes()), ["totalDamage", "damageReceived", "hps", "totalHeal", "stagger", "hits"]);
   const rows = dps.buildRowsFromMapObject({ 5: { ...row("Mine", 10), stagger: 35 }, 6: row("Other", 20) });
   assert.deepEqual(Array.from(rows, (r) => r.stagger).sort(), [0, 35]);
   dps.setDisplayMode("stagger");

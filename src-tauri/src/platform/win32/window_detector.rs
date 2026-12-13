@@ -65,10 +65,19 @@ fn top_level_windows() -> Vec<HWND> {
     windows
 }
 
+/// Whether a window titled like the game is the game's: its program is the
+/// game, or can't be read (the game's may refuse to be opened). A readable
+/// program that isn't the game is not it: a VS Code workspace named AION2
+/// titles its window "AION2 (Workspace) - Visual Studio Code", and Roster
+/// took that for a character (#207).
+fn titled_game_window(hwnd: HWND, title: &str) -> bool {
+    is_game_title(title) && exe_path(hwnd).is_none_or(|p| is_game_exe(&p))
+}
+
 /// Find the AION 2 game window and return its title, or None if not found.
 pub fn find_aion2_window_title() -> Option<String> {
     let windows = top_level_windows();
-    if let Some(title) = windows.iter().map(|&h| window_title(h)).find(|t| is_game_title(t)) {
+    if let Some(title) = windows.iter().map(|&h| (h, window_title(h))).find(|(h, t)| titled_game_window(*h, t)).map(|(_, t)| t) {
         return Some(title);
     }
     // Titled some other way: look at who owns each visible, titled window.
@@ -88,7 +97,7 @@ pub fn find_aion2_window_title() -> Option<String> {
 /// finds it.
 pub(super) fn game_pid() -> Option<u32> {
     let windows = top_level_windows();
-    let hwnd = windows.iter().copied().find(|&h| is_game_title(&window_title(h))).or_else(|| {
+    let hwnd = windows.iter().copied().find(|&h| titled_game_window(h, &window_title(h))).or_else(|| {
         windows.iter().copied().find(|&h| {
             unsafe { IsWindowVisible(h) }.as_bool()
                 && !window_title(h).is_empty()
@@ -119,7 +128,94 @@ pub fn is_aion2_foreground() -> bool {
     if hwnd.0.is_null() {
         return false;
     }
-    is_game_title(&window_title(hwnd)) || exe_path(hwnd).is_some_and(|p| is_game_exe(&p))
+    titled_game_window(hwnd, &window_title(hwnd)) || exe_path(hwnd).is_some_and(|p| is_game_exe(&p))
+}
+
+/// Whether the mouse cursor is showing (`GetCursorInfo`, `CURSOR_SHOWING`);
+/// `game_menus` reads it only while the game is in front.
+/// The game hides it while you play (the mouse turns the camera) and shows
+/// it with a menu, the inventory, the map or Esc open: `game_menus`.
+pub fn cursor_shown() -> Option<bool> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorInfo, CURSORINFO, CURSOR_SHOWING};
+    let mut info = CURSORINFO { cbSize: std::mem::size_of::<CURSORINFO>() as u32, ..Default::default() };
+    unsafe { GetCursorInfo(&mut info) }.ok()?;
+    Some(info.flags.0 & CURSOR_SHOWING.0 != 0)
+}
+
+/// Whether the cursor sits at the centre of the window in front (the
+/// game's, as `game_menus` asks), from the same `GetCursorInfo`: while you
+/// play the game puts its hidden cursor back there every frame or two
+/// (exactly 1280,720 on a 2560x1440 screen, 2026-12-07); a drag in a menu,
+/// which hides it too, leaves it where the mouse is. One pixel either way
+/// for a window of odd size.
+pub fn cursor_at_front_centre() -> Option<bool> {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::Graphics::Gdi::ClientToScreen;
+    use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetCursorInfo, CURSORINFO};
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.0.is_null() {
+        return None;
+    }
+    let mut rect = RECT::default();
+    unsafe { GetClientRect(hwnd, &mut rect) }.ok()?;
+    let mut centre = POINT { x: (rect.right - rect.left) / 2, y: (rect.bottom - rect.top) / 2 };
+    if !unsafe { ClientToScreen(hwnd, &mut centre) }.as_bool() {
+        return None;
+    }
+    let mut info = CURSORINFO { cbSize: std::mem::size_of::<CURSORINFO>() as u32, ..Default::default() };
+    unsafe { GetCursorInfo(&mut info) }.ok()?;
+    let p = info.ptScreenPos;
+    Some((p.x - centre.x).abs() <= 1 && (p.y - centre.y).abs() <= 1)
+}
+
+/// Whether an Alt key is held now (`GetAsyncKeyState`): the game frees the
+/// cursor while it is, and `game_menus` doesn't count that as a menu.
+pub fn alt_held() -> Option<bool> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU};
+    Some(unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } as u16 & 0x8000 != 0)
+}
+
+/// Whether `alt_held` can see Alt while the game is in front. Windows hides
+/// which keys are held from a program while one with more rights has focus,
+/// and the game runs as administrator: a meter that doesn't reads Alt as never
+/// held (2026-12-04, report ZEC96N: the cursor shown and hidden once a second
+/// with Alt held, "Alt held" only once another window was in front). `None`
+/// with no game window. A game whose rights can't be read counts as elevated:
+/// a program without them can't read an elevated one's.
+pub fn alt_readable() -> Option<bool> {
+    if super::admin::is_admin() {
+        return Some(true);
+    }
+    let pid = game_pid()?;
+    Some(process_elevated(pid) == Some(false))
+}
+
+/// Whether process `pid` runs elevated; `None` if its token can't be read.
+fn process_elevated(pid: u32) -> Option<bool> {
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+    use windows::Win32::System::Threading::{OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION};
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut token = HANDLE::default();
+        let opened = OpenProcessToken(process, TOKEN_QUERY, &mut token).is_ok();
+        let _ = CloseHandle(process);
+        if !opened {
+            return None;
+        }
+        let mut elevation = TOKEN_ELEVATION::default();
+        let mut size = 0u32;
+        let read = GetTokenInformation(
+            token,
+            TokenElevation,
+            Some(&mut elevation as *mut _ as *mut _),
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut size,
+        )
+        .is_ok();
+        let _ = CloseHandle(token);
+        read.then_some(elevation.TokenIsElevated != 0)
+    }
 }
 
 /// Windows that look like they might be the game (title or program mentions

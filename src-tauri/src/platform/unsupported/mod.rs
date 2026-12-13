@@ -6,6 +6,7 @@
 pub mod admin;
 pub mod atomic_file;
 pub mod clock;
+pub mod crash_dumps;
 pub mod dialog;
 pub mod discord_ipc;
 pub mod fps;
@@ -15,6 +16,7 @@ pub mod process;
 pub mod screen;
 pub mod secret;
 pub mod shell;
+pub mod threads;
 pub mod updater;
 pub mod window;
 pub mod window_detector;

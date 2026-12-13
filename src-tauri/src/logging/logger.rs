@@ -59,6 +59,32 @@ fn open_debug_log(path: &std::path::Path) -> Option<DebugFileWriter> {
     Some(DebugFileWriter { writer: std::io::BufWriter::new(file), bytes_written, path: path.to_path_buf() })
 }
 
+/// Log every panic, with its thread and place, before the default hook runs.
+/// A release build on Windows has no console, so a panic that ended the meter
+/// left nothing behind: the log just stopped (Kenski, YGDDHH, 2026-12-11).
+pub fn log_panics() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current();
+        log_panic(&format!("PANIC on thread {}: {info}", thread.name().unwrap_or("unnamed")));
+        default_hook(info);
+    }));
+}
+
+/// The panic's line, on stderr and in debug.log while debug logging is on.
+/// Waits a moment for the log, which another thread may be writing (the
+/// tracing layer would drop the line); never forever, as the panic may be the
+/// logger's own.
+fn log_panic(message: &str) {
+    eprintln!("{message}");
+    let Some(mut guard) = DEBUG_WRITER.try_lock_for(std::time::Duration::from_millis(500)) else { return };
+    if let Some(logger) = guard.as_mut() {
+        let now = chrono::Local::now().format("%H:%M:%S%.3f");
+        let _ = writeln!(logger.writer, "{now} ERROR panic - {message}");
+        let _ = logger.writer.flush();
+    }
+}
+
 /// Custom tracing layer that writes debug+ events to debug.log when enabled.
 struct DebugFileLayer;
 
@@ -105,10 +131,12 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for DebugFileLayer {
 
         let line = format!("{} {} {} - {}\n", now, level, short_module, msg);
         let len = line.len() as u64;
+        super::watchdog::DEBUG_WRITE.enter(0);
         if logger.writer.write_all(line.as_bytes()).is_ok() {
             logger.bytes_written += len;
             let _ = logger.writer.flush();
         }
+        super::watchdog::DEBUG_WRITE.leave();
     }
 }
 
@@ -173,7 +201,7 @@ static PACKET_LOGGER: Mutex<Option<PacketFileLogger>> = Mutex::new(None);
 const MAX_PACKET_FILE_SIZE: u64 = 32 * 1024 * 1024;
 
 /// How many capture files to keep. Everything older is deleted when a new
-/// capture starts.
+/// capture starts, and at each rollover (release builds).
 ///
 /// There used to be no limit at all in either direction: no cap on the file and
 /// no cap on how many accumulated. A dev machine that had been running the meter
@@ -255,7 +283,11 @@ pub fn set_packet_log_enabled(enabled: bool, log_dir: &std::path::Path) {
     let prev = PACKET_LOG_ENABLED.swap(enabled, Ordering::SeqCst);
     if enabled && !prev {
         // Before opening a new one, so the new capture is never the thing pruned.
-        prune_packet_logs(log_dir, KEEP_PACKET_FILES.saturating_sub(1));
+        // A dev build keeps every capture: the developer's own are evidence
+        // (2026-11-17: a morning of labeled gathers went with the 5-file limit).
+        if !cfg!(debug_assertions) {
+            prune_packet_logs(log_dir, KEEP_PACKET_FILES.saturating_sub(1));
+        }
         if let Some((writer, path)) = open_packet_file(log_dir) {
             {
                 let mut guard = PACKET_LOGGER.lock();
@@ -298,6 +330,8 @@ pub fn log_packet(cap: &CapturedPayload) {
         let key = crate::capture::captured_payload::stream_key(cap.src_port, cap.dst_port);
         let hex: String = cap.data.iter().map(|b| format!("{:02X}", b)).collect();
         let line = format!("{}|{}|{}\n", ts, key, hex);
+        // Timed for the watchdog: a write that never returns is a stall.
+        super::watchdog::PACKET_WRITE.enter(0);
         if logger.writer.write_all(line.as_bytes()).is_ok() {
             // Flushed per packet on purpose: a capture is usually being taken
             // because something is going wrong, and the tail is the part that
@@ -305,10 +339,17 @@ pub fn log_packet(cap: &CapturedPayload) {
             let _ = logger.writer.flush();
             logger.bytes_written += line.len() as u64;
         }
+        super::watchdog::PACKET_WRITE.leave();
 
         if logger.bytes_written >= MAX_PACKET_FILE_SIZE {
             let log_dir = logger.log_dir.clone();
             let finished = logger.path.clone();
+            // At a rollover too, not only when a capture starts: a meter
+            // left running for days rolled over every couple of hours and
+            // kept every file until its next start. Dev builds keep all.
+            if !cfg!(debug_assertions) {
+                prune_packet_logs(&log_dir, KEEP_PACKET_FILES.saturating_sub(1));
+            }
             if let Some((writer, path)) = open_packet_file(&log_dir) {
                 *logger = PacketFileLogger {
                     writer,

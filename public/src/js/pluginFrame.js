@@ -17,6 +17,10 @@
     let frame = null;
     let manifest = null;
     let ready = false;
+    // Never ready: most likely a script error at start (see pluginWidget.js).
+    setTimeout(() => {
+      if (!ready) call("plugin_log", { message: "its page has not called a2.ready() 15 s after opening (a script error at start?)" }).catch(() => {});
+    }, 15000);
     let compact = !!folded;
     const queue = [];
     // The dock names the plugin each call is for; a plugin's own window is
@@ -36,15 +40,26 @@
       try { localStorage.setItem(CURSOR_KEY, JSON.stringify({ run, seq: delivered })); } catch {}
     };
 
+    // The character's items go only to plugins allowed them.
+    const ownCharacter = (c) => {
+      if (!c || typeof c !== "object" || allowed("events:inventory") || !("inventory" in c)) return c;
+      const { inventory, ...rest } = c;
+      return rest;
+    };
     const deliver = (event, data, extra = {}) => {
       if (event.startsWith("decoded:") && !allowed(`decoder:${event.slice(8)}`)) return;
       if (event === "character" && !allowed("events:character")) return;
+      if (event === "character") data = ownCharacter(data);
       if ((event === "bossMap" || event === "bossLive" || event === "abyss") && !allowed("feed:boss-timers")) return;
       if (event === "deathRecap" && !allowed("events:death-recap")) return;
       if (event === "lootRoll" && !allowed("events:loot-rolls")) return;
+      if (event === "loot" && !allowed("events:loot")) return;
       if (event === "blackMarket" && !allowed("events:black-market")) return;
       if (event === "kda" && !allowed("events:kda")) return;
       if (event === "stats" && !allowed("events:stats")) return;
+      if (event === "party" && !allowed("events:party")) return;
+      if (event === "ready" && !allowed("events:ready")) return;
+      if (event === "hotkey" && !allowed("hotkeys")) return;
       const msg = { event, data, ...extra };
       if (ready) send(msg);
       else queue.push(msg);
@@ -81,6 +96,11 @@
         if (!allowed("feed:boss-timers")) throw new Error('the plugin lacks the "feed:boss-timers" permission');
         return call("plugin_boss_timers", { server: Number(server) });
       },
+      // Each character's kept sheet with its character code (meter 2.1.7).
+      characterSheets: () => {
+        if (!allowed("events:stats")) throw new Error('the plugin lacks the "events:stats" permission');
+        return call("plugin_character_sheets", {});
+      },
       // A server's Abyss siege: the artifacts' holders and the Dimensional
       // Cores (meter 2.0.72).
       abyssSiege: ([server]) => {
@@ -104,6 +124,11 @@
         return call("plugin_fps_admin");
       },
       "storage.set": ([key, value]) => call("plugin_storage_set", { key: String(key), value: String(value) }),
+      // A line in the meter's debug log (meter 2.1.18): cut and rate-limited
+      // by the meter (plugins::plugin_log).
+      log: ([message]) => call("plugin_log", { message: String(message).slice(0, 1000) }),
+      // The page answering the meter's clock, for its watchdog (2.1.20).
+      alive: () => call("plugin_alive", {}),
       "window.show": () => {
         if (!allowed("window")) throw new Error('the plugin lacks the "window" permission');
         return call("plugin_window", { visible: true });
@@ -199,9 +224,17 @@
     };
     window.addEventListener("message", onMessage);
 
+    // The game menu last told: sent to every plugin window at once, each
+    // window hears it as often as there are windows, so a repeat is dropped.
+    let gameMenu;
     // A "plugin-event" for this plugin (the page has checked it is).
     const receive = (payload) => {
       if (typeof payload?.event !== "string") return;
+      if (payload.event === "gameMenu") {
+        const open = typeof payload.data?.open === "boolean" ? payload.data.open : null;
+        if (open === gameMenu) return;
+        gameMenu = open;
+      }
       // Sent to this plugin's widgets, not to its window.
       if (payload.event === "widget" || payload.event === "locked") return;
       if ((payload.event === "widget-message" || payload.event === "widget-moved") && !allowed("widgets")) return;
@@ -213,12 +246,33 @@
     // What a plugin is told as it starts, from its hello: [event, data] each.
     const startState = (hello) => {
       const out = [["language", hello.language || "en"], ["theme", hello.theme], ["compact", compact]];
-      if (hello.character && allowed("events:character")) out.push(["character", hello.character]);
+      if (hello.character && allowed("events:character")) out.push(["character", ownCharacter(hello.character)]);
       if (typeof hello.game === "boolean") out.push(["game", { running: hello.game }]);
+      // A game menu open, null while not known (meter 2.1.12 on).
+      if ("gameMenu" in hello) {
+        gameMenu = typeof hello.gameMenu === "boolean" ? hello.gameMenu : null;
+        out.push(["gameMenu", { open: gameMenu }]);
+      }
+      // Your HP (meter 2.1.13 on), null until the meter has read it.
+      if ("hp" in hello && allowed("events:character")) out.push(["hp", hello.hp && typeof hello.hp === "object" ? hello.hp : { hp: null, max: null }]);
+      if (Array.isArray(hello.party) && allowed("events:party")) out.push(["party", hello.party]);
+      // Your party's Ready marks (meter 2.1.23 on), null outside a party.
+      if ("ready" in hello && allowed("events:ready")) out.push(["ready", hello.ready && typeof hello.ready === "object" ? hello.ready : null]);
       // Its window (or dock tab) shown or hidden (meter 2.0.77 on).
       if (typeof hello.visible === "boolean") out.push(["visible", hello.visible]);
       // The ping to the game server (meter 2.0.73 on); null until it is known.
-      if ("ping" in hello) out.push(["ping", { ms: typeof hello.ping === "number" ? hello.ping : null }]);
+      // The Supply Requests boards, once the game has sent them (meter 2.0.99 on).
+      if (hello.supplyBoards) out.push(["supplyBoards", hello.supplyBoards]);
+      // The character's server's opponents, from a2tools.app (meter 2.0.99 on).
+      if (hello.pairings) out.push(["pairings", hello.pairings]);
+      // The Abyss pairing, once the game has said it (meter 2.0.99 on).
+      if (hello.abyssPairing) out.push(["abyssPairing", hello.abyssPairing]);
+      // The layout being edited as it starts (meter 2.1.0 on).
+      if (hello.layout) out.push(["layout", { editing: true }]);
+      // Server minus local clock, for a2.now() (meter 2.1.4 on).
+      if (hello.clock) out.push(["clock", hello.clock]);
+      // Its jitter too (meter 2.0.99 on).
+      if ("ping" in hello) out.push(["ping", { ms: typeof hello.ping === "number" ? hello.ping : null, jitter: typeof hello.jitter === "number" ? hello.jitter : null }]);
       return out;
     };
 

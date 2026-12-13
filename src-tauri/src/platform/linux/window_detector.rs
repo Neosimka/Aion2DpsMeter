@@ -31,9 +31,40 @@ pub fn find_aion2_window() -> bool {
     game_running()
 }
 
-/// Which window has focus, as KWin reports it (see `focus`). Elsewhere it is
-/// not knowable on Wayland and not wired up for X11, so the game is reported
-/// as focused: auto-hide then never hides the meter, rather than always.
+/// Whether the game is showing its mouse cursor (a menu open: see
+/// `game_menus`). Under Proton the game is an X window on XWayland (or X11),
+/// and Wine hides the cursor by giving it an empty image, so: the pointer is
+/// over the game's window, and the X cursor (XFixes) has a visible pixel.
+/// Over any other window (the meter's own above all) it is not the game's
+/// cursor, so `Some(false)`. `None` without an X display to ask (a native
+/// Wayland game: `PROTON_ENABLE_WAYLAND`, or no XWayland).
+pub fn cursor_shown() -> Option<bool> {
+    super::game_cursor::shown()
+}
+
+/// Whether an Alt key is held, as the X server sees the keyboard: with the
+/// game (an X window) focused it does, so holding Alt for a free cursor
+/// isn't taken for a menu. `None` without an X display.
+pub fn alt_held() -> Option<bool> {
+    super::game_cursor::alt_held()
+}
+
+/// Whether the cursor sits at the centre of the window in front: not read
+/// on Linux yet, so a drag in a menu still reads as the menu closing there.
+pub fn cursor_at_front_centre() -> Option<bool> {
+    None
+}
+
+/// Whether `alt_held` can see Alt while the game is in front: the X server
+/// tells every client, whatever its rights, so yes once it can be read at all.
+pub fn alt_readable() -> Option<bool> {
+    alt_held().map(|_| true)
+}
+
+/// Which window has focus, as KWin reports it, or on other X11 desktops the
+/// X server (`_NET_ACTIVE_WINDOW`; see `focus`). On other Wayland desktops it
+/// is not knowable, so the game is reported as focused: auto-hide then never
+/// hides the meter, rather than always.
 pub fn is_aion2_foreground() -> bool {
     super::focus::game_or_meter_active().unwrap_or(true)
 }

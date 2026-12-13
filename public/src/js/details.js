@@ -22,6 +22,19 @@ const foldDotRows = (rows) => {
   return out;
 };
 
+// A field boss's observed HP loss is an aggregate, not a set of recorded
+// skills. Keep it separate so partial replay can show only its timed hits.
+const detailsWorldBossTotal = (target) => {
+  const raw = Number(target?.totalDamage);
+  const observed = Number(target?.worldBossObservedDamage);
+  return Math.max(Number.isFinite(raw) ? raw : 0, Number.isFinite(observed) ? observed : 0, 0);
+};
+
+const detailsWorldBossAggregate = (targets) => targets.some((target) => Number.isFinite(Number(target?.worldBossObservedDamage))
+  && Number(target.worldBossObservedDamage) > 0)
+  ? targets.reduce((sum, target) => sum + detailsWorldBossTotal(target), 0)
+  : null;
+
 const createDetailsUI = ({
   detailsPanel,
   detailsClose,
@@ -192,6 +205,44 @@ const createDetailsUI = ({
 
   // Deaths in the fight: the selected players' (the fight's own details are
   // everyone's), or "-" where they aren't known (several targets together).
+  // A history fight's parse for the one player picked (Rust crate::ranks):
+  // the one saved at the fight's end, coloured as in the meter (meter.js
+  // parseView), and today's in brackets when it differs. "-" otherwise.
+  // Overall or by CP as the meter's menu has it (meter.js parsePick).
+  const shownParse = (overall, byCp, fig) =>
+    typeof parsePick === "function" && typeof parseModeSaved === "function"
+      ? parsePick(overall, byCp, parseModeSaved(), fig)
+      : overall || null;
+  const renderParseStat = (el) => {
+    el.title = "";
+    const ids = Array.isArray(selectedAttackerIds) ? selectedAttackerIds : [];
+    const actor = historyRecord && ids.length === 1 ? detailsActors.get(Number(ids[0])) : null;
+    const then = shownParse(actor?.parse, actor?.parseCp, actor?.fig);
+    const now = shownParse(actor?.parseNow, actor?.parseCpNow);
+    if (!then && !now) {
+      el.textContent = "-";
+      return;
+    }
+    const add = (parse, brackets) => {
+      const v = parseView(parse);
+      const span = document.createElement("span");
+      span.textContent = brackets ? ` (${v.text})` : v.text;
+      span.style.color = v.color;
+      span.style.fontWeight = brackets ? "400" : "700";
+      if (v.few) span.style.opacity = "0.55";
+      span.title = v.title;
+      el.appendChild(span);
+    };
+    if (then) add(then, false);
+    else el.append("-");
+    if (now && (!then || now.pct !== then.pct)) add(now, true);
+    const built = Number(then?.builtMs) || 0;
+    if (built) {
+      const date = new Date(built).toLocaleDateString();
+      el.title = i18n?.format?.("details.stats.parseAsOf", { date }, `Logs as of ${date}`) ?? `Logs as of ${date}`;
+    }
+  };
+
   const deathCount = (d) => {
     if (!Array.isArray(d?.deaths)) return "-";
     const ids = d !== lastUnfilteredDetails && Array.isArray(selectedAttackerIds) && selectedAttackerIds.length
@@ -316,17 +367,26 @@ const createDetailsUI = ({
       getValue: (d) => peakDps(d),
     },
     { key: "details.stats.damageReceived", fallback: "Damage Taken", getValue: (d) => damageTaken(d) },
+    // The percentile beside Damage Taken, and Parried and Blocked (each two
+    // lines, the perfect share under) side by side, so in two columns the
+    // rows of one height share a row.
     {
-      key: "details.stats.blockedTaken",
-      fallback: "Blocked (Perfect)",
-      tip: ["details.stats.blockedTakenTip", "Of the hits taken: blocked with a shield, and in brackets perfectly blocked"],
-      getValue: (d) => hitsTakenMet(d, "block"),
+      key: "details.stats.parse",
+      fallback: "DPS percentile",
+      tip: ["details.stats.parseTip", "At the fight's end, against the logs then; today's in brackets when it differs"],
+      getValue: () => "-",
     },
     {
       key: "details.stats.parriedTaken",
       fallback: "Parried (Perfect)",
       tip: ["details.stats.parriedTakenTip", "Of the hits taken: parried, and in brackets perfectly parried"],
       getValue: (d) => hitsTakenMet(d, "parry"),
+    },
+    {
+      key: "details.stats.blockedTaken",
+      fallback: "Blocked (Perfect)",
+      tip: ["details.stats.blockedTakenTip", "Of the hits taken: blocked with a shield, and in brackets perfectly blocked"],
+      getValue: (d) => hitsTakenMet(d, "block"),
     },
     { key: "details.stats.deaths", fallback: "Deaths", getValue: (d) => deathCount(d) },
     { key: "details.skills.hits", fallback: "Hits", getValue: (d) => formatCount(d?.totalHits) },
@@ -595,6 +655,8 @@ const createDetailsUI = ({
     const playerColor = showSplit && selectedAttackerIds.length === 1
       ? getJobColor(getActorJob(selectedAttackerIds[0]))
       : "";
+    const targets = selectedTargetId ? detailsTargets.filter((target) => Number(target.targetId) === Number(selectedTargetId)) : detailsTargets;
+    const observedTotal = detailsMode === "dmg" ? detailsWorldBossAggregate(targets) : null;
 
     for (let i = 0; i < statSlots.length; i++) {
       const slot = statSlots[i];
@@ -616,11 +678,23 @@ const createDetailsUI = ({
       slot.valueEl.style.justifyContent = "";
       slot.valueEl.style.alignItems = "";
 
+      // Only these three figures include unattributed HP loss. Counts,
+      // skill shares and peak DPS still describe the recorded hits.
+      const valueOf = (data, wholeFight) => {
+        let shown = data;
+        if (observedTotal > 0 && ["details.stats.totalDamage", "details.stats.contribution", "details.stats.avgDps"].includes(statKey)) {
+          shown = { ...data, totalDmg: wholeFight ? observedTotal : data.totalDmg,
+            contributionPct: wholeFight ? 100 : Number(data.totalDmg) * 100 / observedTotal };
+        }
+        return detailsMode === "heal" ? def.getValue(shown) : resolveStatValue(statKey, shown);
+      };
+      if (statKey === "details.stats.parse") {
+        renderParseStat(slot.valueEl);
+        continue;
+      }
       if (showSplit && statKey !== "details.stats.empty") {
-        // Heal stats are read straight off their definitions.
-        const valueOf = (d) => (detailsMode === "heal" ? def.getValue(d) : resolveStatValue(statKey, d));
-        const playerVal = valueOf(details);
-        const totalVal = valueOf(lastUnfilteredDetails);
+        const playerVal = valueOf(details, false);
+        const totalVal = valueOf(lastUnfilteredDetails, true);
         slot.valueEl.style.display = "flex";
         slot.valueEl.style.gap = "3px";
         slot.valueEl.style.justifyContent = "flex-end";
@@ -644,7 +718,7 @@ const createDetailsUI = ({
         slot.valueEl.appendChild(sepSpan);
         slot.valueEl.appendChild(totalSpan);
       } else {
-        slot.valueEl.textContent = def.getValue(details);
+        slot.valueEl.textContent = valueOf(details, !hasPlayerSelected);
       }
     }
   };
@@ -698,17 +772,21 @@ const createDetailsUI = ({
         combined.set(actorId, (combined.get(actorId) || 0) + (Number(dmg) || 0));
       });
     });
-    if (combined.size === 0) return null;
-    const total = [...combined.values()].reduce((s, v) => s + v, 0) || 1;
+    const recorded = [...combined.values()].reduce((s, v) => s + v, 0);
+    const observed = detailsWorldBossAggregate(targets);
+    const total = Math.max(recorded, observed || 0);
+    if (total <= 0) return null;
+    const stats = [...combined.entries()]
+      .map(([actorId, dmg]) => ({
+        actorId,
+        job: detectedJobByActorId.get(actorId) || detailsActors.get(actorId)?.job || "",
+        totalDmg: dmg,
+        contributionPct: (dmg / total) * 100,
+      }));
+    if (observed > recorded) stats.push({ isOthers: true, totalDmg: observed - recorded,
+      contributionPct: (observed - recorded) / total * 100 });
     return {
-      stats: [...combined.entries()]
-        .map(([actorId, dmg]) => ({
-          actorId,
-          job: detectedJobByActorId.get(actorId) || detailsActors.get(actorId)?.job || "",
-          totalDmg: dmg,
-          contributionPct: (dmg / total) * 100,
-        }))
-        .sort((a, b) => b.totalDmg - a.totalDmg),
+      stats: stats.sort((a, b) => b.totalDmg - a.totalDmg),
       battleTimeMs: maxBattleTimeMs,
     };
   };
@@ -795,6 +873,8 @@ const createDetailsUI = ({
   // The first time a fight's figures show, its bars slide out from empty
   // (render sets this; see `renderRest`).
   let fillBarsFromZero = false;
+  // The party list last drawn (renderPartyBars).
+  let lastPartyKey = "";
   const renderPartyBars = (stats, battleTimeMs) => {
     if (!detailsPartyListEl) return;
     const sliding = fillBarsFromZero && !reducedMotion();
@@ -802,8 +882,20 @@ const createDetailsUI = ({
     const slides = [];
     const stepping = !sliding && detailsPanel.classList.contains("isReplayPlaying") && !reducedMotion();
     const steps = [];
-    detailsPartyListEl.innerHTML = "";
     const allActors = Array.isArray(stats) ? stats : [];
+    // The list as it would be drawn: when the refresh (every 2 s) brings the
+    // same, nothing is rebuilt, so what plays on it (supporters' crowns)
+    // isn't cut short.
+    const partyKey = JSON.stringify([
+      allActors.map((a) => {
+        const row = detailsActors.get(Number(a.actorId));
+        return [a.actorId, a.totalDmg, a.contributionPct, a.isOthers ? 1 : 0, a.job, row?.nickname, row?.isSupporter ? 1 : 0, row?.parse?.pct, row?.parseCp?.pct, row?.combatPower, row?.gearScore];
+      }),
+      selectedAttackerIds, battleTimeMs, showPeak, getPartyStat?.(), window._dpsApp?.localPlayerId, window._dpsApp?.parseMode,
+    ]);
+    if (!sliding && !stepping && partyKey === lastPartyKey && detailsPartyListEl.childElementCount) return;
+    lastPartyKey = partyKey;
+    detailsPartyListEl.innerHTML = "";
     if (allActors.length === 0) return;
     // Every player (up to the 24 an upload allows), plus the unattributed
     // aggregate when present. Others must not push a real player out of the
@@ -833,9 +925,9 @@ const createDetailsUI = ({
     detailsPartyListEl.appendChild(allBar);
 
     actors.forEach((actor) => {
-      const actorId = Number(actor.actorId);
-      const job = actor.job || getActorJob(actorId);
-      const name = detailsActors.get(actorId)?.nickname || resolveActorLabel(actorId);
+      const actorId = actor.isOthers ? 0 : Number(actor.actorId);
+      const job = actor.isOthers ? "" : actor.job || getActorJob(actorId);
+      const name = actor.isOthers ? labelText("meter.others", "Others") : detailsActors.get(actorId)?.nickname || resolveActorLabel(actorId);
       const dmg = Number(actor.totalDmg) || 0;
       const pct = Number(actor.contributionPct) || 0;
       const ratio = topDmg > 0 ? dmg / topDmg : 0;
@@ -843,7 +935,9 @@ const createDetailsUI = ({
       const isSelected = Array.isArray(selectedAttackerIds) && selectedAttackerIds.includes(actorId);
 
       const bar = document.createElement("div");
-      bar.className = "detailsPartyBar" + (isSelected ? " isSelected" : "") + (actorId === localId ? " isUser" : "");
+      bar.className = "detailsPartyBar" + (isSelected ? " isSelected" : "") + (!actor.isOthers && actorId === localId ? " isUser" : "")
+        // A supporter's bar as their meter row: the gold hairline at its foot.
+        + (detailsActors.get(actorId)?.isSupporter ? " isSupporterRow" : "");
       // The meter's colour theme: the class colour, and the place from the
       // top (for the spectrum themes).
       if (color) bar.style.setProperty("--class-fill", color);
@@ -899,7 +993,7 @@ const createDetailsUI = ({
 
       const dpsEl = document.createElement("span");
       dpsEl.className = "detailsPartyBarDps";
-      const peak = peakFor(actorId);
+      const peak = actor.isOthers ? 0 : peakFor(actorId);
       const peakText = peak > 0 ? `${formatDamageCompact(peak)}${dpsSuffix}` : "";
       dpsEl.textContent = btMs > 0 ? `${formatDamageCompact(dmg / btMs * 1000)}${dpsSuffix}` : "-";
       if (showPeak && btMs > 0 && peak > 0) {
@@ -911,7 +1005,7 @@ const createDetailsUI = ({
       // The figure is over the whole fight; the tooltip gives it over the time
       // this player was hitting (first hit to last; at least a second), and
       // their best 5 seconds.
-      const span = spans.get(actorId);
+      const span = actor.isOthers ? null : spans.get(actorId);
       const tip = [];
       if (span && btMs > 0) {
         const activeMs = Math.max(1000, span.last - span.first);
@@ -966,8 +1060,26 @@ const createDetailsUI = ({
           '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" stroke="rgba(28,16,0,0.9)" ' +
           'stroke-width="1.3" stroke-linejoin="round" paint-order="stroke" aria-hidden="true">' +
           '<path d="M3 9l4.6 3.4L12 6l4.4 6.4L21 9l-1.9 8.6H4.9z"/><rect x="4.6" y="18.6" width="14.8" height="2.4" rx="0.6"/>' +
-          '<circle cx="3" cy="8.4" r="1.7"/><circle cx="12" cy="5" r="1.9"/><circle cx="21" cy="8.4" r="1.7"/></svg>';
-        contentEl.appendChild(badgeEl);
+          '<circle cx="3" cy="8.4" r="1.7"/><circle cx="12" cy="5" r="1.9"/><circle cx="21" cy="8.4" r="1.7"/></svg>' +
+      // The flash across the crown and the stars round it (styles.css, html.supporterFlair).
+      '<span class="supporterGlint"></span><span class="supporterSparkles"><i>✦</i><i>✦</i><i>✦</i><i>✦</i><i>✦</i></span>';
+        // Beside the name, before the figure's column.
+        nameEl.after(badgeEl);
+      }
+      // The DPS percentile, as on the meter's rows (meter.js parseView): the
+      // one saved at the fight's end, overall or by CP as the meter's menu has it.
+      const rowParse =
+        typeof parsePick === "function" && typeof parseModeSaved === "function"
+          ? parsePick(actorRow?.parse, actorRow?.parseCp, parseModeSaved(), actorRow?.fig)
+          : actorRow?.parse;
+      if (!actor.isOthers && rowParse && typeof parseView === "function") {
+        const pv = parseView(rowParse);
+        const parseEl = document.createElement("span");
+        parseEl.className = "parseBadge" + (pv.few ? " few" : "") + (pv.text === "100" || pv.text === "~100" ? " gold" : "") + (pv.text === "–" ? " none" : "");
+        parseEl.textContent = pv.text;
+        parseEl.title = pv.title;
+        parseEl.style.setProperty("--parse-color", pv.color);
+        contentEl.appendChild(parseEl);
       }
       contentEl.appendChild(dpsEl);
       contentEl.appendChild(dmgEl);
@@ -976,8 +1088,13 @@ const createDetailsUI = ({
       bar.appendChild(contentEl);
 
       // Clicks are taken by one listener on the list (below renderPartyBars).
-      bar.dataset.actorId = String(actorId);
-      bar.dataset.actorName = name;
+      if (actor.isOthers) {
+        bar.dataset.others = "1";
+        bar.style.cursor = "default";
+      } else {
+        bar.dataset.actorId = String(actorId);
+        bar.dataset.actorName = name;
+      }
 
       detailsPartyListEl.appendChild(bar);
     });
@@ -997,7 +1114,7 @@ const createDetailsUI = ({
   // added afresh each time (2026-10-18).
   detailsPartyListEl?.addEventListener("click", async (event) => {
     const bar = event.target instanceof Element ? event.target.closest(".detailsPartyBar") : null;
-    if (!bar || !detailsPartyListEl.contains(bar)) return;
+    if (!bar || !detailsPartyListEl.contains(bar) || bar.dataset.others) return;
     const actorId = Number(bar.dataset.actorId);
     if (bar.dataset.partyAll || !(actorId > 0) || selectedAttackerIds?.includes?.(actorId)) {
       selectedAttackerIds = null;
@@ -1756,9 +1873,17 @@ const createDetailsUI = ({
       text,
     };
   };
-  // One grid step for the chart, the casts and the axis, so their lines meet.
-  const ftlStepSec = (durationSec) =>
-    durationSec > 600 ? 120 : durationSec > 300 ? 60 : durationSec > 120 ? 30 : durationSec > 40 ? 10 : 5;
+  // The first of ascending times at or after `t`.
+  const ftlFirstFrom = (ts, t) => {
+    let lo = 0;
+    let hi = ts.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (ts[mid] < t) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
   const ftlTime = (sec) => {
     const whole = Math.max(0, Math.round(sec));
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
@@ -1766,22 +1891,53 @@ const createDetailsUI = ({
   // The fight's length on the axis: what the chart drew, and what buffs and
   // the cursor are laid out against.
   let ftlDurationMs = 0;
+
+  // ── Zoom ──
+  // One view of the fight for every lane: the chart and the casts draw it,
+  // the buffs and stagger follow it by two style properties (--ftl-from,
+  // --ftl-zoom; buffTimeline.js), the axis, the cursor and the replay read
+  // it. null is Fit: the whole fight, which a live fight's view grows with.
+  // The maths are buffTimeline.js's (window.ftlZoom).
+  const zoomMath = window.ftlZoom;
+  let ftlView = null; // { from, to } in ms, or null (Fit)
+  let ftlZoomKey = null; // the fight the view was set in
+  const ftlViewNow = () => (ftlView && zoomMath
+    ? zoomMath.clampView(ftlView, ftlDurationMs)
+    : { from: 0, to: ftlDurationMs });
+  // The lanes' width now: the chart, the casts and the axis take their
+  // ticks' step from it, so they agree on it.
+  const ftlLaneWidth = () => {
+    const m = ftlMetrics();
+    return Math.max(0, (fightTimelineScroll?.clientWidth || 0) - m.gutter - m.right);
+  };
+  const ftlMaxTicks = () => Math.max(3, Math.floor((ftlLaneWidth() || 640) / 64));
+  // The view for a fight `durationMs` long, as the chart and the casts draw
+  // it: Fit for another fight than the view was set in, or a live one that
+  // started again (its time ran back).
+  const ftlViewFor = (durationMs) => {
+    const d = Number(durationMs) || 0;
+    if (ftlView && (ftlKeyNow() !== ftlZoomKey || d + 2000 < ftlDurationMs)) ftlView = null;
+    return ftlView && zoomMath ? zoomMath.clampView(ftlView, d) : { from: 0, to: d };
+  };
+  // The ticks of the axis, and the grid lines of the chart and the casts.
+  const ftlTicksFor = (view, durationMs) => (zoomMath ? zoomMath.viewTicks(view, durationMs, ftlMaxTicks()) : []);
+
   const renderFightAxis = (durationMs) => {
-    ftlDurationMs = Number(durationMs) || 0;
+    const next = Number(durationMs) || 0;
+    const view = ftlViewFor(next);
+    ftlDurationMs = next;
     syncFtlScrollbar?.();
+    syncFtlZoom();
     if (!fightTimelineAxisLane) return;
     fightTimelineAxisLane.replaceChildren();
     if (ftlDurationMs <= 0) return;
-    const durationSec = ftlDurationMs / 1000;
-    const step = ftlStepSec(durationSec);
-    const ticks = [];
-    for (let sec = 0; sec < durationSec - step * 0.4; sec += step) ticks.push(sec);
-    ticks.push(durationSec);
-    ticks.forEach((sec, i) => {
+    ftlTicksFor(view, ftlDurationMs).forEach((tick) => {
       const span = document.createElement("span");
-      span.style.left = `${(sec / durationSec) * 100}%`;
-      if (i === ticks.length - 1) span.classList.add("isEnd");
-      span.textContent = ftlTime(sec);
+      span.style.left = `${tick.pct}%`;
+      // The labels at the lanes' ends stay inside them.
+      if (tick.isEnd || tick.pct > 97) span.classList.add("isEnd");
+      else if (tick.pct < 3) span.classList.add("isStart");
+      span.textContent = ftlTime(tick.ms / 1000);
       fightTimelineAxisLane.appendChild(span);
     });
   };
@@ -1810,15 +1966,24 @@ const createDetailsUI = ({
     if (ftlCursor) ftlCursor.hidden = true;
     if (ftlAxisTag) ftlAxisTag.hidden = true;
   };
-  fightTimelineScroll?.addEventListener("mousemove", (event) => {
-    if (!ftlCursor || ftlDurationMs <= 0) return hideFtlCursor();
+  // The fight's moment under a point on the screen, in the view; null off
+  // the lanes.
+  const ftlTimeAtClientX = (clientX) => {
+    if (!fightTimelineScroll || ftlDurationMs <= 0) return null;
     const m = ftlMetrics();
-    const rect = fightTimelineScroll.getBoundingClientRect();
     const laneLeft = m.gutter;
     const laneRight = fightTimelineScroll.clientWidth - m.right;
-    const x = event.clientX - rect.left;
-    if (x < laneLeft || x > laneRight || laneRight <= laneLeft) return hideFtlCursor();
-    const sec = ((x - laneLeft) / (laneRight - laneLeft)) * (ftlDurationMs / 1000);
+    const x = clientX - fightTimelineScroll.getBoundingClientRect().left;
+    if (x < laneLeft || x > laneRight || laneRight <= laneLeft) return null;
+    const view = ftlViewNow();
+    return { x, ms: view.from + ((x - laneLeft) / (laneRight - laneLeft)) * (view.to - view.from) };
+  };
+  fightTimelineScroll?.addEventListener("mousemove", (event) => {
+    if (!ftlCursor || ftlDurationMs <= 0) return hideFtlCursor();
+    const at = ftlTimeAtClientX(event.clientX);
+    if (!at) return hideFtlCursor();
+    const { x } = at;
+    const sec = at.ms / 1000;
     ftlCursor.hidden = false;
     ftlCursor.style.left = `${Math.round(x)}px`;
     ftlCursor.style.height = `${fightTimelineScroll.scrollHeight}px`;
@@ -1829,6 +1994,204 @@ const createDetailsUI = ({
     }
   });
   fightTimelineScroll?.addEventListener("mouseleave", hideFtlCursor);
+
+  // The zoom's controls: − / + / Fit in the bar, Ctrl + wheel over the
+  // timeline (about the pointer), and, zoomed, a drag along the lanes or the
+  // scrollbar under the axis to move. A plain wheel still scrolls.
+  const ftlZoomGroup = fightTimeline?.querySelector?.(".ftlZoom");
+  const ftlZoomLevelEl = ftlZoomGroup?.querySelector?.(".ftlZoomLevel");
+  const ftlZoomBar = fightTimeline?.querySelector?.(".fightTimelineZoomBar");
+  const ftlZoomTrack = ftlZoomBar?.querySelector?.(".ftlZoomTrack");
+  const ftlZoomThumb = ftlZoomBar?.querySelector?.(".ftlZoomThumb");
+  let ftlReplay = null; // fightReplay.js's handle: its moment drawn again on a move
+  let ftlRedrawFrame = 0;
+  // The fight a view belongs to: a saved fight's record, or the live
+  // target. Another one shows at Fit (the players picked keep the view, to
+  // compare their casts at the same moment).
+  const ftlKeyNow = () => historyRecord || `live:${selectedTargetId ?? "all"}`;
+
+  // The style properties the buffs and stagger follow, the buttons, the
+  // level and the scrollbar, from the view.
+  const syncFtlZoom = () => {
+    ftlViewFor(ftlDurationMs);
+    const d = ftlDurationMs;
+    const view = ftlViewNow();
+    const fit = !ftlView || !zoomMath || zoomMath.isFit(view, d);
+    const level = fit ? 1 : zoomMath.zoomLevel(view, d);
+    const fromPct = !fit && d > 0 ? (view.from / d) * 100 : 0;
+    const spanPct = !fit && d > 0 ? ((view.to - view.from) / d) * 100 : 100;
+    fightTimeline?.style?.setProperty("--ftl-from", String(Math.round(fromPct * 10000) / 10000));
+    fightTimeline?.style?.setProperty("--ftl-zoom", String(Math.round(level * 10000) / 10000));
+    fightTimeline?.classList?.toggle?.("isZoomed", !fit);
+    const max = zoomMath ? zoomMath.maxZoom(d) : 1;
+    ftlZoomGroup?.querySelectorAll?.("[data-ftl-zoom]")?.forEach((btn) => {
+      btn.disabled = d <= 0 || (btn.dataset.ftlZoom === "in" ? level >= max * 0.999 : fit);
+    });
+    if (ftlZoomLevelEl) {
+      const text = `${level < 10 ? Math.round(level * 10) / 10 : Math.round(level)}×`;
+      if (ftlZoomLevelEl.textContent !== text) ftlZoomLevelEl.textContent = text;
+    }
+    if (ftlZoomThumb) {
+      ftlZoomThumb.style.left = `${fromPct}%`;
+      ftlZoomThumb.style.width = `${spanPct}%`;
+    }
+    if (ftlZoomTrack) {
+      ftlZoomTrack.setAttribute("aria-valuenow", String(Math.round(view.from / 1000)));
+      ftlZoomTrack.setAttribute("aria-valuemax", String(Math.max(0, Math.round((d - (view.to - view.from)) / 1000))));
+      ftlZoomTrack.setAttribute("aria-valuetext", `${ftlTime(view.from / 1000)} – ${ftlTime(view.to / 1000)}`);
+      ftlZoomTrack.tabIndex = fit ? -1 : 0;
+    }
+  };
+
+  // A new view: kept, then drawn on the next frame (the chart and casts
+  // again, the rest by their properties), so a wheel or a drag draws once a
+  // frame at most.
+  const setFtlView = (next) => {
+    if (!zoomMath || ftlDurationMs <= 0) return;
+    const v = next ? zoomMath.clampView(next, ftlDurationMs) : null;
+    ftlView = v && !zoomMath.isFit(v, ftlDurationMs) ? v : null;
+    ftlZoomKey = ftlKeyNow();
+    if (ftlRedrawFrame) return;
+    ftlRedrawFrame = requestAnimationFrame(() => {
+      ftlRedrawFrame = 0;
+      syncFtlZoom();
+      if (lastDetails) {
+        renderDpsChart(lastDetails);
+        renderTimeline(lastDetails);
+      }
+      renderFightAxis(ftlDurationMs);
+      hideFtlCursor();
+      ftlReplay?.repaint?.();
+    });
+  };
+  // Back to Fit at once: a new fight, another one, the window closed.
+  const resetFtlZoom = () => {
+    ftlView = null;
+    ftlZoomKey = null;
+    syncFtlZoom();
+  };
+  const zoomFtlBy = (factor, atMs = null) => {
+    if (!zoomMath || ftlDurationMs <= 0) return;
+    setFtlView(zoomMath.zoomView(ftlViewNow(), factor, atMs, ftlDurationMs));
+  };
+  const panFtlByPx = (px) => {
+    const lane = ftlLaneWidth();
+    if (!ftlView || !zoomMath || lane <= 0) return;
+    const view = ftlViewNow();
+    setFtlView(zoomMath.panView(view, (px / lane) * (view.to - view.from), ftlDurationMs));
+  };
+
+  ftlZoomGroup?.addEventListener("click", (event) => {
+    const btn = event.target.closest?.("[data-ftl-zoom]");
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.ftlZoom === "in") zoomFtlBy(2);
+    else if (btn.dataset.ftlZoom === "out") zoomFtlBy(0.5);
+    else setFtlView(null);
+  });
+
+  // Ctrl + wheel zooms about the moment under the pointer (a touchpad's
+  // pinch arrives the same way); zoomed, a sideways wheel (Shift + wheel, a
+  // touchpad's swipe) moves the view. Anything else scrolls as before.
+  fightTimeline?.addEventListener("wheel", (event) => {
+    if (ftlDurationMs <= 0 || !zoomMath) return;
+    if (event.target.closest?.(".fightTimelineBar")) return;
+    const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 400 : 1;
+    if (event.ctrlKey) {
+      event.preventDefault();
+      const dy = Math.max(-300, Math.min(300, event.deltaY * unit));
+      zoomFtlBy(Math.exp(-dy * 0.0025), ftlTimeAtClientX(event.clientX)?.ms ?? null);
+      return;
+    }
+    if (!ftlView) return;
+    const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    if (!sideways && !event.shiftKey) return;
+    event.preventDefault();
+    panFtlByPx((sideways ? event.deltaX : event.deltaY) * unit);
+  }, { passive: false });
+
+  // Zoomed, a drag along the lanes moves the view. A click stays a click: it
+  // becomes a drag only past a few pixels, and the click a drag ends in is
+  // swallowed.
+  let ftlPan = null;
+  fightTimelineScroll?.addEventListener("pointerdown", (event) => {
+    if (!ftlView || event.button !== 0) return;
+    if (event.target.closest?.("button, input, select, a, [role='button']")) return;
+    if (!ftlTimeAtClientX(event.clientX)) return;
+    ftlPan = { id: event.pointerId, x: event.clientX, view: ftlViewNow(), moved: false };
+  });
+  fightTimelineScroll?.addEventListener("pointermove", (event) => {
+    if (!ftlPan || event.pointerId !== ftlPan.id) return;
+    const dx = event.clientX - ftlPan.x;
+    if (!ftlPan.moved) {
+      if (Math.abs(dx) < 4) return;
+      ftlPan.moved = true;
+      try { fightTimelineScroll.setPointerCapture(event.pointerId); } catch { /* moves still arrive over it */ }
+      fightTimeline.classList.add("isPanning");
+    }
+    const lane = ftlLaneWidth();
+    if (lane <= 0) return;
+    const span = ftlPan.view.to - ftlPan.view.from;
+    setFtlView(zoomMath.panView(ftlPan.view, (-dx / lane) * span, ftlDurationMs));
+  });
+  const swallowClick = (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  const endFtlPan = (event) => {
+    if (!ftlPan || event.pointerId !== ftlPan.id) return;
+    const moved = ftlPan.moved;
+    ftlPan = null;
+    fightTimeline?.classList?.remove?.("isPanning");
+    if (!moved) return;
+    window.addEventListener("click", swallowClick, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 0);
+  };
+  fightTimelineScroll?.addEventListener("pointerup", endFtlPan);
+  fightTimelineScroll?.addEventListener("pointercancel", endFtlPan);
+
+  // The scrollbar: the thumb is the view, over the whole fight. Drag it, or
+  // press the track to bring the view there; arrows, Page keys, Home / End.
+  ftlZoomTrack?.addEventListener("pointerdown", (event) => {
+    if (!ftlView || event.button !== 0 || ftlDurationMs <= 0) return;
+    event.preventDefault();
+    const rect = ftlZoomTrack.getBoundingClientRect();
+    if (!(rect.width > 0)) return;
+    const msAt = (clientX) => ((clientX - rect.left) / rect.width) * ftlDurationMs;
+    const view = ftlViewNow();
+    const span = view.to - view.from;
+    const grab = event.target === ftlZoomThumb ? msAt(event.clientX) - view.from : span / 2;
+    const moveTo = (clientX) => {
+      const from = msAt(clientX) - grab;
+      setFtlView({ from, to: from + span });
+    };
+    if (event.target !== ftlZoomThumb) moveTo(event.clientX);
+    try { ftlZoomTrack.setPointerCapture(event.pointerId); } catch { /* the drag still follows */ }
+    ftlZoomBar.classList.add("isDragging");
+    const move = (e) => moveTo(e.clientX);
+    const up = () => {
+      ftlZoomTrack.removeEventListener("pointermove", move);
+      ftlZoomTrack.removeEventListener("pointerup", up);
+      ftlZoomTrack.removeEventListener("pointercancel", up);
+      ftlZoomBar.classList.remove("isDragging");
+    };
+    ftlZoomTrack.addEventListener("pointermove", move);
+    ftlZoomTrack.addEventListener("pointerup", up);
+    ftlZoomTrack.addEventListener("pointercancel", up);
+  });
+  ftlZoomTrack?.addEventListener("keydown", (event) => {
+    if (!ftlView || !zoomMath) return;
+    const view = ftlViewNow();
+    const span = view.to - view.from;
+    const by = { ArrowLeft: -0.1, ArrowRight: 0.1, PageUp: -1, PageDown: 1 }[event.key];
+    if (by !== undefined) {
+      event.preventDefault();
+      setFtlView(zoomMath.panView(view, by * span, ftlDurationMs));
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      const from = event.key === "Home" ? 0 : ftlDurationMs - span;
+      setFtlView({ from, to: from + span });
+    }
+  });
 
   // The split between the top (party, stats, skills) and the timeline: drag
   // the bar between them; kept as the top's share of the height.
@@ -2262,10 +2625,17 @@ const createDetailsUI = ({
       }))
       .sort((a, b) => b.totalDmg - a.totalDmg);
 
-    // Determine rolling window: ~10% of fight, clamped 5s–15s
-    const windowMs = Math.max(5000, Math.min(15000, battleTimeMs * 0.1));
+    // The part of the fight in view (the timeline's zoom; all of it at Fit).
+    const view = ftlViewFor(battleTimeMs);
+    const viewSpan = Math.max(1, view.to - view.from);
+    const zoomed = view.from > 0 || view.to < battleTimeMs;
 
-    // Sample DPS at N evenly-spaced time points
+    // Determine rolling window: ~10% of fight, clamped 5s–15s; zoomed, ~10%
+    // of the view (down to 2 s), so a rotation's bursts show.
+    const fitWindowMs = Math.max(5000, Math.min(15000, battleTimeMs * 0.1));
+    const windowMs = zoomed ? Math.min(fitWindowMs, Math.max(2000, viewSpan * 0.1)) : fitWindowMs;
+
+    // Sample DPS at N evenly-spaced time points over the view
     const SAMPLES = 100;
     const sampleDps = (hits, t) => {
       const lo = t - windowMs;
@@ -2305,13 +2675,15 @@ const createDetailsUI = ({
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, chartWidth, CHART_HEIGHT);
 
-    const xAt = (t) => PAD_LEFT + (t / battleTimeMs) * (chartWidth - PAD_LEFT - PAD_RIGHT);
+    const plotWidth = chartWidth - PAD_LEFT - PAD_RIGHT;
+    const xAt = (t) => PAD_LEFT + ((t - view.from) / viewSpan) * plotWidth;
+    const sampleAt = (i) => view.from + (i / SAMPLES) * viewSpan;
 
     // Compute DPS samples for all actors
     const allSamples = actorList.map((actor) => {
       const pts = [];
       for (let i = 0; i <= SAMPLES; i++) {
-        const t = (i / SAMPLES) * battleTimeMs;
+        const t = sampleAt(i);
         pts.push(sampleDps(actor.hits, t));
       }
       return { actor, pts };
@@ -2319,9 +2691,8 @@ const createDetailsUI = ({
 
     const globalMax = allSamples.reduce((mx, { pts }) => Math.max(mx, ...pts), 0) || 1;
 
-    // Determine time grid interval
-    const durationSec = battleTimeMs / 1000;
-    const gridIntervalSec = ftlStepSec(durationSec);
+    // The time grid: the shared axis's ticks.
+    const gridTicks = ftlTicksFor(view, battleTimeMs);
 
     // Draw grid lines (horizontal)
     const gridCount = 4;
@@ -2336,8 +2707,9 @@ const createDetailsUI = ({
     }
 
     // Draw vertical grid lines
-    for (let sec = gridIntervalSec; sec < durationSec; sec += gridIntervalSec) {
-      const x = Math.round(xAt(sec * 1000)) + 0.5;
+    for (const tick of gridTicks) {
+      if (tick.isEnd || tick.pct <= 0 || tick.pct >= 100) continue;
+      const x = Math.round(xAt(tick.ms)) + 0.5;
       ctx.beginPath();
       ctx.moveTo(x, PAD_TOP);
       ctx.lineTo(x, PAD_TOP + plotHeight);
@@ -2371,6 +2743,15 @@ const createDetailsUI = ({
       }
     }
 
+    // The lines and marks stay over the plot: zoomed in, the rest of the
+    // fight runs off its sides. At Fit a little over, as before (a death's
+    // cross at the very start).
+    ctx.save();
+    ctx.beginPath();
+    const bleed = zoomed ? 0 : 6;
+    ctx.rect(PAD_LEFT - bleed, 0, plotWidth + bleed * 2, CHART_HEIGHT);
+    ctx.clip();
+
     // ── Boss cumulative damage (grey, dashed) ──
     const totalBossDmg = allHits.reduce((s, h) => s + h.dmg, 0) || 1;
     if (allHits.length > 0 && !healMode) {
@@ -2381,7 +2762,7 @@ const createDetailsUI = ({
       let cumDmg = 0;
       let hitIdx = 0;
       for (let i = 0; i <= SAMPLES; i++) {
-        const t = (i / SAMPLES) * battleTimeMs;
+        const t = sampleAt(i);
         while (hitIdx < allHits.length && allHits[hitIdx].ts <= t) {
           cumDmg += allHits[hitIdx].dmg;
           hitIdx++;
@@ -2417,7 +2798,7 @@ const createDetailsUI = ({
       const trace = () => {
         ctx.beginPath();
         pts.forEach((dps, i) => {
-          const x = xAt((i / SAMPLES) * battleTimeMs);
+          const x = xAt(sampleAt(i));
           const y = PAD_TOP + (1 - dps / globalMax) * plotHeight;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
@@ -2504,6 +2885,7 @@ const createDetailsUI = ({
     const deathMarks = [];
     for (const death of deaths) {
       const x = xAt(Math.min(Number(death.tsMs), battleTimeMs));
+      if (x < PAD_LEFT - 6 || x > chartWidth - PAD_RIGHT + 6) continue;
       const color = actorColor(Number(death.actorId));
       const who = detailsActors.get(Number(death.actorId))?.nickname || `#${death.actorId}`;
       // How long they were down, once they're back up.
@@ -2539,6 +2921,7 @@ const createDetailsUI = ({
       ctx.stroke();
       ctx.restore();
     }
+    ctx.restore();
 
     // Pointing at a cross names who died (see the listener below).
     dpsChartCanvas.deathMarks = deathMarks;
@@ -2596,17 +2979,10 @@ const createDetailsUI = ({
     dpsChartXAxis.innerHTML = "";
     dpsChartXAxis.style.paddingLeft = PAD_LEFT + "px";
     dpsChartXAxis.style.paddingRight = PAD_RIGHT + "px";
-    // Build tick list aligned to grid intervals, always ending at durationSec
-    const ticks = [];
-    for (let sec = 0; sec < durationSec; sec += gridIntervalSec) {
-      ticks.push(Math.round(sec));
-    }
-    ticks.push(Math.round(durationSec));
-    for (const sec of ticks) {
-      const minutes = Math.floor(sec / 60);
-      const seconds = sec % 60;
+    // The view's ticks (hidden in the fight timeline, which has its own axis).
+    for (const tick of gridTicks) {
       const span = document.createElement("span");
-      span.textContent = `${minutes}:${String(seconds).padStart(2, "0")}`;
+      span.textContent = ftlTime(tick.ms / 1000);
       dpsChartXAxis.appendChild(span);
     }
     renderFightAxis(battleTimeMs);
@@ -2677,7 +3053,9 @@ const createDetailsUI = ({
     const LABEL_ICON = Math.max(18, Math.round(metrics.text * 1.35));
     const LEFT_MARGIN = metrics.gutter;
     const RIGHT_MARGIN = metrics.right;
-    const durationSec = battleTimeMs / 1000;
+    // The part of the fight in view (the timeline's zoom; all of it at Fit).
+    const view = ftlViewFor(battleTimeMs);
+    const viewSpan = Math.max(1, view.to - view.from);
     const chartWidth = Math.max(LEFT_MARGIN + RIGHT_MARGIN + 100, timelineViewport.clientWidth);
     const laneWidth = chartWidth - LEFT_MARGIN - RIGHT_MARGIN;
     const chartHeight = lanes.length * LANE_HEIGHT;
@@ -2699,12 +3077,14 @@ const createDetailsUI = ({
       ctx.fillRect(0, y, chartWidth, LANE_HEIGHT);
     });
 
-    // Draw vertical grid lines, on the shared axis's steps
-    const gridIntervalSec = ftlStepSec(durationSec);
+    // Draw vertical grid lines, on the shared axis's ticks
+    const xAt = (ts) => LEFT_MARGIN + ((ts - view.from) / viewSpan) * laneWidth;
+    const gridTicks = ftlTicksFor(view, battleTimeMs);
     ctx.strokeStyle = "rgba(255,255,255,0.08)";
     ctx.lineWidth = 1;
-    for (let sec = gridIntervalSec; sec < durationSec; sec += gridIntervalSec) {
-      const x = Math.round(LEFT_MARGIN + (sec / durationSec) * laneWidth) + 0.5;
+    for (const tick of gridTicks) {
+      if (tick.isEnd || tick.pct <= 0 || tick.pct >= 100) continue;
+      const x = Math.round(xAt(tick.ms)) + 0.5;
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, chartHeight);
@@ -2744,8 +3124,18 @@ const createDetailsUI = ({
       }
       ctx.fillText(label, 12 + LABEL_ICON + 8, labelY);
 
-      lane.timestamps.forEach((ts) => {
-        const x = LEFT_MARGIN + (ts / battleTimeMs) * laneWidth;
+      // The casts in view, over the lane (half an icon past its ends, as at
+      // Fit: a cast at the very start or end shows whole).
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(LEFT_MARGIN - ICON_SIZE / 2, laneIdx * LANE_HEIGHT, laneWidth + ICON_SIZE, LANE_HEIGHT);
+      ctx.clip();
+      const reach = (ICON_SIZE / Math.max(1, laneWidth)) * viewSpan;
+      const first = ftlFirstFrom(lane.timestamps, view.from - reach);
+      for (let k = first; k < lane.timestamps.length; k++) {
+        const ts = lane.timestamps[k];
+        if (ts > view.to + reach) break;
+        const x = xAt(ts);
         const iconX = x - ICON_SIZE / 2;
         const iconY = y;
 
@@ -2767,7 +3157,8 @@ const createDetailsUI = ({
           ctx.fill();
           ctx.globalAlpha = 1.0;
         }
-      });
+      }
+      ctx.restore();
     });
 
     // Icons that weren't ready will trigger scheduleTimelineRedraw via onload
@@ -2793,15 +3184,12 @@ const createDetailsUI = ({
       timelineLegend.appendChild(item);
     });
 
-    // Render X axis labels
+    // Render X axis labels: the view's ticks (hidden in the fight timeline,
+    // which has its own axis)
     timelineXAxis.innerHTML = "";
-    const tickCount = Math.min(12, Math.ceil(durationSec / gridIntervalSec) + 1);
-    for (let i = 0; i <= tickCount; i++) {
-      const sec = Math.round((i / tickCount) * durationSec);
-      const minutes = Math.floor(sec / 60);
-      const seconds = sec % 60;
+    for (const tick of gridTicks) {
       const span = document.createElement("span");
-      span.textContent = `${minutes}:${String(seconds).padStart(2, "0")}`;
+      span.textContent = ftlTime(tick.ms / 1000);
       timelineXAxis.appendChild(span);
     }
   };
@@ -3659,6 +4047,8 @@ const createDetailsUI = ({
     fightMobCode = Number(firstTarget?.mobCode) || 0;
     updateHeaderText();
     restoreLayout();
+    // Another fight (or the same one opened again) starts at Fit.
+    resetFtlZoom();
     detailsPanel.classList.add("open");
     detailsPanel.style.removeProperty("width");
     updateGridColumns();
@@ -3719,6 +4109,7 @@ const createDetailsUI = ({
     liveBuffs = null;
     buffTimeline?.clear();
     staggerPanel?.clear();
+    resetFtlZoom();
     window._historyDetailsOverride = null;
     fightStartMs = 0;
     fightBossName = "";
@@ -3773,7 +4164,8 @@ const createDetailsUI = ({
     const bossTargetSummary = {
       targetId: record.targetId,
       targetName: record.bossName,
-      totalDamage: record.totalDamage,
+      totalDamage: detailsWorldBossTotal(record),
+      worldBossObservedDamage: record.worldBossObservedDamage,
       battleTime: record.durationMs,
       lastDamageTime: record.startTimeMs + record.durationMs,
       actorDamage: historyActorDamage,
@@ -3791,6 +4183,8 @@ const createDetailsUI = ({
     fightMobCode = Number(record.mobCode) || 0;
     updateHeaderText();
     restoreLayout();
+    // Another fight (or the same one opened again) starts at Fit.
+    resetFtlZoom();
     detailsPanel.classList.add("open");
     detailsPanel.style.removeProperty("width");
     updateGridColumns();
@@ -3809,7 +4203,7 @@ const createDetailsUI = ({
     window._historyDetailsOverride = record.details;
     const processedDetails = await getDetails(fakeRow, {
       targetId: record.targetId,
-      totalTargetDamage: record.totalDamage,
+      totalTargetDamage: bossTargetSummary.totalDamage,
       showSkillIcons: true,
     });
     if (seq !== openSeq) return;
@@ -3921,6 +4315,11 @@ const createDetailsUI = ({
     const ctx = buildPartyBarStats();
     renderPartyBars(ctx?.stats || lastDetails?.perActorStats, ctx?.battleTimeMs || lastDetails?.battleTimeMs);
   };
+  // The parse shown changed (overall or by CP): the bars and the stats again.
+  const refreshParse = () => {
+    refreshPartyStat();
+    if (lastDetails) renderStats(lastDetails, { compact: activeCompactMode });
+  };
 
   // ── Fight replay hooks (fightReplay.js) ──
   // A saved fight replayed to a moment: fightReplay.js cuts the record to it
@@ -3929,7 +4328,7 @@ const createDetailsUI = ({
   // the timeline, a sort or a reload still draw that; the replay draws over
   // them again. renderFigures(null) draws the whole fight's figures.
   let replaySkillsAt = 0;
-  window.fightReplay?.attach?.({
+  ftlReplay = window.fightReplay?.attach?.({
     advancePartyBars,
     root: detailsPanel,
     timeline: fightTimeline,
@@ -3939,6 +4338,15 @@ const createDetailsUI = ({
     isOpen: () => detailsPanel.classList.contains("open"),
     metrics: () => ftlMetrics(),
     durationMs: () => ftlDurationMs,
+    // The timeline's zoom: the part of the fight in view, and moving it to
+    // show the moment when that leaves it.
+    view: () => ftlViewNow(),
+    follow: (ms) => {
+      if (!ftlView || !zoomMath) return;
+      const view = ftlViewNow();
+      if (ms >= view.from && ms <= view.to) return;
+      setFtlView(zoomMath.followView(view, ms, ftlDurationMs));
+    },
     selection: () => ({ attackerIds: selectedAttackerIds, targetId: selectedTargetId }),
     targets: () => detailsTargets,
     getDetails,
@@ -4006,5 +4414,5 @@ const createDetailsUI = ({
   });
   fightCompare?.reset();
 
-  return { open, close, isOpen, isPinned, render, updateLabels, refresh, updateGridColumns, openHistoryFight, resetDetailsMode, refreshPartyStat, getChatResult };
+  return { open, close, isOpen, isPinned, render, updateLabels, refresh, updateGridColumns, openHistoryFight, resetDetailsMode, refreshPartyStat, refreshParse, getChatResult };
 };

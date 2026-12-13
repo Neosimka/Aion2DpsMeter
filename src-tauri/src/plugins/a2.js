@@ -35,15 +35,33 @@
 //                                              as the game last sent it). Meter 2.0.96 on also
 //                                              cooldownReduction: the stat page's cooldown reduction in
 //                                              percent (4.3 for -4.3%), null until the game sent your stats
+//                                              Meter 2.1.7 on: contentAdded ({ "<entry id>": ms }: the
+//                                              time items such as a Rift Stone added to a time entry,
+//                                              apart from its basic time; 3, 9, 13 the Lower, Middle and
+//                                              Outer Abyss), and with the "events:inventory" permission
+//                                              inventory: the bag's and personal warehouse's stacks,
+//                                              [{ item, count, place: "bag" | "warehouse", expires }]
+//                                              (meter 2.1.12 on, also the Server Storage's: place
+//                                              "server", shared by the server's characters, so the same
+//                                              stacks come with each of them)
+//                                              (expires unix ms, or null for an item that doesn't end),
+//                                              from each login and each change since; null until a login
+//                                              Meter 2.1.9 on: membershipEnds, when the account's
+//                                              membership ends (unix ms; 0 none; null until a login):
+//                                              before it the caps are 840 Odyle energy and 21 Shugo keys,
+//                                              after it 560 and 12
 //   a2.on("bossMap", ({ map, bosses }) => ...) a map the player just opened, its field bosses as
 //                                              a2.bossTimers gives them (permission
 //                                              "feed:boss-timers", meter 2.0.65 on)
 //   a2.on("deathRecap", (r) => ...)            a player killed you (permission "events:death-recap", meter
 //                                              2.0.81 on): r = { at, killer: { name, serverId, legion,
-//                                              class ("gladiator", ...), level, gearScore, combatPower },
+//                                              class ("gladiator", ...), level, gearScore, combatPower,
+//                                              abyssGrade (meter 2.1.0 on: the Abyss rank, 1 Supreme
+//                                              Commander, 2 Commander, 3 Marshal, 4 General, 5-9 5-Star to
+//                                              1-Star Officer, 10-18 First- to Ninth-Class Soldier, 19 Trainee) },
 //                                              damage, hits, durationMs, dps, skills: [{ id, name, damage,
 //                                              hits }], assists: [{ name, legion, serverId, class, level, gearScore,
-//                                              combatPower, damage, hits }] (the others who damaged you
+//                                              combatPower, abyssGrade, damage, hits }] (the others who damaged you
 //                                              in the fight, your party never) }, null where the game
 //                                              did not say. Once each, kept like a decoder's events
 //   a2.on("lootRoll", (e) => ...)              Dice Roll loot (permission "events:loot-rolls", meter
@@ -57,6 +75,25 @@
 //                                              player } who won it. The highest roll wins. A roll can
 //                                              come before its "open" or without one. Once each, kept
 //                                              like a decoder's events
+//   a2.on("loot", (e) => ...)                 your loot (permission "events:loot", meter 2.0.98 on), once
+//                                              each, kept like a decoder's events. e = { kind: "items", at,
+//                                              items: [{ item (Item id), total (the stack after), change
+//                                              ("new" | "changed" | "removed"), gained (how many, when
+//                                              known, else null) }], atPlace } for items you pick up, are
+//                                              given or use up; or { kind: "gather", at, gather, atPlace },
+//                                              gather = { type: "started", node, n } | { type: "refused",
+//                                              node } | { type: "done", node, status (0 base quality, 1
+//                                              upgraded: a Fresh item or Mela x3, 2 failed; meter 2.1.0,
+//                                              older meters send base results only), item, count, bonus
+//                                              (extra copies), extraItem, extraCount (the random add-on, 0
+//                                              when none) }; or { kind: "drops", at, drops: [{ source (the entity
+//                                              it fell from), mob (its NPC code, when known), item, count,
+//                                              owner ("you" | "party" | "other": in a party each member gets
+//                                              drops of their own) }], atPlace }; or { kind: "kill", at,
+//                                              entity, mob, byYou, byParty, atPlace } for a monster that
+//                                              died in sight. atPlace = { map, dungeon, content, contentState }:
+//                                              the map, the dungeon (0: none) and the timed content the
+//                                              game last stated (00 61: 1 entered, 2 running, 3 cleared)
 //   a2.on("blackMarket", (m) => ...)           the Black Cloud Merchants' stock, each time a tab of the
 //                                              shop is opened (permission "events:black-market", meter
 //                                              2.0.93 on): m = { at, kind, refreshAt (unix ms, when the
@@ -69,7 +106,9 @@
 //                                              a player killed you ("death"), once each, kept like a
 //                                              decoder's events; the event's `at` (unix ms) says when
 //                                              and `seq` (from 1) numbers it, two in the same ms differ by it
-//                                              (permission "events:kda", meter 2.0.94 on). No names. Also
+//                                              (permission "events:kda", meter 2.0.94 on). A kill or assist
+//                                              has `victim`: { name, serverId, class, level, legion, abyssGrade
+//                                              (2.1.0 on, as deathRecap's) }, null where not known. Also
 //                                              "points" with `amount`: Abyss Points just gained, and
 //                                              "zone" with `abyss` true/false: the Abyss entered or
 //                                              left (the first map load of a meter started there too).
@@ -81,20 +120,113 @@
 //                                              shortens cooldowns). The latest is kept for a window opened later
 //   a2.on("game", ({ running }) => ...)        whether AION2 is open, at start and on change
 //                                              (meter 2.0.65 on)
-//   a2.on("ping", ({ ms }) => ...)             the ping to the game server in ms (null while not known),
-//                                              at start and on change, about every 10 s (meter 2.0.73 on)
+//   a2.on("gameMenu", ({ open }) => ...)       a game menu open (true) or not (false), null while not
+//                                              known (the game not in front, or Alt held for a free
+//                                              cursor); at start and on change, after 250 ms steady
+//                                              (meter 2.1.12 on). Read from the game's mouse cursor, so
+//                                              typing in chat counts as a menu too. No permission; heard
+//                                              whatever the meter's "Hide overlays for game menus" says
+//   a2.on("hp", ({ hp, max }) => ...)         your HP and its maximum, at start and as they change
+//   a2.on("party", (members) => ...)          (permission "events:party", meter 2.1.18 on) your party:
+//                                              [{ id, name, class }], id as the "1b 92" HP packet's
+//                                              member, class "cleric"/"elementalist"/…, null where not
+//                                              known yet; at start and as it changes
+//   a2.on("ready", (r) => ...)                (permission "events:ready", meter 2.1.23 on) your party's
+//                                              Ready marks, counts only: { party, dungeon, leader, ready,
+//                                              others, othersReady }. party: the roster's key (one party);
+//                                              dungeon: what it is formed for, or null; leader: you lead
+//                                              it; ready: you are marked Ready; others: the members
+//                                              besides you and the leader (who has no Ready of their
+//                                              own), othersReady how many of them are. null outside a
+//                                              party. At start and as it changes: everyone else is
+//                                              ready when others > 0 && othersReady === others
+//                                              (permission "events:character", meter 2.1.13 on); each
+//                                              null until the game has sent it (the maximum comes at
+//                                              login and when it changes)
+//   a2.on("second", (ms) => ...)               about every second, the meter's time in ms (meter 2.1.13 on).
+//                                              A page's own timers can stop while the web engine thinks it
+//                                              hidden (a docked plugin on Linux): a clock driven by this
+//                                              keeps going. No permission
+//   a2.on("ping",({ ms, jitter }) => ...)     the ping to the game server in ms (null while not known),
+//                                              at start and at each reading, about every 10 s (meter 2.0.73 on);
+//                                              jitter: the mean change between recent readings in ms, to 0.1
+//                                              (null until three readings; meter 2.0.99 on)
+//   a2.on("supplyBoards", ({ boards }) => ...)  the Supply Requests boards as the game sends them at
+//                                              login (meter 2.0.99 on): [{ tab (1 Emergency, 2 Weekly,
+//                                              3 Craft, 4 Boss), start, end (ms), requests: [SupplyRequest ids] }];
+//                                              the server's boards, not your progress on them
+//   a2.on("pairings", ({ server, abyss, rift, from }) => ...)  your character's server's opponents in
+//                                              the Abyss and the Spacetime Rift (server ids), from the list
+//                                              a2tools.app keeps of NC's Server Matchmaking notices; at start once
+//                                              known and when the list or your server changes (meter 2.0.99 on)
+//   a2.on("abyssPairing", ({ kind, servers }) => ...)  the servers sharing your Abyss, at start once
+//                                              known and on change (meter 2.0.99 on): servers [{ server, side }],
+//                                              yours among them on side 1 or 2 (the same faction can be on both);
+//                                              not the Spacetime Rift's opponent. kind: two bytes not yet understood
 //   a2.on("language", (code) => ...)           the meter's language ("en", "ko", "zh-Hans", ...), at start and on change
 //   a2.on("theme", ({ bg, panel, accent }) => ...)  the Settings colours (#rrggbb each), at start and on change
 //                                              (meter 2.0.76 on). The page has them as CSS too: var(--a2-accent),
 //                                              var(--a2-bg), var(--a2-panel); and selects, checkboxes, radios,
 //                                              sliders and scrollbars are styled to match unless the plugin styles them itself
 //   a2.on("compact", (on) => ...)              the window's fold button: show only the essentials
-//
+//   a2.on("visible", (shown) => ...)          whether the plugin's page is on view, at start and on change
+//                                              (meter 2.0.77 on): its window shown, or in the dock, the dock shown,
+//                                              its tab the open one (or stacked) and the dock not folded (2.1.0 on).
+//                                              The page keeps running either way; widgets stay up
+//   a2.on("clock", ({ offset, known }) => ...)  how far the PC's clock is from real time (meter 2.1.4
+//                                              on): offset = real minus local in ms, from the CDN's clock
+//                                              as the meter reads the boss timer feed (a2.bossTimers), and
+//                                              following the PC's clock when it changes; told at start and
+//                                              when it moves more than 250 ms. known: false until the
+//                                              feed has been read (offset 0 then). No permission.
+//   a2.clockOffset()                           that offset now (0 until known, and on older meters)
+//   a2.now()                                   Date.now() corrected to real time: use it for anything
+//                                              compared with the game server's times (a boss's next
+//                                              spawn, a schedule); keep Date.now() for elapsed time.
+//                                              Older meters: (a2.now?.() ?? Date.now())
+//   a2.on("layout", ({ editing }) => ...)      the player arranging the meter and every widget at once
+//                                              (Settings, Edit layout; meter 2.1.0 on), at start while on and
+//                                              on change. Every widget is unlocked and outlined meanwhile; a
+//                                              widget that shows only on an alert can open a stand-in to place
+//   a2.on("hotkey", ({ id }) => ...)           one of the plugin's global hotkeys was pressed, anywhere,
+//                                              even with the game in front (permission "hotkeys", meter
+//                                              2.1.10 on). Whether or not the page is on view; not kept for
+//                                              a window opened later. The plugin declares them in its
+//                                              manifest, so Settings → Keybinds lists them (Plugins) while
+//                                              its page is closed:
+//                                                "hotkeys": [{ "id": "next-preset", "label": "Next preset",
+//                                                              "default": "" }]
+//                                              id: lowercase letters, digits and '-', at most 8 hotkeys;
+//                                              label: text, or by language as changes.json notes are
+//                                              ({ "en": "Next preset", "ko": "..." }, en required), up to 60
+//                                              characters; default: a key as Settings writes it
+//                                              ("Ctrl+Alt+N", "F9"; 1 to 3 keys) or "" for none (best: let
+//                                              the player pick). The player sets or clears each; the meter's
+//                                              own keybinds win a key both use, then the plugin first by id,
+//                                              and the other shows as taken. Keybinds turned off in Settings
+//                                              turn these off too. Older meters ignore "hotkeys", so a
+//                                              plugin works without them there. On Linux the desktop's
+//                                              shortcuts portal registers them as the meter's own (KDE and
+//                                              GNOME may ask to approve, Hyprland binds them for the
+//                                              session), filed as "plugin.<plugin id>.<hotkey id>"
+////
 // Keep the page's background transparent: the window paints the panel at the
 // opacity the user picks.
 //   await a2.storage.get("state")              the plugin's own saved data
 //   await a2.storage.set("state", value)
+//   a2.log("what happened")                    a line in the meter's debug log, which the player's
+//                                              log reports send (meter 2.1.18 on; no permission):
+//                                              one line, at most 300 characters, 30 a minute
+//                                              (older meters lack it: call a2.log?.(...))
 //   a2.notify("Text")                          a short message in the plugin's window
+//   await a2.characterSheets()                 each character the meter has seen: [{ key, name, serverId,
+//                                              class, level, combatPower, gearScore, stats (by EStat id),
+//                                              statsAt, genus, genusAt, seenAt, code }], kept across
+//                                              restarts; code is the character code ("A2TOOLS_CHAR_V1:...")
+//                                              sites such as aion2lab.dev read. Genus comes when the
+//                                              player opens the game's Genus window (permission
+//                                              "events:stats", meter 2.1.7 on). The "characterSheets"
+//                                              event brings the same list each time one changes.
 //   await a2.bossTimers(serverId)              a server's field boss timers, as players' meters
 //                                              share them through a2tools.app (permission
 //                                              "feed:boss-timers", meter 2.0.65 on): { bosses: { <id>:
@@ -146,6 +278,9 @@
 //   a2.widget.post(data)                       to the plugin's page ("widget-message")
 //   a2.on("widget", (data) => ...)             what the plugin sent it
 //   a2.on("locked", (locked) => ...)           whether the widgets are locked, at start and on change
+//   a2.on("layout", ({ editing }) => ...)      the layout being edited (meter 2.1.0 on): the widget can
+//                                              be dragged whatever the lock, and is outlined with its name
+//   a2.on("gameMenu", ({ open }) => ...)       a game menu open, as the plugin's page hears it (meter 2.1.12 on)
 //
 //   a2.ready()                                 call once the handlers are set
 //
@@ -204,8 +339,11 @@
   };
 
   const handlers = {};
+  // Server minus local clock in ms, from the "clock" event (meter 2.1.4 on).
+  let clockOffset = 0;
   const pending = new Map();
   let seq = 0;
+  let seconds = 0;
   const call = (name, args) =>
     new Promise((resolve, reject) => {
       const id = ++seq;
@@ -225,14 +363,35 @@
     }
     if (msg.event) {
       if (msg.event === "theme") setTheme(msg.data);
+      if (msg.event === "clock") clockOffset = Number(msg.data?.offset) || 0;
+      // The page still runs: told to the meter's watchdog every 5th
+      // "second" (meter 2.1.20 on; older meters refuse it, unheard).
+      if (msg.event === "second" && ++seconds % 5 === 0) call("alive", []).catch(() => {});
       for (const fn of handlers[msg.event] || []) {
         try {
           fn(msg.data, { character: msg.character ?? null, at: msg.at ?? null });
         } catch (e) {
           console.error(e);
+          reportError(`in its a2.on("${msg.event}") handler: ${e?.message || e}`);
         }
       }
     }
+  });
+  // Errors on the page into the meter's debug log (meter 2.1.20 on; a2.log's
+  // limit applies), so a plugin broken on one player's PC shows in their log
+  // report: a widget script that threw at start stayed silent (Boss
+  // Telegraph 0.2.3's box stuck on its sample, 2026-12-09).
+  const reportError = (what) => {
+    call("log", [`page error: ${what}`.slice(0, 1000)]).catch(() => {});
+  };
+  window.addEventListener("error", (e) => {
+    const file = e.filename ? String(e.filename).split(/[/?#]/).filter(Boolean).pop() : "";
+    const where = file ? ` (${file}:${e.lineno}:${e.colno})` : "";
+    reportError(`${e.message || e.error || "error"}${where}`);
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    const r = e.reason;
+    reportError(`unhandled rejection: ${(r && (r.message || r)) || "?"}`);
   });
   window.a2 = Object.freeze({
     on(event, fn) {
@@ -242,8 +401,14 @@
       get: (key) => call("storage.get", [key]).then((v) => (v == null ? null : JSON.parse(v))),
       set: (key, value) => call("storage.set", [key, JSON.stringify(value)]),
     }),
+    clockOffset: () => clockOffset,
+    now: () => Date.now() + clockOffset,
     notify: (text) => call("notify", [String(text)]),
+    // Meter 2.1.18 on: a line in the meter's debug log (what a report sends).
+    log: (message) => call("log", [String(message)]),
     bossTimers: (server) => call("bossTimers", [Number(server)]),
+    // Meter 2.1.7 on: each character's kept sheet, with its character code.
+    characterSheets: () => call("characterSheets", []),
     // Meter 2.0.72 on: the server's Abyss siege (artifact holders, cores).
     abyssSiege: (server) => call("abyssSiege", [Number(server)]),
     followBosses: (server, bosses) => call("bossTimers.follow", [Number(server), (bosses || []).map(String)]),

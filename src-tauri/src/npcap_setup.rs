@@ -29,13 +29,12 @@ struct Texts {
 }
 
 #[cfg(feature = "online")]
-const LANGUAGES: [&str; 10] = ["de", "en", "es", "fr", "ja", "ko", "pt", "ru", "zh-Hans", "zh-Hant"];
+const LANGUAGES: [&str; 11] = ["de", "en", "es", "fr", "ja", "ko", "pt", "ru", "tr", "zh-Hans", "zh-Hant"];
 
 #[cfg(feature = "online")]
 fn texts(data_dir: Option<&Path>, lang: &str) -> Texts {
     let load = |lang: &str| -> Option<serde_json::Value> {
-        let path = data_dir?.join("i18n").join("ui").join(format!("{lang}.json"));
-        serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
+        serde_json::from_str(&crate::data_files::read(data_dir, &format!("i18n/ui/{lang}.json"))?).ok()
     };
     let lang = LANGUAGES.iter().find(|known| known.eq_ignore_ascii_case(lang)).copied().unwrap_or("en");
     let (ui, en) = (load(lang), load("en"));

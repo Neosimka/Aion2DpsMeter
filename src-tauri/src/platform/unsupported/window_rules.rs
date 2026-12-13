@@ -21,5 +21,15 @@ pub fn plugin_windows_above(_done: bool) -> Result<bool, String> {
     Ok(true)
 }
 
+/// See the Linux implementation. Always done.
+pub fn pieces_above(_done: bool) -> Result<bool, String> {
+    Ok(true)
+}
+
+/// See the Linux implementation. Always done.
+pub fn plugin_windows_quiet(_done: bool) -> Result<bool, String> {
+    Ok(true)
+}
+
 /// See the Linux implementation. Nothing to keep.
 pub fn keep_rules() {}

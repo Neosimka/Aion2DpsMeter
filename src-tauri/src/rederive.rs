@@ -1012,6 +1012,50 @@ pub fn parser_version() -> String {
     format!("{}.{}", crate::entity::fight_record::APP_VERSION, SERVICE_REVISION)
 }
 
+/// Bumped when a change to the parser or the fallbacks could derive slices
+/// refused before, with no rule number changed: the revision must change for
+/// the site's recovery to try them again. 1: 64-bit boss HP and fight
+/// totals, and the fallbacks cut before a zone reset (2026-11-28); without
+/// it the revision stayed 2.1.6.5+31f6adf0 and the recovery skipped every
+/// upload already tried under it.
+const RECOVERY_EPOCH: i64 = 1;
+
+/// What decides whether a refused slice could now derive: the parser
+/// (`parser_version`) and the rules that name a boss whose spawn is missing
+/// (`BOSS_SIGNS` and its thresholds), as "<parser>+<8 hex digits>". A
+/// refused upload tried again under the same revision is refused again, so
+/// the site's recovery skips those (upload_reject.tried_with). Unlike
+/// SERVICE_REVISION, a change here re-derives no stored log.
+pub fn rules_revision() -> &'static str {
+    static REVISION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        // FNV-1a over every number the rules use, in table order.
+        let mut h: u32 = 0x811c_9dc5;
+        let mut eat = |n: i64| {
+            for b in n.to_le_bytes() {
+                h = (h ^ b as u32).wrapping_mul(0x0100_0193);
+            }
+        };
+        eat(RECOVERY_EPOCH);
+        eat(SIGN_MIN_ADDS as i64);
+        eat(SIGN_MIN_FIGHT_MS);
+        eat(BOSS_FIGHT_MIN_MS);
+        // The crowd rule (`crowd_summons`): a refusal for too many players
+        // may derive under a new one.
+        eat(RAID_ROWS as i64);
+        eat(CROWD_SUMMON_SKILLS as i64);
+        eat(CROWD_SUMMON_ROWS as i64);
+        for sign in BOSS_SIGNS {
+            eat(sign.dungeon as i64);
+            eat(sign.boss as i64);
+            for &add in sign.adds {
+                eat(add as i64);
+            }
+        }
+        format!("{}+{:08x}", parser_version(), h)
+    });
+    &REVISION
+}
+
 /// Remove the rows of summons whose owner the parser could not find, and
 /// their damage from the totals. Returns the damage removed.
 ///
@@ -1034,7 +1078,7 @@ fn hide_unplaced_summons(
     }
     let total: i64 = damage.values().sum();
     let long_fight = record.duration_ms >= 20_000;
-    let summon: std::collections::HashSet<i32> = record.actors.iter()
+    let mut summon: std::collections::HashSet<i32> = record.actors.iter()
         .filter(|a| !named.contains(&a.actor_id))
         .filter(|a| {
             let few_skills = skills.get(&a.actor_id).map_or(0, |s| s.len()) <= 2;
@@ -1043,6 +1087,7 @@ fn hide_unplaced_summons(
         })
         .map(|a| a.actor_id)
         .collect();
+    summon.extend(crowd_summons(record, named, &summon, &damage, &skills, total));
     if summon.is_empty() {
         return 0;
     }
@@ -1050,7 +1095,7 @@ fn hide_unplaced_summons(
     record.details.skills.retain(|s| !summon.contains(&s.actor_id));
     record.details.heal_skills.retain(|s| !summon.contains(&s.actor_id));
     record.actors.retain(|a| !summon.contains(&a.actor_id));
-    record.total_damage = (record.total_damage as i64 - removed).max(0) as i32;
+    record.total_damage = (record.total_damage - removed).max(0);
     record.details.total_target_damage = (record.details.total_target_damage as i64 - removed).max(0) as _;
     // The classes in the fight, from the rows that are left.
     let mut jobs: Vec<String> = Vec::new();
@@ -1066,6 +1111,52 @@ fn hide_unplaced_summons(
     record.jobs = jobs;
     record.job_ids = job_ids;
     removed
+}
+
+/// More rows dealing damage than a raid holds (the site refuses those:
+/// logs_store.MAX_PARTY).
+const RAID_ROWS: usize = 24;
+/// Most skills, and at most 1/20 of the damage, of a row taken for a summon
+/// in a crowd (`crowd_summons`); and how many such rows of one class make one.
+const CROWD_SUMMON_SKILLS: usize = 5;
+const CROWD_SUMMON_ROWS: usize = 3;
+
+/// The summons of a fight with more rows than a raid holds, which the rules
+/// above leave: unnamed rows of a class that come several at once, each with
+/// a few skills and a small share. A Spiritmaster's spirits are new entities
+/// at every summon, with the class and two to five of its spirit skills; a
+/// Sorcerer's Fire Wall and Cold Storm are an entity a cast, with that one
+/// skill. Unplaced, a fight of a few players read as 25 to 150 (4,119 uploads
+/// refused for it, 2026-10-17 to 11-12). Only past a raid's rows, so a fight
+/// that fits one derives as before, and a real crowd stays too many.
+fn crowd_summons(
+    record: &FightRecord,
+    named: &std::collections::HashSet<i32>,
+    already: &std::collections::HashSet<i32>,
+    damage: &HashMap<i32, i64>,
+    skills: &HashMap<i32, std::collections::HashSet<i32>>,
+    total: i64,
+) -> Vec<i32> {
+    let rows = damage.keys().filter(|id| !already.contains(id)).count();
+    if rows <= RAID_ROWS {
+        return Vec::new();
+    }
+    let candidates: Vec<&crate::entity::details_context::DetailsActorSummary> = record.actors.iter()
+        .filter(|a| !already.contains(&a.actor_id) && !named.contains(&a.actor_id) && a.job_id > 0)
+        .filter(|a| {
+            let n = skills.get(&a.actor_id).map_or(0, |s| s.len());
+            let d = damage.get(&a.actor_id).copied().unwrap_or(0);
+            n >= 1 && n <= CROWD_SUMMON_SKILLS && d * 20 < total
+        })
+        .collect();
+    let mut per_class: HashMap<i32, usize> = HashMap::new();
+    for a in &candidates {
+        *per_class.entry(a.job_id).or_default() += 1;
+    }
+    candidates.into_iter()
+        .filter(|a| per_class[&a.job_id] >= CROWD_SUMMON_ROWS)
+        .map(|a| a.actor_id)
+        .collect()
 }
 
 /// Replay a slice through the parser AND the combat aggregation, and return
@@ -1187,7 +1278,20 @@ fn when_nothing_derived(
     if !matches!(error, DeriveError::NothingDerived) {
         return Err(error);
     }
-    let (all, _, zone_changed) = replay_until(decoded, tables, decoded.0.len(), None);
+    let (whole, _, changed_at) = replay_until(decoded, tables, decoded.0.len(), None);
+    let zone_changed = changed_at.is_some();
+    // Up to the first zone change after the fight began, as the derive's own
+    // replay stops: a teleport out after the fight (a zone reset) clears the
+    // combat every check below reads, and dungeon fights named by their adds
+    // were refused as no boss fight for it (2026-11). The whole slice when
+    // that holds no damage (a reset before the boss's first hit).
+    let all = match changed_at {
+        Some(n) => {
+            let cut = replay_until(decoded, tables, n, None).0;
+            if cut.get_combat_snapshot_light().values().any(|t| t.total_damage > 0) { cut } else { whole }
+        }
+        None => whole,
+    };
     if all.current_dungeon_id() <= 0 || zone_changed {
         match derive_fight_with(decoded, tables, true, true, collect_hits) {
             Err(DeriveError::NothingDerived) => {}
@@ -1280,20 +1384,20 @@ fn claimed_boss(decoded: &Decoded, tables: &Tables, all: &DataStorage, claim: Cl
 /// The storage after the slice's first `upto` records; with `mark`, the NPC
 /// entities known just before record `mark` too; and whether the zone changed
 /// (a zone reset or the party ending) after the fight began, as the derive's
-/// own replay watches for.
+/// own replay watches for: the index of the first record that changed it.
 fn replay_until(
     decoded: &Decoded,
     tables: &Tables,
     upto: usize,
     mark: Option<usize>,
-) -> (Arc<DataStorage>, std::collections::HashSet<i32>, bool) {
+) -> (Arc<DataStorage>, std::collections::HashSet<i32>, Option<usize>) {
     let storage = Arc::new(DataStorage::new());
     let mut processor = StreamProcessor::new(storage.clone(), tables.skills.clone(), tables.npcs.clone());
     if let Some(ids) = &tables.dot_ids {
         processor.set_dot_skill_ids(ids.clone());
     }
     let mut known = std::collections::HashSet::new();
-    let mut zone_changed = false;
+    let mut zone_changed = None;
     for (n, (dt_ms, packet)) in decoded.0.iter().enumerate().take(upto) {
         if mark == Some(n) {
             known = storage.get_mob_data().into_keys().collect();
@@ -1301,8 +1405,8 @@ fn replay_until(
         processor.set_override_timestamp(Some(*dt_ms as i64));
         let before = (storage.last_zone_reset_ms(), storage.party_ended_at_ms());
         processor.consume_stream(packet);
-        if *dt_ms > 0 && (storage.last_zone_reset_ms(), storage.party_ended_at_ms()) != before {
-            zone_changed = true;
+        if *dt_ms > 0 && zone_changed.is_none() && (storage.last_zone_reset_ms(), storage.party_ended_at_ms()) != before {
+            zone_changed = Some(n);
         }
     }
     if mark == Some(upto) {
@@ -1666,6 +1770,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_rules_revision_is_the_parser_and_a_stable_hash_of_the_signs() {
+        let r = rules_revision();
+        let (parser, hash) = r.split_once('+').expect("parser+hash");
+        assert_eq!(parser, parser_version());
+        assert_eq!(hash.len(), 8);
+        assert!(hash.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_eq!(r, rules_revision(), "the same on every call");
+        // The fixes of 2026-11-28 changed no rule number: the epoch moved it
+        // on, so the site's recovery tries again what was refused under it.
+        assert_ne!(r, "2.1.6.5+31f6adf0");
+        println!("rules revision {r}");
+    }
+
+    #[test]
     fn boss_signs_name_bosses_of_their_instance_and_share_no_add() {
         let npcs = NpcLookup::new();
         npcs.load_from_json(include_str!("../../src/data/i18n/npcs/en.json"));
@@ -1781,6 +1899,61 @@ mod tests {
         record.stagger = Some(Vec::new());
         canonicalise(&mut record);
         assert!(serde_json::to_value(&record).unwrap().get("stagger").is_none(), "fight.json keeps its shape");
+    }
+
+    /// A fight of `players` (named, a rotation each) and `spirits` unnamed
+    /// Spiritmaster rows of two spirit skills, at 1 damage a spirit.
+    fn crowd(players: i32, spirits: i32, duration_ms: i64) -> (FightRecord, std::collections::HashSet<i32>) {
+        let skill = |actor: i32, code: i32, dmg: i32| serde_json::json!({
+            "actorId": actor, "code": code, "name": "", "time": 1, "dmg": dmg, "multiHitCount": 0,
+            "multiHitDamage": 0, "crit": 0, "parry": 0, "back": 0, "perfect": 0, "double": 0, "regen": 0});
+        let mut skills = Vec::new();
+        let mut actors = Vec::new();
+        for p in 1..=players {
+            for c in 0..8 {
+                skills.push(skill(p, 16_010_000 + c * 10_000, 1_000));
+            }
+            actors.push(serde_json::json!({"actorId": p, "nickname": "", "jobId": 16}));
+        }
+        for n in 0..spirits {
+            let id = 1_000 + n;
+            skills.push(skill(id, 16_001_104, 1));
+            skills.push(skill(id, 16_100_004, 1));
+            actors.push(serde_json::json!({"actorId": id, "nickname": "", "jobId": 16}));
+        }
+        let record = serde_json::from_value(serde_json::json!({
+            "id": "auto_1_2", "bossName": "B", "targetId": 1, "startTimeMs": 0, "durationMs": duration_ms,
+            "totalDamage": 1, "jobs": [],
+            "details": {"targetId": 1, "maxHp": 0, "totalTargetDamage": 1, "battleTime": 1000,
+                        "startTime": 0, "skills": skills, "pingHistory": [], "healSkills": []},
+            "actors": actors,
+        }))
+        .unwrap();
+        (record, (1..=players).collect())
+    }
+
+    #[test]
+    fn a_crowd_of_spirits_is_hidden_past_a_raid_and_only_past_one() {
+        let none = std::collections::HashSet::new();
+        // Four Spiritmasters and 30 spirits, in a short fight: the old rule
+        // (20 seconds or more) leaves them; past a raid's rows, they go.
+        let (mut record, named) = crowd(4, 30, 14_000);
+        hide_unplaced_summons(&mut record, &named, &none);
+        assert_eq!(record.actors.len(), 4);
+        // The same spirits unnamed players would be too: a nameless slice of
+        // a four-player fight is read the same way.
+        let (mut record, _) = crowd(4, 30, 14_000);
+        hide_unplaced_summons(&mut record, &none, &none);
+        assert_eq!(record.actors.len(), 4);
+        // Within a raid's rows nothing changes.
+        let (mut record, named) = crowd(4, 20, 14_000);
+        hide_unplaced_summons(&mut record, &named, &none);
+        assert_eq!(record.actors.len(), 24);
+        // A crowd of named players stays a crowd, and is refused.
+        let (mut record, _) = crowd(30, 0, 14_000);
+        let all: std::collections::HashSet<i32> = (1..=30).collect();
+        hide_unplaced_summons(&mut record, &all, &none);
+        assert_eq!(record.actors.len(), 30);
     }
 
     #[test]
