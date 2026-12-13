@@ -12186,3 +12186,33 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .detailsPanel .a2dTakenDmg { font-weight: 700; }
 .detailsPanel .a2dTakenMore { margin-top: 6px; background: none; border: 0; color: var(--hud-sub); cursor: pointer; font: inherit; font-size: 0.8em; }
 .detailsPanel .a2dTakenMore:hover { color: var(--hud-num); }
+
+/* Aion2DpsMeter : vue PvP › Derniers combats, avec le détail dépliable (a2dPvp.js). */
+.a2dPvpRecentHead { margin: 8px 2px 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.7); text-shadow: var(--text-shadow); }
+.a2dPvpRecentHead small { margin-left: 6px; font-weight: 500; letter-spacing: 0; text-transform: none; color: rgba(255,255,255,.45); }
+.a2dPvpRecent { display: flex; flex-direction: column; gap: 2px; }
+.a2dPvpEv { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 8px; border-radius: 3px; background: rgba(255,255,255,.05); cursor: pointer; text-shadow: var(--text-shadow); }
+.a2dPvpEv:hover, .a2dPvpEv.isOpen { background: rgba(110,80,220,.22); }
+.a2dPvpEv.isDeath { background: rgba(255,80,80,.10); }
+.a2dPvpEv.isDeath:hover, .a2dPvpEv.isDeath.isOpen { background: rgba(255,80,80,.22); }
+.a2dPvpEvIc { width: 16px; text-align: center; font-size: 12px; }
+.a2dPvpEvWho { flex: 1; min-width: 0; font-size: 12.5px; color: rgba(255,255,255,.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a2dPvpEvWho b { color: #fff; }
+.a2dPvpEvWho small { margin-left: 6px; font-size: 10.5px; color: rgba(255,255,255,.5); }
+.a2dPvpEvV { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; }
+.a2dPvpEvV small { margin-left: 6px; font-size: 10px; font-weight: 500; color: rgba(255,255,255,.5); }
+.a2dPvpDet { margin: 2px 0 4px 24px; padding: 6px 8px; border-left: 2px solid rgba(180,160,255,.5); background: rgba(0,0,0,.25); border-radius: 0 3px 3px 0; font-size: 12px; color: rgba(255,255,255,.8); text-shadow: var(--text-shadow); }
+.a2dPvpEv.isDeath + .a2dPvpDet { border-left-color: rgba(255,110,110,.7); }
+.a2dPvpSum b { color: #fff; }
+.a2dPvpProf { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,.55); }
+.a2dPvpSk { margin-top: 5px; display: flex; flex-direction: column; gap: 2px; }
+.a2dPvpSkRow { position: relative; display: grid; grid-template-columns: minmax(0,1fr) 34px 52px 34px; gap: 6px; align-items: center; padding: 2px 5px; font-variant-numeric: tabular-nums; text-align: right; }
+.a2dPvpSkRow::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--pct); background: rgba(160,140,255,.22); border-radius: 2px; }
+.a2dPvpEv.isDeath + .a2dPvpDet .a2dPvpSkRow::before { background: rgba(255,90,90,.22); }
+.a2dPvpSkRow > span { position: relative; }
+.a2dPvpSkName { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+.a2dPvpSkDmg { font-weight: 700; color: #fff; }
+.a2dPvpSkMore { font-size: 10.5px; color: rgba(255,255,255,.45); padding: 1px 5px; }
+.a2dPvpAsHead { margin-top: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+.a2dPvpAs { display: flex; justify-content: space-between; gap: 8px; padding: 1px 5px; }
+.a2dPvpAs small { color: rgba(255,255,255,.5); }

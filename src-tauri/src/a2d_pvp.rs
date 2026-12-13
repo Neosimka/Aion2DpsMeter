@@ -6,8 +6,10 @@
 //! après le record de la mort : chaque gain va à la mort la plus proche dans
 //! le temps qui n'a pas encore de points, jamais à une mort déjà payée.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
+
+use serde::Serialize;
 
 /// Points arrivés juste après une mort : à elle tout de suite.
 const AFTER_KILL_MS: i64 = 3_000;
@@ -35,6 +37,40 @@ pub enum How {
     Group,
 }
 
+/// Tes coups sur un joueur gardés au plus ce temps…
+const HIT_WINDOW_MS: i64 = 60_000;
+/// … et au plus ce nombre par joueur, pour ce nombre de joueurs.
+const MAX_HITS: usize = 600;
+const MAX_VICTIMS: usize = 300;
+/// Plus de 15 s sans le toucher : le combat contre lui recommence.
+const FIGHT_GAP_MS: i64 = 15_000;
+/// Les derniers combats montrés dans l'onglet PvP.
+const MAX_RECENT: usize = 25;
+
+/// Une compétence dans un combat contre un joueur : dégâts, coups, critiques,
+/// plus gros coup.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FightSkill {
+    pub code: i32,
+    pub dmg: i64,
+    pub hits: u32,
+    pub crit: u32,
+    pub max: i64,
+}
+
+/// Ce que tu as fait à un joueur avant sa mort : du premier au dernier coup
+/// sans pause de plus de 15 s.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Fight {
+    pub damage: i64,
+    pub hits: u32,
+    pub crit: u32,
+    pub duration_ms: i64,
+    pub skills: Vec<FightSkill>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kill {
     pub at: i64,
@@ -43,6 +79,51 @@ pub struct Kill {
     pub ap: u64,
     /// Déjà remise à l'envoi au site (`take_final`).
     pub taken: bool,
+    /// Tes coups sur lui (kill ou assist) : None pour un kill du groupe.
+    pub fight: Option<Fight>,
+}
+
+#[derive(Clone, Copy)]
+struct Hit {
+    at: i64,
+    skill: i32,
+    dmg: i64,
+    crit: bool,
+}
+
+/// Tes coups sur `hits`, le combat qui finit à `at` (+1 s pour un coup arrivé
+/// avec la mort), compétence par compétence, les plus lourdes d'abord.
+fn fight_of(hits: &VecDeque<Hit>, at: i64) -> Option<Fight> {
+    let mut fight: Vec<Hit> = Vec::new();
+    for h in hits.iter().rev().filter(|h| h.at <= at + 1_000) {
+        let next = fight.last().map_or(at, |n| n.at);
+        if next - h.at > FIGHT_GAP_MS {
+            break;
+        }
+        fight.push(*h);
+    }
+    if fight.is_empty() {
+        return None;
+    }
+    let mut by: HashMap<i32, FightSkill> = HashMap::new();
+    for h in &fight {
+        let e = by.entry(h.skill).or_insert(FightSkill { code: h.skill, ..Default::default() });
+        e.dmg += h.dmg;
+        e.hits += 1;
+        e.crit += u32::from(h.crit);
+        e.max = e.max.max(h.dmg);
+    }
+    let mut skills: Vec<FightSkill> = by.into_values().collect();
+    skills.sort_by(|a, b| b.dmg.cmp(&a.dmg).then(a.code.cmp(&b.code)));
+    let first = fight.last().map_or(at, |h| h.at);
+    let last = fight.first().map_or(at, |h| h.at);
+    Some(Fight {
+        damage: skills.iter().map(|k| k.dmg).sum(),
+        hits: skills.iter().map(|k| k.hits).sum(),
+        crit: skills.iter().map(|k| k.crit).sum(),
+        duration_ms: (last - first).max(0),
+        skills,
+    })
 }
 
 impl How {
@@ -64,6 +145,10 @@ struct State {
     pending: VecDeque<(i64, u64)>,
     /// Points gagnés sans mort à côté (quêtes, monstres, artefacts…).
     other_ap: u64,
+    /// Tes coups récents sur chaque joueur ennemi.
+    hits: HashMap<i32, VecDeque<Hit>>,
+    /// Remise à zéro de la vue : les morts d'avant ne sont plus montrées.
+    reset_at: i64,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -88,11 +173,34 @@ fn settle(s: &mut State, now: i64) {
     }
 }
 
+/// Un de tes coups sur un joueur ennemi (`victim`), pour le détail de sa mort.
+pub fn my_hit(victim: i32, at: i64, skill: i32, dmg: i64, crit: bool) {
+    if dmg <= 0 {
+        return;
+    }
+    with(|s| {
+        let list = s.hits.entry(victim).or_default();
+        list.push_back(Hit { at, skill, dmg, crit });
+        while list.len() > MAX_HITS || list.front().is_some_and(|h| at - h.at > HIT_WINDOW_MS) {
+            list.pop_front();
+        }
+        if s.hits.len() > MAX_VICTIMS {
+            s.hits.retain(|_, l| l.back().is_some_and(|h| at - h.at <= HIT_WINDOW_MS));
+        }
+    });
+}
+
 /// Un joueur est mort : de ta main, avec ton aide, ou de celle de ton groupe.
 pub fn kill(name: String, how: How, at: i64) {
+    kill_of(0, name, how, at);
+}
+
+/// `kill`, avec l'entité du joueur mort : tes coups sur lui font le détail.
+pub fn kill_of(victim: i32, name: String, how: How, at: i64) {
     with(|s| {
         settle(s, at);
-        let mut k = Kill { at, name, how, ap: 0, taken: false };
+        let fight = if how == How::Group { None } else { s.hits.remove(&victim).and_then(|h| fight_of(&h, at)) };
+        let mut k = Kill { at, name, how, ap: 0, taken: false, fight };
         // des points arrivés juste avant ce record : les plus anciens d'abord
         if let Some(i) = s.pending.iter().position(|&(pat, _)| pat <= at && at - pat <= WAIT_MS) {
             k.ap = s.pending.remove(i).map(|(_, ap)| ap).unwrap_or(0);
@@ -137,12 +245,40 @@ pub fn take_final(now: i64) -> Vec<Kill> {
     })
 }
 
+#[cfg(test)]
 pub fn reset() {
+    reset_at(0);
+}
+
+fn reset_at(now: i64) {
     with(|s| {
         s.kills.clear();
         s.pending.clear();
         s.other_ap = 0;
+        s.hits.clear();
+        s.reset_at = now;
     });
+}
+
+/// Les derniers combats, du plus récent : tes kills et assists (avec tes coups),
+/// les kills payants de ton groupe, et tes morts face à un joueur (`deaths`,
+/// le récap d'A2Tools : qui, son profil, ses compétences, qui l'a aidé).
+pub fn recent(now: i64, deaths: &[crate::combat::death_recap::DeathRecap]) -> serde_json::Value {
+    with(|s| {
+        settle(s, now);
+        let mut out: Vec<(i64, serde_json::Value)> = s
+            .kills
+            .iter()
+            .filter(|k| k.how != How::Group || k.ap > 0)
+            .map(|k| (k.at, serde_json::json!({ "type": k.how.as_str(), "at": k.at, "name": k.name, "ap": k.ap, "fight": k.fight })))
+            .collect();
+        for d in deaths.iter().filter(|d| d.at >= s.reset_at) {
+            out.push((d.at, serde_json::json!({ "type": "death", "at": d.at, "name": d.killer.name, "recap": d })));
+        }
+        out.sort_by(|a, b| b.0.cmp(&a.0));
+        out.truncate(MAX_RECENT);
+        serde_json::Value::Array(out.into_iter().map(|(_, v)| v).collect())
+    })
 }
 
 /// Les morts (par joueur) et les totaux de la session. Une mort du groupe sans
@@ -189,14 +325,23 @@ pub fn snapshot(now: i64) -> serde_json::Value {
 
 #[cfg(feature = "desktop")]
 #[tauri::command]
-pub fn a2d_pvp_state() -> serde_json::Value {
-    snapshot(crate::clock::now_ms())
+pub fn a2d_pvp_state(app: tauri::AppHandle) -> serde_json::Value {
+    use tauri::Manager;
+    let now = crate::clock::now_ms();
+    let mut v = snapshot(now);
+    let deaths = app
+        .try_state::<crate::app::AppState>()
+        .and_then(|st| st.data_storage.death_recaps_since(0))
+        .map(|(_, d)| d)
+        .unwrap_or_default();
+    v["recent"] = recent(now, &deaths);
+    v
 }
 
 #[cfg(feature = "desktop")]
 #[tauri::command]
 pub fn a2d_pvp_reset() {
-    reset();
+    reset_at(crate::clock::now_ms());
 }
 
 #[cfg(test)]
@@ -276,6 +421,25 @@ mod tests {
         assert_eq!(got.len(), 1);
         assert_eq!((got[0].name.as_str(), got[0].ap, got[0].how.as_str()), ("A", 900, "kill"));
         assert!(take_final(90_000).is_empty());
+    }
+
+    #[test]
+    fn a_kill_keeps_your_hits_of_that_fight_skill_by_skill() {
+        let _serial = fresh();
+        my_hit(77, 1_000, 11_010_000, 500, false); // un combat d'avant, 20 s plus tôt
+        my_hit(77, 21_000, 11_010_000, 1_000, true);
+        my_hit(77, 22_000, 11_020_000, 3_500, false);
+        my_hit(77, 25_000, 11_010_000, 2_000, false);
+        my_hit(88, 24_000, 11_010_000, 9_999, false); // un autre joueur
+        kill_of(77, "Lyrael".into(), How::Kill, 25_500);
+        let f = with(|s| s.kills.back().unwrap().fight.clone()).expect("ses coups");
+        assert_eq!((f.damage, f.hits, f.crit, f.duration_ms), (6_500, 3, 1, 4_000));
+        assert_eq!(f.skills.iter().map(|k| (k.code, k.dmg, k.hits)).collect::<Vec<_>>(), [(11_020_000, 3_500, 1), (11_010_000, 3_000, 2)]);
+        let r = recent(30_000, &[]);
+        assert_eq!(r[0]["name"], "Lyrael");
+        assert_eq!(r[0]["fight"]["damage"], 6_500);
+        kill_of(88, "Groupé".into(), How::Group, 26_000);
+        assert!(with(|s| s.kills.back().unwrap().fight.is_none()), "un kill du groupe n'a pas tes coups");
     }
 
     #[test]

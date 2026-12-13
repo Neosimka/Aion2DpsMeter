@@ -977,8 +977,8 @@ mod tests {
     fn pvp_payload_matches_the_site() {
         use crate::a2d_pvp::{How, Kill};
         let kills = vec![
-            Kill { at: 1_700_000_000_000, name: "Lyrael".into(), how: How::Kill, ap: 1240, taken: true },
-            Kill { at: 1_700_000_100_000, name: "Kael".into(), how: How::Group, ap: 300, taken: true },
+            Kill { at: 1_700_000_000_000, name: "Lyrael".into(), how: How::Kill, ap: 1240, taken: true, fight: None },
+            Kill { at: 1_700_000_100_000, name: "Kael".into(), how: How::Group, ap: 300, taken: true, fight: None },
         ];
         let json = serde_json::to_value(pvp_payload("NeoSimka", &kills)).unwrap();
         assert_eq!(json["v"], 1);
