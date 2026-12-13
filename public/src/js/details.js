@@ -1587,9 +1587,12 @@ const createDetailsUI = ({
   // monstres sur le joueur sélectionné (ou tout le groupe) : la compétence du
   // monstre, qui l'a lancée, les coups, les dégâts, leur part, le plus gros
   // coup et les critiques. Gardées par le meter depuis la 2.1.63 (receivedSkills).
-  const TAKEN_ROWS = 12;
+  const TAKEN_ROWS = 5;
+  const TAKEN_FOLD_KEY = "a2d.takenFolded";
   let takenEl = null;
   let takenAll = false;
+  // Repliée par défaut (une ligne) : dépliée, elle prend sa hauteur au graphique.
+  let takenFolded = (() => { try { return localStorage.getItem(TAKEN_FOLD_KEY) !== "0"; } catch { return true; } })();
   const showDamageTaken = (details) => {
     const section = detailsPanel?.querySelector?.(".skillsSection");
     if (!takenEl && section) {
@@ -1597,8 +1600,12 @@ const createDetailsUI = ({
       takenEl.className = "detailsSection a2dTaken";
       section.after(takenEl);
       takenEl.addEventListener("click", (e) => {
-        if (!e.target.closest("[data-taken-more]")) return;
-        takenAll = !takenAll;
+        if (e.target.closest("[data-taken-fold]")) {
+          takenFolded = !takenFolded;
+          try { localStorage.setItem(TAKEN_FOLD_KEY, takenFolded ? "1" : "0"); } catch {}
+        } else if (e.target.closest("[data-taken-more]")) {
+          takenAll = !takenAll;
+        } else return;
         showDamageTaken(lastDetails);
       });
     }
@@ -1627,10 +1634,11 @@ const createDetailsUI = ({
       : ids.length === detailsActors.size ? "tout le groupe" : `${ids.length} joueurs`;
     const shown = takenAll ? list : list.slice(0, TAKEN_ROWS);
     const name = (r) => i18n?.getSkillName?.(r.code, "") || `Attaque ${r.code}`;
-    const src = (r) => (r.mob ? i18n?.getNpcName?.(r.mob, "") : "") || "";
+    // Un monstre sans nom traduit (« ??? ») : pas de nom plutôt que des points d'interrogation.
+    const src = (r) => { const n = (r.mob ? i18n?.getNpcName?.(r.mob, "") : "") || ""; return /^\?+$/.test(n.trim()) ? "" : n; };
     const rows = shown.map((r) => {
       const pct = (r.dmg / total) * 100;
-      return `<div class="a2dTakenRow" style="--pct:${pct.toFixed(1)}%">
+      return `<div class="a2dTakenRow" style="--pct:${pct.toFixed(1)}%" title="${escHtml([name(r), src(r)].filter(Boolean).join(" · "))}">
         <span class="a2dTakenName"><b>${escHtml(name(r))}</b>${src(r) ? `<small>${escHtml(src(r))}</small>` : ""}</span>
         <span>${formatCount(r.hits)}</span>
         <span class="a2dTakenDmg">${formatDamageCompact(r.dmg)}</span>
@@ -1640,9 +1648,12 @@ const createDetailsUI = ({
     }).join("");
     const more = list.length > TAKEN_ROWS
       ? `<button type="button" class="a2dTakenMore" data-taken-more>${takenAll ? "Moins" : `+${list.length - TAKEN_ROWS} autres attaques`}</button>` : "";
-    takenEl.innerHTML = `<div class="a2dTakenHead"><b>Dégâts subis</b><small>${escHtml(who)} · ${formatDamageCompact(total)} en ${formatCount(list.reduce((n, r) => n + r.hits, 0))} coups</small></div>
+    takenEl.classList.toggle("isFolded", takenFolded);
+    takenEl.classList.toggle("isAll", takenAll);
+    const head = `<button type="button" class="a2dTakenHead" data-taken-fold title="${takenFolded ? "Déplier" : "Replier"}"><span class="a2dTakenCaret">${takenFolded ? "▸" : "▾"}</span><b>Dégâts subis</b><small>${escHtml(who)} · ${formatDamageCompact(total)} en ${formatCount(list.reduce((n, r) => n + r.hits, 0))} coups · ${list.length} attaque${list.length > 1 ? "s" : ""}</small></button>`;
+    takenEl.innerHTML = takenFolded ? head : `${head}
       <div class="a2dTakenRow a2dTakenCols"><span>Attaque</span><span>Coups</span><span>Dégâts</span><span>Part</span><span>Plus gros</span><span>Crit</span></div>
-      ${rows}${more}`;
+      <div class="a2dTakenList">${rows}</div>${more}`;
   };
   const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

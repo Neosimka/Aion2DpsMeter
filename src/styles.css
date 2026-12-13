@@ -12334,3 +12334,26 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
   .detailsPanel .a2dTakenRow { grid-template-columns: minmax(90px, 1fr) 40px 60px 50px; }
   .detailsPanel .a2dTakenRow > span:nth-child(5), .detailsPanel .a2dTakenRow > span:nth-child(6) { display: none; }
 }
+
+/* Dégâts subis compacte (2.1.66) : une ligne par attaque, le monstre à côté du
+   nom, 5 attaques puis défilement, repliable par son titre. Elle ne prend plus
+   la place du graphique de la chronologie. */
+.detailsPanel .a2dTaken { padding: 4px 10px 6px; }
+:root[data-theme^="a2d-"] .detailsPanel .a2dTaken { margin: 4px 8px; }
+.detailsPanel .a2dTakenHead {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 0 0 3px; padding: 2px 0;
+  background: none; border: 0; font: inherit; color: inherit; cursor: pointer; text-align: left;
+}
+.detailsPanel .a2dTaken.isFolded .a2dTakenHead { margin: 0; }
+.detailsPanel .a2dTakenCaret { width: 10px; color: rgba(255, 154, 138, 0.8); font-size: 0.8em; }
+.detailsPanel .a2dTakenRow { padding: 2px 6px; font-size: 0.8em; }
+.detailsPanel .a2dTakenRow + .a2dTakenRow { margin-top: 1px; }
+.detailsPanel .a2dTakenName { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; overflow: hidden; }
+.detailsPanel .a2dTakenName b { flex: 0 1 auto; min-width: 0; }
+.detailsPanel .a2dTakenName small { flex: 0 1 auto; min-width: 0; font-size: 0.86em; }
+.detailsPanel .a2dTakenCols { font-size: 0.66em; padding-top: 0; padding-bottom: 1px; }
+.detailsPanel .a2dTaken.isAll .a2dTakenList { max-height: 190px; overflow-y: auto; scrollbar-width: thin; }
+.detailsPanel .a2dTakenMore { margin-top: 3px; }
+.detailsPanel .a2dTakenHead b { white-space: nowrap; flex: 0 0 auto; }
+.detailsPanel .a2dTakenHead small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detailsPanel .a2dTaken.isFolded { padding-top: 3px; padding-bottom: 3px; }
