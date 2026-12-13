@@ -111,7 +111,7 @@
     if (fresh && fresh.until > Date.now() && fresh.key === recKey(rec)) {
       const gain = fresh.before > 0 ? Math.round((fresh.after / fresh.before - 1) * 100) : 0;
       html += `<span class="a2dRecBest a2dRecNew">🏆 <b>Nouveau record !</b> ${fmtDps(fresh.after)}${gain > 0 ? ` <i class="a2dRecDiff isUp">+${gain} %</i>` : ""}</span>`;
-      if (fastest) html += `<span class="a2dRecFast">⏱ <small class="a2dRecLbl">meilleur kill </small><b>${fmtTime(fastest)}</b></span>`;
+      // Seul sur la ligne : à côté du meilleur kill, il ne tenait pas dans la largeur du meter.
       e.innerHTML = html;
       e.hidden = false;
       e.title = `Ancien record : ${fmtDps(fresh.before)}\nTous tes records : La Chevrerie › Ma fiche › Mes records`;
