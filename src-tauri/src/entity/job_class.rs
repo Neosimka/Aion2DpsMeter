@@ -58,6 +58,10 @@ impl JobClass {
             25..=28 => Some(JobClass::Sorcerer),
             29..=32 => Some(JobClass::Cleric),
             33..=36 => Some(JobClass::Chanter),
+            // Aion2DpsMeter : le Pugiliste (Brawler, Saison 2 Global le 16/12).
+            // Supposé dans le bloc suivant, comme les huit autres : à confirmer
+            // sur une capture d'un groupe avec un Pugiliste.
+            37..=40 => Some(JobClass::Fighter),
             _ => None,
         }
     }

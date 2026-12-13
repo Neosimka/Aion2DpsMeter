@@ -19,7 +19,7 @@
   // Le meter garde les classes sous leur nom coréen (검성…) : en français à l'affichage.
   const CLASS_FR = { "검성": "Gladiateur", "수호성": "Templier", "궁성": "Rôdeur", "살성": "Assassin", "마도성": "Sorcier", "치유성": "Clerc", "정령성": "Spiritualiste", "호법성": "Aède", "권성": "Pugiliste",
     GLADIATOR: "Gladiateur", TEMPLAR: "Templier", RANGER: "Rôdeur", ASSASSIN: "Assassin", SORCERER: "Sorcier", CLERIC: "Clerc", SPIRITMASTER: "Spiritualiste", ELEMENTALIST: "Spiritualiste", CHANTER: "Aède", FIGHTER: "Pugiliste" };
-  const CLASS_BY_ID = { 11: "Gladiateur", 12: "Templier", 13: "Assassin", 14: "Rôdeur", 15: "Sorcier", 16: "Spiritualiste", 17: "Clerc", 18: "Aède" };
+  const CLASS_BY_ID = { 11: "Gladiateur", 12: "Templier", 13: "Assassin", 14: "Rôdeur", 15: "Sorcier", 16: "Spiritualiste", 17: "Clerc", 18: "Aède", 19: "Pugiliste" };
   const classFr = (j) => { const k = String(j ?? "").trim(); return CLASS_FR[k] || CLASS_FR[k.toUpperCase()] || (/[\u3131-\uD79D]/.test(k) ? "Classe inconnue" : k); };
   const CLASS_COLOR = { Gladiateur: "#e0614f", Templier: "#7fa6e8", Assassin: "#b99be6", "Rôdeur": "#46c29b", Sorcier: "#e3bd62", Spiritualiste: "#d98be0", Clerc: "#f3e6c0", "Aède": "#7fd0e8", Pugiliste: "#f0a13c" };
 
@@ -678,8 +678,8 @@
   function pageFiche(now) {
     const name = myName();
     if (!name) return page("", "Ma fiche", "Ta progression et ton équipement, lus sur le site de la légion.", noChar);
-    const seg = `<div class="seg">${[["prog", "Progression"], ["gear", "Équipement"]].map(([k, n]) => `<button type="button" data-fiche="${k}" class="${state.ficheTab === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
-    const body = state.ficheTab === "gear" ? gearHtml(name) : progHtml(name, now);
+    const seg = `<div class="seg">${[["prog", "Progression"], ["rec", "Mes records"], ["gear", "Équipement"]].map(([k, n]) => `<button type="button" data-fiche="${k}" class="${state.ficheTab === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
+    const body = state.ficheTab === "gear" ? gearHtml(name) : state.ficheTab === "rec" ? recordsHtml(name, now) : progHtml(name, now);
     return page("", `La fiche de ${esc(name)}`, "Lue sur le site de la légion : relevés de chaque nuit, combats envoyés par le meter, armurerie officielle.", `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center">${seg}<span class="grow"></span><button type="button" class="btn sm" data-url="${SITE}#joueur/${encodeURIComponent(name)}">Ouvrir sur le site</button></div>${body}`);
   }
   const loadingBox = (r, what) => `<div class="card"><div class="empty">${r?.error ? `<b>${esc(what)} indisponible</b>${esc(r.error)}` : `Lecture ${esc(what)}…`}</div></div>`;
@@ -703,6 +703,51 @@
     return `${tiles}<div class="chron"><h3>${T.curve}</h3>${lineChart(h)}</div>
       <section class="ledger"><header><h3>${T.boss}</h3><small>${T.place}</small></header>${bosses || `<div class="lrow"><span class="nm"><b>Pas encore de kill envoyé au site</b><small>Les combats de boss partent tout seuls au site quand le partage est activé.</small></span></div>`}</section>`;
   }
+  // ---------- Ma fiche › Mes records : tes records personnels, gardés sur ce PC ----------
+  // Ceux du meter (get_personal_bests, personal_bests.json) : boss de donjon,
+  // par personnage, sans passer par le site. « nouveau » : battu ces 7 derniers jours.
+  const REC_NEW_MS = 7 * 24 * 3600 * 1000;
+  let bestsLoading = false, dungeonNames = null;
+  function readBests(force = false) {
+    if (bestsLoading || (!force && state.bests && Date.now() - state.bestsAt < 60_000)) return;
+    bestsLoading = true;
+    invoke("get_personal_bests")
+      .then((list) => { state.bests = Array.isArray(list) ? list : []; })
+      .catch(() => { state.bests = state.bests || []; })
+      .finally(() => { state.bestsAt = Date.now(); bestsLoading = false; render(); });
+    if (!dungeonNames) {
+      dungeonNames = {};
+      // Pas de noms de donjon en français dans les données du jeu : l'anglais, comme le meter.
+      fetch("./i18n/dungeons/en.json").then((r) => r.json()).then((d) => { dungeonNames = d || {}; render(); }).catch(() => {});
+    }
+  }
+  const DIFF_FR = { normal: "Normal", hard: "Difficile", exploration: "Exploration", conquest: "Conquête", ordeal: "Épreuve" };
+  function recordsHtml(name, now) {
+    readBests();
+    if (!state.bests) return loadingBox(null, "de tes records");
+    const me = name.toLowerCase();
+    const mine = state.bests.filter((e) => String(e.character || "").toLowerCase() === me && (e.myDps || e.fastest));
+    if (!mine.length) return `<div class="card"><div class="empty"><b>Pas encore de record</b>Tue un boss de donjon avec le meter ouvert : ton meilleur DPS et ton kill le plus rapide s'inscrivent ici.</div></div>`;
+    const last = (e) => Math.max(e.myDps?.atMs || 0, e.fastest?.atMs || 0);
+    mine.sort((a, b) => last(b) - last(a));
+    const fresh = mine.filter((e) => now - last(e) < REC_NEW_MS).length;
+    const rows = mine.slice(0, 40).map((e) => {
+      const dn = dungeonNames?.[String(e.dungeonId)];
+      const where = [dn?.name, DIFF_FR[dn?.difficulty] || "", e.dungeonTier ? `niveau ${e.dungeonTier}` : ""].filter(Boolean).join(" · ");
+      const isNew = now - last(e) < REC_NEW_MS;
+      const fightId = e.myDps?.fightId || e.fastest?.fightId || "";
+      return `<div class="lrow bossRow" style="grid-template-columns:minmax(0,1.4fr) 130px 110px 130px" ${fightId ? `data-open-fight="${esc(fightId)}" title="Ouvrir le combat du record"` : ""}>
+        <span class="nm"><b>${esc(e.bossName || "Boss")}${isNew ? ` <span class="pill gold">nouveau</span>` : ""}</b><small>${esc(where || "Donjon")}${e.raid ? " · raid" : ""} · ${when(last(e), now)}</small></span>
+        <span class="v">${e.myDps ? `${short(e.myDps.value)}/s` : "—"}<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">ton DPS${e.myDps?.job ? ` · ${esc(classFr(e.myDps.job))}` : ""}</small></span>
+        <span class="v">${e.fastest ? dur(e.fastest.value) : "—"}<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">kill le + rapide</small></span>
+        <span class="v">${e.partyDps ? `${short(e.partyDps.value)}/s` : "—"}<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">DPS du groupe</small></span></div>`;
+    }).join("");
+    return `<div class="stats4">
+      <div class="stat"><span class="lbl">Boss avec un record</span><b>${mine.length}</b><small>sur ce PC</small></div>
+      <div class="stat"><span class="lbl">Records de la semaine</span><b style="color:${fresh ? "var(--gold)" : "var(--tx)"}">${fresh}</b><small>battus ces 7 jours</small></div></div>
+      <section class="ledger"><header><h3>Tes records</h3><small>du plus récent au plus ancien · clique pour ouvrir le combat</small></header>${rows}</section>`;
+  }
+
   const LETTER_COL = { S: "var(--gold)", A: "var(--teal)", B: "#8fcf6a", C: "#e0a24f", D: "var(--red)" };
   function gearHtml(name) {
     const r = siteGet("gear", name);
