@@ -342,3 +342,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .fnear b { font-weight: 600; font-size: 13px; } .fnear small { color: var(--sub); font-size: 11.5px; } .fnear .d { display: block; }
 .fnear .bar { height: 4px; margin-top: 4px; }
 .fzones { margin-top: 12px; } .fzones summary { cursor: pointer; color: var(--gold); font-size: 13px; margin-bottom: 10px; }
+
+/* Favoris : les cloches allumées dans le meter (a2dHub.js). */
+.favStar { color: var(--gold); margin-right: 6px; font-weight: 700; }
+.vtl .ev.fav::before { background: var(--gold); }
+.vtl .ev.fav.live::before { background: var(--teal); border-color: var(--teal); }
+.favCard .row .ic .favStar { margin-right: 0; }

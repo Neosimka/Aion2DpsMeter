@@ -143,7 +143,25 @@
       .sort((a, b) => a.next.start - b.next.start)
       .filter(({ ev }) => { const k = ev.id.replace(/-(elyos|asmodian)$/, ""); if (seen.has(k)) return false; seen.add(k); return true; });
   }
-  const evIcon = (ev) => ({ boss: "☠" }[ev.kind] || (/rift|faille/i.test(ev.id) ? "◎" : /invasion/i.test(ev.id) ? "⚡" : /festival/i.test(ev.id) ? "☆" : /siege|artifact/i.test(ev.id) ? "⛫" : "◷"));
+  // ---------- favoris : les cloches de l'onglet Événements du meter ----------
+  // a2dEvents.js les garde dans « a2d.alerts » : « ev:<événement> » et « boss:<id> ».
+  // Même stockage que le meter : une cloche allumée là-bas apparaît ici.
+  const FAV_KEY = "a2d.alerts";
+  const favs = () => { try { return new Set(JSON.parse(store.get(FAV_KEY) || "[]")); } catch { return new Set(); } };
+  const isFavEv = (f, ev) => f.has(`ev:${ev.id.replace(/-(elyos|asmodian)$/, "")}`);
+  const STAR = `<span class="favStar" title="Favori : cloche allumée dans le meter">★</span>`;
+  let feedLoading = false;
+  // Les boss de terrain favoris ont besoin des timers du serveur : relus toutes les 60 s.
+  function favBosses(f, now) {
+    if (![...f].some((k) => k.startsWith("boss:"))) return [];
+    if (!feedLoading && serverId() && (!state.feed || state.feed.server !== serverId() || now - (state.feed.at || 0) > 60_000)) {
+      feedLoading = true;
+      readFeed().finally(() => { feedLoading = false; render(); });
+    }
+    return fieldBosses(now).filter((b) => f.has(`boss:${b.id}`));
+  }
+  const bossWhen = (b, now) => (b.group === "up" ? (b.hp != null ? `${Math.round(b.hp)} % PV` : "en vie") : b.group === "window" ? "prévu maintenant" : b.next ? span(b.next - now) : "timer inconnu");
+  const evIcon = (ev) => ({ boss: "☠" }[ev.kind] || (/rift|faille/i.test(ev.id) ? "◎" : /invasion/i.test(ev.id) ? "⚡" : /festival/i.test(ev.id) ? "✿" : /siege|artifact/i.test(ev.id) ? "⛫" : "◷"));
 
   // ---------- compteurs du personnage ----------
   // [id, icône, nom, plafond, portée] : entrées restantes [disponibles, bonus].
@@ -389,10 +407,19 @@
       <span class="v">${esc(x.val)}</span></div>`;
   function horloge(now, n = 6) {
     const d = nextDaily(now), w = nextWeekly(now);
-    const evs = upcoming(now).slice(0, n).map(({ ev, next }) => {
+    const f = favs();
+    const all = upcoming(now);
+    const favEvs = all.filter(({ ev }) => isFavEv(f, ev));
+    const fb = favBosses(f, now);
+    const evRow = ({ ev, next }, fav) => {
       const live = next.start <= now;
-      return `<div class="ev${live ? " live" : ""}"><span><b>${esc(text(ev.name) || ev.id)}</b><small>${live ? "en cours" : hhmm(next.start)}</small></span><span class="t">${live ? span(next.end - now) : span(next.start - now)}</span></div>`;
-    }).join("");
+      return `<div class="ev${live ? " live" : ""}${fav ? " fav" : ""}"><span><b>${fav ? STAR : ""}${esc(text(ev.name) || ev.id)}</b><small>${live ? "en cours" : hhmm(next.start)}</small></span><span class="t">${live ? span(next.end - now) : span(next.start - now)}</span></div>`;
+    };
+    const bossRow = (b) => `<div class="ev fav${b.group === "up" ? " live" : ""}"><span><b>${STAR}${esc(b.name)}</b><small>${esc(b.where)}${b.next && b.group === "upcoming" ? ` · ${hhmm(b.next)}` : ""}</small></span><span class="t">${bossWhen(b, now)}</span></div>`;
+    // Tes favoris d'abord (tous), puis les prochains autres, au moins trois.
+    const favHtml = favEvs.map((x) => evRow(x, true)).join("") + fb.map(bossRow).join("");
+    const nFav = favEvs.length + fb.length;
+    const evs = favHtml + all.filter(({ ev }) => !isFavEv(f, ev)).slice(0, Math.max(3, n - nFav)).map((x) => evRow(x, false)).join("");
     return `<div class="clock"><h3>L'horloge <a data-go="minuteurs">tout voir</a></h3>
       <div class="resets2"><div><small>Nouveau jour</small><b>${left(d - now)}</b></div><div><small>Nouvelle semaine</small><b>${left(w - now)}</b></div></div>
       <div class="vtl">${evs || `<span class="note">Horaires indisponibles.</span>`}</div></div>`;
@@ -472,7 +499,10 @@
     const H = 24 * 3600_000;
     const pos = (t) => `${Math.max(0, Math.min(100, ((t - now) / H) * 100)).toFixed(2)}%`;
     const nextOf = window.A2dEvents?.nextOf;
-    const lines = tlCache && now - tlCache.at < 60_000 ? tlCache.html : all.slice(0, 10).map(({ ev }) => {
+    const f = favs();
+    const favSig = [...f].sort().join(",");
+    const byFav = [...all.filter(({ ev }) => isFavEv(f, ev)), ...all.filter(({ ev }) => !isFavEv(f, ev))];
+    const lines = tlCache && now - tlCache.at < 60_000 && tlCache.favSig === favSig ? tlCache.html : byFav.slice(0, Math.max(10, byFav.filter(({ ev }) => isFavEv(f, ev)).length)).map(({ ev }) => {
       const bars = [];
       let t = now - 3 * 3600_000;
       for (let i = 0; i < 40 && nextOf; i++) {
@@ -482,15 +512,15 @@
         if (end > now) bars.push(`<i class="${n.start <= now ? "now" : ""}" style="left:${pos(Math.max(n.start, now))};width:calc(${pos(end)} - ${pos(Math.max(n.start, now))})"></i>`);
         t = end + 1000;
       }
-      return `<div class="tlRow"><span>${evIcon(ev)} ${esc(text(ev.name) || ev.id)}</span><div class="tlTrack">${bars.join("")}<span class="tlReset" style="left:${pos(nextDaily(now))}"></span></div></div>`;
+      return `<div class="tlRow"><span>${isFavEv(f, ev) ? STAR : `${evIcon(ev)} `}${esc(text(ev.name) || ev.id)}</span><div class="tlTrack">${bars.join("")}<span class="tlReset" style="left:${pos(nextDaily(now))}"></span></div></div>`;
     }).join("");
-    if (!tlCache || now - tlCache.at >= 60_000) tlCache = { at: now, html: lines };
+    if (!tlCache || now - tlCache.at >= 60_000 || tlCache.favSig !== favSig) tlCache = { at: now, html: lines, favSig };
     const ticks = [0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h ? hhmm(now + h * 3600_000) : "maintenant"}</span>`).join("");
     const timeline = `<div class="card"><h3>Prochaines 24 heures <small>ton heure</small></h3><div class="tl"><div class="tlHead"><span></span><div>${ticks}</div></div>${lines}<div class="note" style="margin-top:8px">▮ en cours · ▮ à venir · ┆ réinitialisation quotidienne</div></div></div>`;
     const evList = `<div class="card"><h3>Événements <small>en cours d'abord</small></h3><div class="rows">${all.map(({ ev, next }) => {
       const l = next.start <= now;
       const where = (ev.where || []).map(text).filter(Boolean).join(", ");
-      return `<div class="row ${l ? "live" : next.start - now < 15 * 60000 ? "soon" : ""}"><span class="ic">${evIcon(ev)}</span><span class="who"><b>${esc(text(ev.name) || ev.id)}</b><small>${esc(where)}</small></span><span class="end">${l ? `en direct · ${span(next.end - now)}` : span(next.start - now)}<small>${when(next.start, now)}</small></span></div>`;
+      return `<div class="row ${l ? "live" : next.start - now < 15 * 60000 ? "soon" : ""}"><span class="ic">${isFavEv(f, ev) ? STAR : evIcon(ev)}</span><span class="who"><b>${esc(text(ev.name) || ev.id)}</b><small>${esc(where)}</small></span><span class="end">${l ? `en direct · ${span(next.end - now)}` : span(next.start - now)}<small>${when(next.start, now)}</small></span></div>`;
     }).join("")}</div></div>`;
     const heads = { up: "Présents maintenant", window: "Réapparition imminente", upcoming: "Reviennent" };
     let bossHtml = "", last = "";
@@ -498,12 +528,20 @@
       if (b.group === "unknown") continue;
       if (b.group !== last) { last = b.group; bossHtml += `<div class="subHead ${b.group === "up" ? "" : "gold"}" style="padding:0 14px;${b.group === "up" ? "color:var(--teal)" : ""}">${heads[b.group]}</div>`; }
       const endTxt = b.group === "up" ? (b.hp != null ? `${Math.round(b.hp)} % PV` : "en vie") : b.group === "window" ? "prévu maintenant" : span(b.next - now);
-      bossHtml += `<div class="row ${b.group === "up" ? "live" : b.group === "window" ? "soon" : ""}"><span class="ic">☠</span><span class="who"><b>${esc(b.name)}</b><small>${esc(b.where)}</small></span><span class="end">${endTxt}${b.next && b.group !== "up" ? `<small>${hhmm(b.next)}</small>` : ""}</span></div>`;
+      bossHtml += `<div class="row ${b.group === "up" ? "live" : b.group === "window" ? "soon" : ""}"><span class="ic">${f.has(`boss:${b.id}`) ? STAR : "☠"}</span><span class="who"><b>${esc(b.name)}</b><small>${esc(b.where)}</small></span><span class="end">${endTxt}${b.next && b.group !== "up" ? `<small>${hhmm(b.next)}</small>` : ""}</span></div>`;
     }
     const bosses = `<div class="card"><h3>Boss de terrain <small>${serverId() ? `serveur ${serverId()}` : "serveur inconnu"}</small></h3><div class="rows">${bossHtml || `<div class="row note">${!serverId() ? "Connecte-toi une fois : le meter saura ton serveur." : state.feed ? "Aucun timer connu pour ce serveur en ce moment." : "Lecture des timers…"}</div>`}</div></div>`;
     const nb = fb.find((b) => b.group === "upcoming");
     const sub = `${live ? `En ce moment : ${esc(text(live.ev.name))}. ` : ""}${up.length ? `${up.length} boss de terrain en vie. ` : ""}${nb ? `Prochain boss : ${esc(nb.name)} dans ${span(nb.next - now)}.` : ""}`;
-    return page("", "L'horloge", sub || "Événements, boss de terrain et réinitialisations, à ton heure.", `${timeline}<div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:18px"><div>${evList}</div><div>${bosses}</div></div>`);
+    const favEvs = all.filter(({ ev }) => isFavEv(f, ev));
+    const favB = favBosses(f, now);
+    const favRows = favEvs.map(({ ev, next }) => {
+      const l = next.start <= now;
+      const where = (ev.where || []).map(text).filter(Boolean).join(", ");
+      return `<div class="row ${l ? "live" : next.start - now < 15 * 60000 ? "soon" : ""}"><span class="ic">${STAR}</span><span class="who"><b>${esc(text(ev.name) || ev.id)}</b><small>${esc(where)}</small></span><span class="end">${l ? `en direct · ${span(next.end - now)}` : span(next.start - now)}<small>${when(next.start, now)}</small></span></div>`;
+    }).concat(favB.map((b) => `<div class="row ${b.group === "up" ? "live" : b.group === "window" ? "soon" : ""}"><span class="ic">${STAR}</span><span class="who"><b>${esc(b.name)}</b><small>${esc(b.where)}</small></span><span class="end">${bossWhen(b, now)}${b.next && b.group !== "up" ? `<small>${hhmm(b.next)}</small>` : ""}</span></div>`)).join("");
+    const favCard = `<div class="card favCard" style="margin-bottom:18px"><h3>Tes favoris <small>les cloches allumées dans le meter</small></h3><div class="rows">${favRows || `<div class="row note">Aucun favori pour l'instant : allume la cloche d'un événement ou d'un boss dans l'onglet Événements du meter, il apparaîtra ici et au Campement.</div>`}</div></div>`;
+    return page("", "L'horloge", sub || "Événements, boss de terrain et réinitialisations, à ton heure.", `${favCard}${timeline}<div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:18px"><div>${evList}</div><div>${bosses}</div></div>`);
   }
   function fieldBosses(now) {
     const s = side();
@@ -910,6 +948,8 @@
     if (p === "gazette") readGazette();
     render();
   }
+
+  window.addEventListener("storage", (e) => { if (e.key === FAV_KEY) { tlCache = null; render(); } });
 
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-fnpc],[data-fzoom],[data-pgenus],[data-leg-sel],[data-leg-cls],[data-leg-online],[data-leg-tab],[data-fiche],[data-rk],[data-rk-mine],[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
