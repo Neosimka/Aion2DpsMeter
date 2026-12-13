@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.66",
+      "date": "2026-12-13",
+      "notes": {
+        "fr": "**Plus de place à l'écran**\n- Nombres flottants : nouveau réglage « Largeur du cadre » (Affichage), de 40 à 100 %, pour un cadre plus étroit.\n- Détails › Dégâts subis : repliée par défaut sur une ligne ; un clic sur le titre la déplie (mémorisé). Une ligne par attaque, 5 attaques puis la liste entière qui défile. Le graphique de la chronologie garde sa place.\n- Les monstres sans nom traduit n'affichent plus « ??? ».",
+        "en": "**Plus de place à l'écran**\n- Nombres flottants : nouveau réglage « Largeur du cadre » (Affichage), de 40 à 100 %, pour un cadre plus étroit.\n- Détails › Dégâts subis : repliée par défaut sur une ligne ; un clic sur le titre la déplie (mémorisé). Une ligne par attaque, 5 attaques puis la liste entière qui défile. Le graphique de la chronologie garde sa place.\n- Les monstres sans nom traduit n'affichent plus « ??? »."
+      }
+    },
+    {
       "version": "2.1.65",
       "date": "2026-12-13",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Saison 2 : le Pugiliste, et tes records**\n- Détails : pour un Pugiliste, la part de ses dégâts en forme normale et en Rampage.\n- Les compétences pas encore traduites par le jeu (« ??? ») prennent leur nom anglais.\n- La Chevrerie › Ma fiche › Mes records : ton meilleur DPS, ton kill le plus rapide et le DPS du groupe, boss par boss.\n- Sous la barre de PV : « Nouveau record ! » quand tu viens de battre le tien.\n- Toutes les nouveautés d'A2Tools jusqu'à la 2.1.23 : Damage Numbers, éditeur de disposition, plafond hebdo des Points Abyssaux, percentile de chaque joueur, remise à zéro du mannequin.",
         "en": "**Saison 2 : le Pugiliste, et tes records**\n- Détails : pour un Pugiliste, la part de ses dégâts en forme normale et en Rampage.\n- Les compétences pas encore traduites par le jeu (« ??? ») prennent leur nom anglais.\n- La Chevrerie › Ma fiche › Mes records : ton meilleur DPS, ton kill le plus rapide et le DPS du groupe, boss par boss.\n- Sous la barre de PV : « Nouveau record ! » quand tu viens de battre le tien.\n- Toutes les nouveautés d'A2Tools jusqu'à la 2.1.23 : Damage Numbers, éditeur de disposition, plafond hebdo des Points Abyssaux, percentile de chaque joueur, remise à zéro du mannequin."
-      }
-    },
-    {
-      "version": "2.1.60",
-      "date": "2026-12-10",
-      "notes": {
-        "fr": "**Ménagerie : la carte de farm**\n- L'image de la zone avec les points d'apparition des monstres qui donnent les âmes qui te manquent, colorés par famille.\n- À droite, les familiers les plus proches du niveau suivant ; un clic zoome sur les points de son monstre.\n- Verteron, Altgard et Reshanta inférieur. Carte et points : A2Tools-Plugins (taengu), d'après aion2timers.com.",
-        "en": "**Ménagerie : la carte de farm**\n- L'image de la zone avec les points d'apparition des monstres qui donnent les âmes qui te manquent, colorés par famille.\n- À droite, les familiers les plus proches du niveau suivant ; un clic zoome sur les points de son monstre.\n- Verteron, Altgard et Reshanta inférieur. Carte et points : A2Tools-Plugins (taengu), d'après aion2timers.com."
       }
     }
   ]
