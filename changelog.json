@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.63",
+      "date": "2026-12-13",
+      "notes": {
+        "fr": "**Détails : les dégâts subis, attaque par attaque**\n- Sous les compétences, la section « Dégâts subis » : chaque attaque de monstre reçue, le monstre qui l'a lancée, les coups, les dégâts, leur part, le plus gros coup et les critiques.\n- Pour le joueur sélectionné, ou tout le groupe.\n- Gardé avec chaque combat : visible aussi dans l'historique (combats de cette version et après).",
+        "en": "**Détails : les dégâts subis, attaque par attaque**\n- Sous les compétences, la section « Dégâts subis » : chaque attaque de monstre reçue, le monstre qui l'a lancée, les coups, les dégâts, leur part, le plus gros coup et les critiques.\n- Pour le joueur sélectionné, ou tout le groupe.\n- Gardé avec chaque combat : visible aussi dans l'historique (combats de cette version et après)."
+      }
+    },
+    {
       "version": "2.1.62",
       "date": "2026-12-13",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Chroniques**\n- Le détail du groupe affiche les vrais pseudos au lieu de « Pt**e » : ceux retrouvés à la fin du combat, dans ton groupe ou dans la liste de la légion.",
         "en": "**Chroniques**\n- Le détail du groupe affiche les vrais pseudos au lieu de « Pt**e » : ceux retrouvés à la fin du combat, dans ton groupe ou dans la liste de la légion."
-      }
-    },
-    {
-      "version": "2.1.57",
-      "date": "2026-12-09",
-      "notes": {
-        "fr": "**Légion**\n- Qui a le meter lancé en ce moment (point vert), le dernier kill de chacun, ses kills de la semaine, son meilleur DPS et sa note d'équipement.\n- Trier par puissance, équipement, DPS, dernier kill ou kills ; filtrer par classe, par grade ou « en ligne seulement ».\n- Un clic sur un membre ouvre sa fiche : progression, boss et équipement.\n- Le meter signale qu'il est lancé toutes les 2 minutes, seulement si le partage avec la légion est activé.",
-        "en": "**Légion**\n- Qui a le meter lancé en ce moment (point vert), le dernier kill de chacun, ses kills de la semaine, son meilleur DPS et sa note d'équipement.\n- Trier par puissance, équipement, DPS, dernier kill ou kills ; filtrer par classe, par grade ou « en ligne seulement ».\n- Un clic sur un membre ouvre sa fiche : progression, boss et équipement.\n- Le meter signale qu'il est lancé toutes les 2 minutes, seulement si le partage avec la légion est activé."
       }
     }
   ]
