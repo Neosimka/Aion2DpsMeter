@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.64",
+      "date": "2026-12-13",
+      "notes": {
+        "fr": "**Vue PvP : le détail de chaque combat**\n- « Derniers combats » sous tes kills : un clic déplie le détail.\n- Kill ou assist : tes dégâts sur le joueur, la durée, le DPS, les critiques et chaque compétence.\n- Tué par un joueur : ses dégâts sur toi, son profil (classe, niveau, puissance, légion), ses compétences et ses aides.\n- Le nombre de morts dans l'en-tête.",
+        "en": "**Vue PvP : le détail de chaque combat**\n- « Derniers combats » sous tes kills : un clic déplie le détail.\n- Kill ou assist : tes dégâts sur le joueur, la durée, le DPS, les critiques et chaque compétence.\n- Tué par un joueur : ses dégâts sur toi, son profil (classe, niveau, puissance, légion), ses compétences et ses aides.\n- Le nombre de morts dans l'en-tête."
+      }
+    },
+    {
       "version": "2.1.63",
       "date": "2026-12-13",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Fenêtre La Chevrerie**\n- La **Routine** est maintenant sur le **Campement** : ce qui déborde, chaque jour, chaque semaine et les réserves sur une seule page.\n- **Classement** : tous les boss, rangés par donjon et difficulté (Ludra, Ketu, Réacteur… et les boss de terrain).\n- **Ménagerie** : la carte de farm, zone par zone, avec les monstres qui donnent les âmes qui te manquent, leurs points d'apparition et le téléporteur, sur la carte où tu te trouves.",
         "en": "**Fenêtre La Chevrerie**\n- La **Routine** est maintenant sur le **Campement** : ce qui déborde, chaque jour, chaque semaine et les réserves sur une seule page.\n- **Classement** : tous les boss, rangés par donjon et difficulté (Ludra, Ketu, Réacteur… et les boss de terrain).\n- **Ménagerie** : la carte de farm, zone par zone, avec les monstres qui donnent les âmes qui te manquent, leurs points d'apparition et le téléporteur, sur la carte où tu te trouves."
-      }
-    },
-    {
-      "version": "2.1.58",
-      "date": "2026-12-09",
-      "notes": {
-        "fr": "**Chroniques**\n- Le détail du groupe affiche les vrais pseudos au lieu de « Pt**e » : ceux retrouvés à la fin du combat, dans ton groupe ou dans la liste de la légion.",
-        "en": "**Chroniques**\n- Le détail du groupe affiche les vrais pseudos au lieu de « Pt**e » : ceux retrouvés à la fin du combat, dans ton groupe ou dans la liste de la légion."
       }
     }
   ]
