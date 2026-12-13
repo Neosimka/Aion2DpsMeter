@@ -22,6 +22,51 @@ pub struct ReceivedHits {
     pub iron_wall: i32,
 }
 
+/// Aion2DpsMeter : une attaque reçue par un joueur, dans un combat — la
+/// compétence d'un monstre (`code`, 7 chiffres) et le monstre qui l'a lancée
+/// (`mob`, son code de PNJ, 0 inconnu) : dégâts, coups, plus gros coup, critiques.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReceivedSkill {
+    pub code: i32,
+    #[serde(default)]
+    pub mob: i32,
+    pub dmg: i64,
+    pub hits: i32,
+    #[serde(default)]
+    pub max: i64,
+    #[serde(default)]
+    pub crit: i32,
+}
+
+impl ReceivedSkill {
+    pub fn add(&mut self, other: &ReceivedSkill) {
+        self.dmg += other.dmg;
+        self.hits += other.hits;
+        self.max = self.max.max(other.max);
+        self.crit += other.crit;
+        if self.mob == 0 {
+            self.mob = other.mob;
+        }
+    }
+}
+
+/// Les attaques reçues gardées par joueur et par combat : les plus lourdes.
+pub const MAX_RECEIVED_SKILLS: usize = 40;
+
+/// Les attaques de `parts` additionnées par (compétence, monstre), les plus
+/// lourdes d'abord, au plus `MAX_RECEIVED_SKILLS`.
+pub fn merge_received<'a>(parts: impl IntoIterator<Item = &'a ReceivedSkill>) -> Vec<ReceivedSkill> {
+    let mut by: std::collections::HashMap<(i32, i32), ReceivedSkill> = std::collections::HashMap::new();
+    for r in parts {
+        by.entry((r.code, r.mob)).or_insert(ReceivedSkill { code: r.code, mob: r.mob, ..Default::default() }).add(r);
+    }
+    let mut list: Vec<ReceivedSkill> = by.into_values().collect();
+    list.sort_by(|a, b| b.dmg.cmp(&a.dmg).then(a.code.cmp(&b.code)));
+    list.truncate(MAX_RECEIVED_SKILLS);
+    list
+}
+
 impl ReceivedHits {
     /// One hit taken, by its flags.
     pub fn note(&mut self, specials: &[SpecialDamage]) {
@@ -69,6 +114,10 @@ pub struct DetailsActorSummary {
     /// counted it (2.0.76), so "none blocked" isn't claimed for them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub received: Option<ReceivedHits>,
+    /// Aion2DpsMeter : les attaques reçues, les plus lourdes d'abord (vide
+    /// dans les combats gardés avant la 2.1.63).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub received_skills: Vec<ReceivedSkill>,
     /// Roster id for this actor, or 0 when the party roster never named them
     /// (solo play, or a player who joined before the roster packet arrived).
     ///

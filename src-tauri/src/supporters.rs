@@ -433,6 +433,7 @@ mod tests {
                     damage_received: 0,
                     hits_received: 0,
                     received: None,
+                    received_skills: Vec::new(),
                     dbid,
                     server_id: 0,
                     // Deliberately wrong, so the tests show it being recomputed
