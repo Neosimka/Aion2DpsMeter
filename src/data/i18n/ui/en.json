@@ -1006,6 +1006,10 @@
         "label": "Distance",
         "tip": "How far a number travels in its life."
       },
+      "frame": {
+        "label": "Frame width",
+        "tip": "Makes the floating numbers' frame narrower. Smaller: long numbers and their labels can be cut at its edge."
+      },
       "curve": {
         "label": "Curve",
         "tip": "How far an arc bulges out."

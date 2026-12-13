@@ -72,6 +72,12 @@
   // The window's size for these options: room for the biggest number with
   // its icon, along its whole path.
   const size = () => {
+    const s = fullSize();
+    // Aion2DpsMeter : « Largeur du cadre » rétrécit la largeur (au moins 160 px).
+    const frame = Math.min(100, Math.max(40, Number(o.frame) || 100)) / 100;
+    return { width: Math.max(160, Math.ceil(s.width * frame)), height: s.height };
+  };
+  const fullSize = () => {
     const big = (o.size * o.bigCritSize) / 100;
     const text = Math.max(big * 4.4 + (o.icon ? o.size * 1.6 : 0), o.size * 0.58 * 24 + (o.name ? o.size * 4 : 0));
     const top = o.dps ? 26 : 8;

@@ -1006,6 +1006,10 @@
         "label": "Distance",
         "tip": "La distance parcourue par un chiffre pendant sa durée."
       },
+      "frame": {
+        "label": "Largeur du cadre",
+        "tip": "Rétrécit le cadre des nombres flottants. Plus petit : les longs nombres et leurs étiquettes peuvent être coupés au bord."
+      },
       "curve": {
         "label": "Courbure",
         "tip": "À quel point l’arc se bombe."

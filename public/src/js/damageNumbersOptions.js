@@ -49,6 +49,8 @@
   };
   const RANGES = {
     distance: [120, 600, 10],
+    // Aion2DpsMeter : la largeur du cadre, en % de celle qu'il faut au plus long nombre.
+    frame: [40, 100, 5],
     curve: [10, 200, 5],
     // Between the two arcs (yours and those on you), where they start.
     gap: [0, 300, 4],
@@ -80,6 +82,7 @@
     motion: "down",
     side: "right",
     distance: 280,
+    frame: 100,
     curve: 50,
     // Apart where the two arcs start: 56 px (32 before it could be set).
     gap: 56,
