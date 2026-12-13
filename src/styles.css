@@ -12148,3 +12148,41 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .a2dRecord .a2dRecNew { animation: a2dRecGlow 1.6s ease-in-out 3; }
 @keyframes a2dRecGlow { 50% { text-shadow: 0 0 8px rgba(255, 214, 110, 0.9); } }
 @media (prefers-reduced-motion: reduce) { .a2dRecord .a2dRecNew { animation: none; } }
+
+/* Aion2DpsMeter : Détails › Dégâts subis, attaque par attaque (details.js). */
+.detailsPanel .a2dTaken { display: block; flex: 0 0 auto; padding: 8px 12px 10px; }
+.detailsPanel .a2dTaken[hidden] { display: none; }
+.detailsPanel .a2dTakenHead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.detailsPanel .a2dTakenHead b { color: #ff8a7a; font-size: 0.95em; letter-spacing: 0.04em; text-transform: uppercase; }
+.detailsPanel .a2dTakenHead small { color: var(--hud-sub); font-size: 0.82em; }
+.detailsPanel .a2dTakenRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px 72px 56px 72px 48px;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-num);
+  text-align: right;
+  border-radius: 3px;
+}
+.detailsPanel .a2dTakenRow + .a2dTakenRow { margin-top: 2px; }
+.detailsPanel .a2dTakenRow:not(.a2dTakenCols)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pct);
+  background: linear-gradient(90deg, rgba(255, 90, 90, 0.26), rgba(255, 90, 90, 0.08));
+  border-radius: 3px;
+  pointer-events: none;
+}
+.detailsPanel .a2dTakenRow > span { position: relative; }
+.detailsPanel .a2dTakenCols { color: var(--hud-sub); font-size: 0.72em; letter-spacing: 0.08em; text-transform: uppercase; }
+.detailsPanel .a2dTakenName, .detailsPanel .a2dTakenCols > span:first-child { text-align: left; min-width: 0; }
+.detailsPanel .a2dTakenName b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detailsPanel .a2dTakenName small { display: block; color: var(--hud-sub); font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detailsPanel .a2dTakenDmg { font-weight: 700; }
+.detailsPanel .a2dTakenMore { margin-top: 6px; background: none; border: 0; color: var(--hud-sub); cursor: pointer; font: inherit; font-size: 0.8em; }
+.detailsPanel .a2dTakenMore:hover { color: var(--hud-num); }

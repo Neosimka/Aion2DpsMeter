@@ -444,6 +444,8 @@ pub struct ActorCombatData {
     pub hits_received: i32,
     /// How the hits taken were met (shield blocks, parries...).
     pub received: crate::entity::details_context::ReceivedHits,
+    /// Aion2DpsMeter : les coups pris, par (compétence du monstre, monstre).
+    pub received_skills: HashMap<(i32, i32), crate::entity::details_context::ReceivedSkill>,
     pub last_damage_time: i64,
     pub job: Option<JobClass>,
     /// Skills keyed by (raw_skill_code, is_dot)
@@ -459,6 +461,9 @@ impl ActorCombatData {
         self.damage_received += other.damage_received;
         self.hits_received += other.hits_received;
         self.received.add(other.received);
+        for (key, r) in other.received_skills {
+            self.received_skills.entry(key).or_default().add(&r);
+        }
         self.last_damage_time = self.last_damage_time.max(other.last_damage_time);
         self.job = self.job.or(other.job);
         for (key, skill) in other.skills {
@@ -479,6 +484,7 @@ impl ActorCombatData {
             damage_received: 0,
             hits_received: 0,
             received: Default::default(),
+            received_skills: HashMap::new(),
             last_damage_time: 0,
             job: None,
             skills: HashMap::new(),
@@ -507,6 +513,7 @@ impl TargetCombatData {
                 damage_received: actor.damage_received,
                 hits_received: actor.hits_received,
                 received: actor.received,
+                received_skills: actor.received_skills.clone(),
                 last_damage_time: actor.last_damage_time,
                 job: actor.job,
                 skills: actor.skills.iter().map(|(&key, skill)| (key, skill.clone_light())).collect(),
@@ -2702,10 +2709,19 @@ impl DataStorage {
             self.capture_incoming(&inner, &pdp, false);
             if inner.known_player_ids.contains(&resolved_target) {
                 let dmg = pdp.total_damage() as i64;
+                let mob = inner.mob_storage.get(&actor_id).copied().unwrap_or(0);
                 if let Some(actor_data) = fight_of(&mut inner, resolved_target, Some(actor_id)) {
                     actor_data.damage_received += dmg;
                     actor_data.hits_received += 1;
                     actor_data.received.note(pdp.specials());
+                    // Aion2DpsMeter : le détail par attaque, pour Détails › Dégâts subis.
+                    let r = actor_data.received_skills.entry((skill_code, mob)).or_insert(
+                        crate::entity::details_context::ReceivedSkill { code: skill_code, mob, ..Default::default() },
+                    );
+                    r.dmg += dmg;
+                    r.hits += 1;
+                    r.max = r.max.max(dmg);
+                    r.crit += i32::from(pdp.is_crit());
                     self.damage_generation.fetch_add(1, Ordering::Relaxed);
                 }
             }
@@ -6222,6 +6238,25 @@ mod tests {
         let snapshot = s.get_combat_snapshot_light();
         assert_eq!(snapshot[&830].actors[&200].party_heal, 400);
         assert_eq!(snapshot.values().map(|t| t.actors[&200].party_heal).sum::<i64>(), 400);
+    }
+
+    /// Aion2DpsMeter : Détails › Dégâts subis, attaque par attaque.
+    #[test]
+    fn damage_taken_is_kept_per_attack_and_per_mob() {
+        let s = DataStorage::new();
+        s.append_mob(810, 2_350_709);
+        s.append_damage(hit(100, 810, 1_000, 500, false));
+        s.append_damage(with_skill(hit(810, 100, 2_000, 300, false), 1_200_001));
+        s.append_damage(with_skill(hit(810, 100, 2_100, 900, false), 1_200_001));
+        s.append_damage(with_skill(hit(810, 100, 2_200, 50, true), 1_200_002));
+        let snapshot = s.get_combat_snapshot_light();
+        let me = &snapshot[&810].actors[&100];
+        let big = me.received_skills[&(1_200_001, 2_350_709)];
+        assert_eq!((big.dmg, big.hits, big.max, big.mob), (1_200, 2, 900, 2_350_709));
+        assert_eq!(me.received_skills[&(1_200_002, 2_350_709)].dmg, 50);
+        let merged = crate::entity::details_context::merge_received(me.received_skills.values());
+        assert_eq!(merged.iter().map(|r| r.code).collect::<Vec<_>>(), [1_200_001, 1_200_002], "the heaviest first");
+        assert_eq!(merged.iter().map(|r| r.dmg).sum::<i64>(), me.damage_received, "the attacks add up to the total");
     }
 
     #[test]

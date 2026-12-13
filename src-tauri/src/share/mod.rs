@@ -507,6 +507,7 @@ mod tests {
             damage_received: 0,
             hits_received: 0,
             received: None,
+            received_skills: Vec::new(),
             dbid,
             server_id: (dbid >> 48) as u16,
             is_supporter: false,

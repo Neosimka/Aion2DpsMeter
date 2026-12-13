@@ -1583,6 +1583,69 @@ const createDetailsUI = ({
     clear() { try { localStorage.removeItem(UNKNOWN_KEY); } catch {} },
   };
 
+  // Aion2DpsMeter : Dégâts subis, attaque par attaque. Les attaques des
+  // monstres sur le joueur sélectionné (ou tout le groupe) : la compétence du
+  // monstre, qui l'a lancée, les coups, les dégâts, leur part, le plus gros
+  // coup et les critiques. Gardées par le meter depuis la 2.1.63 (receivedSkills).
+  const TAKEN_ROWS = 12;
+  let takenEl = null;
+  let takenAll = false;
+  const showDamageTaken = (details) => {
+    const section = detailsPanel?.querySelector?.(".skillsSection");
+    if (!takenEl && section) {
+      takenEl = document.createElement("div");
+      takenEl.className = "detailsSection a2dTaken";
+      section.after(takenEl);
+      takenEl.addEventListener("click", (e) => {
+        if (!e.target.closest("[data-taken-more]")) return;
+        takenAll = !takenAll;
+        showDamageTaken(lastDetails);
+      });
+    }
+    if (!takenEl) return;
+    const ids = details !== lastUnfilteredDetails && Array.isArray(selectedAttackerIds) && selectedAttackerIds.length
+      ? selectedAttackerIds.map(Number)
+      : [...detailsActors.keys()];
+    const merged = new Map();
+    for (const id of ids) {
+      for (const r of detailsActors.get(Number(id))?.receivedSkills || []) {
+        const key = `${r.code}:${r.mob || 0}`;
+        const m = merged.get(key) || { code: r.code, mob: r.mob || 0, dmg: 0, hits: 0, max: 0, crit: 0 };
+        m.dmg += Number(r.dmg) || 0;
+        m.hits += Number(r.hits) || 0;
+        m.max = Math.max(m.max, Number(r.max) || 0);
+        m.crit += Number(r.crit) || 0;
+        merged.set(key, m);
+      }
+    }
+    const list = [...merged.values()].sort((a, b) => b.dmg - a.dmg);
+    const total = list.reduce((n, r) => n + r.dmg, 0);
+    takenEl.hidden = detailsMode === "heal" || !(total > 0);
+    if (takenEl.hidden) return;
+    const who = ids.length === 1
+      ? String(detailsActors.get(Number(ids[0]))?.nickname || "")
+      : ids.length === detailsActors.size ? "tout le groupe" : `${ids.length} joueurs`;
+    const shown = takenAll ? list : list.slice(0, TAKEN_ROWS);
+    const name = (r) => i18n?.getSkillName?.(r.code, "") || `Attaque ${r.code}`;
+    const src = (r) => (r.mob ? i18n?.getNpcName?.(r.mob, "") : "") || "";
+    const rows = shown.map((r) => {
+      const pct = (r.dmg / total) * 100;
+      return `<div class="a2dTakenRow" style="--pct:${pct.toFixed(1)}%">
+        <span class="a2dTakenName"><b>${escHtml(name(r))}</b>${src(r) ? `<small>${escHtml(src(r))}</small>` : ""}</span>
+        <span>${formatCount(r.hits)}</span>
+        <span class="a2dTakenDmg">${formatDamageCompact(r.dmg)}</span>
+        <span>${pct.toFixed(1)} %</span>
+        <span>${formatDamageCompact(r.max)}</span>
+        <span>${r.hits ? Math.round((r.crit / r.hits) * 100) : 0} %</span></div>`;
+    }).join("");
+    const more = list.length > TAKEN_ROWS
+      ? `<button type="button" class="a2dTakenMore" data-taken-more>${takenAll ? "Moins" : `+${list.length - TAKEN_ROWS} autres attaques`}</button>` : "";
+    takenEl.innerHTML = `<div class="a2dTakenHead"><b>Dégâts subis</b><small>${escHtml(who)} · ${formatDamageCompact(total)} en ${formatCount(list.reduce((n, r) => n + r.hits, 0))} coups</small></div>
+      <div class="a2dTakenRow a2dTakenCols"><span>Attaque</span><span>Coups</span><span>Dégâts</span><span>Part</span><span>Plus gros</span><span>Crit</span></div>
+      ${rows}${more}`;
+  };
+  const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
   const renderSkills = (details, { compact = false, limit = 0 } = {}) => {
     if (sectionsHeld) return;
     if (detailsMode !== "heal" && Array.isArray(details?.skills)) {
@@ -1591,6 +1654,7 @@ const createDetailsUI = ({
     } else {
       showFighterForms([]);
     }
+    showDamageTaken(details);
     const skills =
       detailsMode === "heal"
         ? (Array.isArray(details?.healSkills) ? details.healSkills : [])

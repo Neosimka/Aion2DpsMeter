@@ -1295,6 +1295,9 @@ impl DpsCalculator {
                             received.add(ad.received);
                         }
                     }
+                    let received_skills = crate::entity::details_context::merge_received(
+                        combat_data.values().filter_map(|td| td.actors.get(&id)).flat_map(|ad| ad.received_skills.values()),
+                    );
                     // Joined on the unobscured nickname: the roster is keyed by
                     // name, and `display_nick` above has already been masked for
                     // everyone but the local player.
@@ -1311,6 +1314,7 @@ impl DpsCalculator {
                         damage_received: dmg_recv,
                         hits_received: hits_recv,
                         received: Some(received),
+                        received_skills,
                         dbid: roster.map(|m| m.dbid).unwrap_or(0),
                         // The server the game's records state: yours from your
                         // self record, or unknown, never the roster's, which is
@@ -1586,6 +1590,9 @@ impl DpsCalculator {
                             received.add(ad.received);
                     }
                 }
+                let received_skills = crate::entity::details_context::merge_received(
+                    combat_data.values().filter_map(|td| td.actors.get(&id)).flat_map(|ad| ad.received_skills.values()),
+                );
                 DetailsActorSummary {
                     actor_id: id,
                     nickname: nick.clone(),
@@ -1596,6 +1603,7 @@ impl DpsCalculator {
                     damage_received: dmg_recv,
                     hits_received: hits_recv,
                         received: Some(received),
+                        received_skills,
                     // The live view is never uploaded: nothing here reads the
                     // identity a saved record keeps.
                     dbid: 0,
