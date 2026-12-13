@@ -24,6 +24,7 @@
     motion: ["Motion", "Top to bottom: numbers start at the top and fall. Bottom to top: they start low and rise. From the middle: they appear halfway, damage falling and healing rising."],
     side: ["Curve towards", "Which way an arc bulges."],
     distance: ["Distance", "How far a number travels in its life."],
+    frame: ["Frame width", "Makes the floating numbers' frame narrower. Smaller: long numbers and their labels can be cut at its edge."],
     curve: ["Curve", "How far an arc bulges out."],
     gap: ["Gap between the arcs", "How far apart your numbers and those on you start."],
     count: ["Numbers at once", "At most this many on screen. Hits that come faster wait their turn, the weakest dropped."],
@@ -91,11 +92,11 @@
   };
   // The crit font's choices: "Same" and the fonts, by the fonts' names.
   CHOICE_LABELS.critFont = { same: "Same", ...CHOICE_LABELS.font };
-  const UNITS = { distance: "px", curve: "px", gap: "px", size: "px", critSize: "%", bigCritSize: "%", bigCritTop: "%", duration: "s", opacity: "%" };
+  const UNITS = { distance: "px", frame: "%", curve: "px", gap: "px", size: "px", critSize: "%", bigCritSize: "%", bigCritTop: "%", duration: "s", opacity: "%" };
   const TABS = {
     skills: ["#yours", "dot", "heals", "hots", "potions", "#onYou", "incoming", "incomingHits", "incomingDots", "incomingHeals", "incomingHots",
       "#combine", "merge", "mergeWindow", "dotEvery", "minDamage", "minHeal", "#shown", "hiddenList"],
-    display: ["#motion", "style", "motion", "side", "distance", "curve", "gap", "count", "duration", "sticky",
+    display: ["#motion", "style", "motion", "side", "distance", "frame", "curve", "gap", "count", "duration", "sticky",
       "#onEach", "icon", "iconSide", "name", "tags", "position", "dps",
       "#format", "numbers", "decimals"],
     appearance: ["#theme", "look", "effects", "fps", "opacity",
@@ -110,6 +111,7 @@
     // Only with both sides: yours and those on you.
     gap: () => onYou(),
     distance: () => o.style !== "single",
+    frame: () => true,
     count: () => o.style !== "single",
     motion: () => o.style !== "single",
     backColor: () => o.position !== "off",

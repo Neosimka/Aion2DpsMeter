@@ -1006,6 +1006,10 @@
         "label": "Mesafe",
         "tip": "Sayının ekranda göründüğü süre boyunca katettiği mesafe."
       },
+      "frame": {
+        "label": "Frame width",
+        "tip": "Makes the floating numbers' frame narrower. Smaller: long numbers and their labels can be cut at its edge."
+      },
       "curve": {
         "label": "Kavis",
         "tip": "Yayın ne kadar kavis alacağı."
