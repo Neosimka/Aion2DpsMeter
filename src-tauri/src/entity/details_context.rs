@@ -97,6 +97,23 @@ pub struct DetailsActorSummary {
     pub gear_score: i32,
     #[serde(default)]
     pub combat_power: i64,
+    /// The parse at the fight's end (`crate::ranks`), against the pools then,
+    /// as Warcraft Logs keeps it: saved, never worked out again. None when
+    /// there was no pool for it, or for a fight saved before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parse: Option<crate::ranks::Parse>,
+    /// The same against the pools now, worked out as history opens the
+    /// fight; never saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parse_now: Option<crate::ranks::Parse>,
+    /// The parse by combat power (`ranks::CpRanks`) at the fight's end, kept
+    /// as `parse` is: none without a CP, a pool for it, or in a fight saved
+    /// before; the meter shows the overall one then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parse_cp: Option<crate::ranks::Parse>,
+    /// The same against the pools now, as `parse_now`; never saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parse_cp_now: Option<crate::ranks::Parse>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -106,11 +123,11 @@ pub struct DetailsTargetSummary {
     #[serde(default)]
     pub target_name: String,
     #[serde(default)]
-    pub max_hp: i32,
+    pub max_hp: i64,
     pub battle_time: i64,
     pub last_damage_time: i64,
-    pub total_damage: i32,
-    pub actor_damage: std::collections::HashMap<i32, i32>,
+    pub total_damage: i64,
+    pub actor_damage: std::collections::HashMap<i32, i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -193,8 +210,8 @@ pub struct DeathPoint {
 pub struct TargetDetailsResponse {
     pub target_id: i32,
     #[serde(default)]
-    pub max_hp: i32,
-    pub total_target_damage: i32,
+    pub max_hp: i64,
+    pub total_target_damage: i64,
     pub battle_time: i64,
     #[serde(default)]
     pub start_time: i64,

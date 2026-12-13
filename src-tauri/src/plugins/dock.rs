@@ -71,11 +71,17 @@ pub(super) fn open_manually(app: &tauri::AppHandle, id: &str) -> Result<(), Stri
         started.elapsed(), shown_members(app).iter().any(|member| member == id),
     ) && crate::platform::window::user_focus_unchanged(foreground);
     if !current() {
+        tracing::debug!(
+            "Dock: opening {id} given up (a newer request {}, {} ms, tab shown {}, focus unchanged {})",
+            request != MANUAL_OPEN.load(std::sync::atomic::Ordering::Relaxed), started.elapsed().as_millis(),
+            shown_members(app).iter().any(|member| member == id), crate::platform::window::user_focus_unchanged(foreground),
+        );
         return Ok(());
     }
     sync(app, Some(id));
     if let Some(window) = app.get_webview_window(LABEL) {
-        if current() && window.is_visible().unwrap_or(false)
+        tracing::debug!("Dock: opened for {id}: {}", if crate::platform::window::is_on_screen(&window) { "on screen" } else { "still not on screen" });
+        if current() && crate::platform::window::is_on_screen(&window)
             && !crate::platform::window::is_hidden_in_place(&window)
         {
             // One attempt only. No simulated keys, cursor unlocking or retry
@@ -191,7 +197,7 @@ pub fn sync(app: &tauri::AppHandle, focus: Option<&str>) {
     if let Some(id) = focus {
         let _ = app.emit_to(LABEL, "dock-focus", id);
     }
-    let up = window.is_visible().unwrap_or(false) && !crate::platform::window::is_hidden_in_place(&window);
+    let up = crate::platform::window::is_on_screen(&window) && !crate::platform::window::is_hidden_in_place(&window);
     if visible && !up {
         if super::window_game_hides(app, LABEL) {
             super::hold_for_game(&window);
@@ -222,7 +228,7 @@ fn raised() -> &'static std::sync::Mutex<std::collections::HashMap<String, Raise
 pub fn note_raised(app: &tauri::AppHandle, id: &str) {
     let dock_was_up = app
         .get_webview_window(LABEL)
-        .is_some_and(|w| w.is_visible().unwrap_or(false) && !crate::platform::window::is_hidden_in_place(&w));
+        .is_some_and(|w| crate::platform::window::is_on_screen(&w) && !crate::platform::window::is_hidden_in_place(&w));
     let tab_was_shown = shown_members(app).iter().any(|m| m == id);
     raised()
         .lock()
@@ -259,7 +265,16 @@ fn build(app: &tauri::AppHandle, visible: bool) -> Result<(), String> {
         .decorations(false)
         .always_on_top(true)
         .resizable(true)
-        .visible(visible || crate::platform::window::HIDE_AFTER_BUILD)
+        // Where a window can be built hidden (not HIDE_AFTER_BUILD: Linux),
+        // it is, and then shown as the meter shows a window on its own.
+        // Built visible, KWin on native Wayland took it for a window the
+        // player opened and gave it the focus: the game lost the keyboard at
+        // every start with a plugin docked and showing (2026-11-21, the VM:
+        // the dock active, the game's window losing focus as the meter
+        // started). This is the passive start: a player opening the dock
+        // builds it hidden and shows it in `open`. Windows (HIDE_AFTER_BUILD)
+        // is as before: built visible, hidden at once if it is not to show.
+        .visible(crate::platform::window::HIDE_AFTER_BUILD)
         .focused(false)
         // Transparent, so the panel's opacity slider shows the game through it.
         .transparent(true)
@@ -267,11 +282,20 @@ fn build(app: &tauri::AppHandle, visible: bool) -> Result<(), String> {
         .build()
         .map_err(|e| e.to_string())?;
     crate::platform::window::joined(&window, crate::platform::ProcessGroup::Plugins);
-    if !visible && crate::platform::window::HIDE_AFTER_BUILD {
-        crate::platform::window::hide_without_focus(&window);
+    if crate::platform::window::HIDE_AFTER_BUILD {
+        if !visible {
+            crate::platform::window::hide_without_focus(&window);
+        }
+        if let Some((x, y)) = super::saved_position(app, &window, PLACE_ID) {
+            let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+        }
+        return Ok(());
     }
     if let Some((x, y)) = super::saved_position(app, &window, PLACE_ID) {
         let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+    if visible {
+        crate::platform::window::show_on_top_without_focus(&window);
     }
     Ok(())
 }
@@ -347,6 +371,104 @@ pub fn dock_close(app: tauri::AppHandle) {
     sync(&app, None);
 }
 
+/// The meter's dock button: the dock on screen is closed as by its ×; else
+/// it comes back with the tabs it had (`CLOSED_WITH_KEY`), or its first.
+/// True when it is now open. Async: it may build the window.
+#[tauri::command]
+pub async fn dock_toggle(app: tauri::AppHandle) -> Result<bool, String> {
+    if let Some(window) = app.get_webview_window(LABEL) {
+        tracing::debug!(
+            "Dock: button pressed, the dock {} (tao visible {:?}, minimized {:?})",
+            if crate::platform::window::is_on_screen(&window) { "on screen" } else { "not on screen" },
+            window.is_visible().ok(), window.is_minimized().ok(),
+        );
+        let hidden_in_place = crate::platform::window::is_hidden_in_place(&window);
+        // Hidden in place by the plugin windows hotkey, its tabs still open:
+        // shown again. Hidden in place by its own × (Linux conceals the dock
+        // rather than unmapping it), its tabs closed: opened again below with
+        // the tabs it had. Revealing it showed an empty dock (2026-12-10).
+        if hidden_in_place && !shown_members(&app).is_empty() {
+            if !crate::platform::window::reveal_in_place(&window) {
+                crate::platform::window::show_on_top_without_focus(&window);
+            }
+            return Ok(true);
+        }
+        if !hidden_in_place && crate::platform::window::is_on_screen(&window) {
+            // Open on another screen than the meter's: brought beside the
+            // meter, not closed. It opens again where it was left at start,
+            // and the button's first press closed it out of sight on the
+            // second screen (2026-11-15).
+            if let Some((x, y)) = beside_meter(&app, &window) {
+                tracing::debug!("Dock: on another screen than the meter: brought beside it at {x},{y}");
+                let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+                crate::platform::window::bring_forward(&window);
+                return Ok(true);
+            }
+            // Open but under another program's window (the dock is on top
+            // only while the game or the meter is in front): brought forward,
+            // not closed out of sight.
+            if let Some(by) = crate::platform::window::covered_by(&window) {
+                tracing::debug!("Dock: under {by:?}: brought forward");
+                crate::platform::window::bring_forward(&window);
+                return Ok(true);
+            }
+            tracing::debug!("Dock: closed by its button");
+            dock_close(app);
+            return Ok(false);
+        }
+    }
+    let off = disabled(&app);
+    let own = listed(&app, OWN_WINDOW_KEY);
+    let id = listed(&app, CLOSED_WITH_KEY)
+        .into_iter()
+        .find(|id| valid_id(id) && !off.contains(id) && !own.contains(id))
+        .or_else(|| members(&app).into_iter().next())
+        .ok_or("no plugin is in the dock")?;
+    super::plugin_open(app, id).await?;
+    Ok(true)
+}
+
+/// Where the dock goes beside the meter, when it is on another screen than
+/// the meter's: None when they share one (or either's is unknown).
+fn beside_meter(app: &tauri::AppHandle, dock: &tauri::WebviewWindow) -> Option<(i32, i32)> {
+    let main = app.get_webview_window("main")?;
+    let meter_screen = main.current_monitor().ok()??;
+    let dock_screen = dock.current_monitor().ok()??;
+    if meter_screen.position() == dock_screen.position() && meter_screen.size() == dock_screen.size() {
+        return None;
+    }
+    let at = main.outer_position().ok()?;
+    let size = main.outer_size().ok()?;
+    let dock_size = dock.outer_size().ok()?;
+    let area = meter_screen.work_area();
+    Some(place_beside(
+        (at.x, at.y, size.width as i32, size.height as i32),
+        (dock_size.width as i32, dock_size.height as i32),
+        (area.position.x, area.position.y, area.size.width as i32, area.size.height as i32),
+        (8.0 * meter_screen.scale_factor()).round() as i32,
+    ))
+}
+
+/// The dock (`size`) beside the `meter`: to its right, else its left, else
+/// as near as fits, its top level with the meter's, all on the screen's work
+/// `area` where it fits.
+fn place_beside(meter: (i32, i32, i32, i32), size: (i32, i32), area: (i32, i32, i32, i32), gap: i32) -> (i32, i32) {
+    let (mx, my, mw, _) = meter;
+    let (w, h) = size;
+    let (ax, ay, aw, ah) = area;
+    let right = mx + mw + gap;
+    let left = mx - gap - w;
+    let x = if right + w <= ax + aw {
+        right
+    } else if left >= ax {
+        left
+    } else {
+        right.min(ax + aw - w).max(ax)
+    };
+    let y = my.min(ay + ah - h).max(ay);
+    (x, y)
+}
+
 /// Dock a plugin, or give it a window of its own (Settings → Plugins, and
 /// the dock tab's pop-out button / the window's dock button).
 /// Async: it may build a window.
@@ -392,6 +514,19 @@ pub async fn plugin_set_docked(app: tauri::AppHandle, id: String, docked: bool) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_dock_comes_beside_the_meter_on_its_screen() {
+        let area = (0, 0, 2560, 1392);
+        // Room to the meter's right.
+        assert_eq!(place_beside((21, 354, 497, 67), (543, 825), area, 8), (526, 354));
+        // The meter at the right edge: to its left.
+        assert_eq!(place_beside((2000, 354, 497, 67), (543, 825), area, 8), (1449, 354));
+        // Low on the screen: raised to fit, its bottom on the work area's.
+        assert_eq!(place_beside((21, 1300, 497, 67), (543, 825), area, 8), (526, 567));
+        // No room either side: as near the right as fits.
+        assert_eq!(place_beside((100, 0, 2400, 67), (543, 825), area, 8), (2017, 0));
+    }
 
     #[test]
     fn a_manual_open_survives_construction_but_not_a_close_or_newer_open() {

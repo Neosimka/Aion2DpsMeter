@@ -309,7 +309,10 @@ impl StreamProcessor {
         let parsed_hp = self.parse_hp_mp_update_packet(packet);
         self.parse_party_scope_packet(packet);
         self.parse_party_left_packet(packet);
+        self.parse_party_join_packet(packet);
+        self.parse_ready_packet(packet);
         self.parse_odyle_energy_packet(packet);
+        self.parse_subscription_packet(packet);
         self.parse_daily_duty_packet(packet);
         self.parse_shop_and_craft_packet(packet);
         self.parse_kinah_and_abyss_points_packet(packet);
@@ -321,14 +324,49 @@ impl StreamProcessor {
             tracing::info!("server move: the game goes to {ip}:{port}");
             crate::capture::combat_port_detector::announce_port(port);
         }
-        if let Some(id) = login_record_entity(packet) {
+        if login_start(packet) {
+            self.data_storage.note_login_start();
+        }
+        if let Some((dbid, id)) = login_record(packet) {
             self.data_storage.note_login_record(id);
+            self.data_storage.note_local_dbid(dbid);
         }
         self.parse_death_packet(packet);
         self.parse_zone_change_packet(packet);
         self.parse_map_load_packet(packet);
         if let Some(run) = dungeon_state(packet) {
             self.data_storage.note_dungeon_state(run);
+        }
+        // Timed events' openings, logged to learn their schedule.
+        if let Some(line) = timed_event(packet) {
+            tracing::info!("Timed event: {line}");
+        }
+        // The server yours is matched against for PvP (Spacetime Rift).
+        if let Some(matchup) = crate::capture::matchup::parse(packet) {
+            crate::capture::matchup::note(matchup);
+        }
+        // Your combat power, each time the game works it out again.
+        if let Some(cp) = combat_power_update(packet) {
+            self.data_storage.note_own_combat_power(cp);
+        }
+        // Item packets, kept with the combat power changes around them.
+        if crate::power_changes::is_item_packet(packet) {
+            self.data_storage.note_power_packet(packet);
+        }
+        // Your gear score, at login and each time it changes (an enhance).
+        if let Some(gs) = gear_score_update(packet) {
+            self.data_storage.note_own_gear_score(gs);
+        }
+        // Your skills' levels and specialities, at login and each map load.
+        if let Some(levels) = crate::capture::skills::parse_levels(packet) {
+            self.data_storage.note_skill_levels(levels);
+        }
+        if let Some(chosen) = crate::capture::skills::parse_specialities(packet) {
+            self.data_storage.note_specialities(chosen);
+        }
+        // Your Genus, when its window opens (`capture::genus`).
+        if let Some(genus) = crate::capture::genus::parse(packet) {
+            self.data_storage.note_genus(genus);
         }
         // The field bosses on a map the player opened (boss timers).
         if let Some(map) = crate::capture::boss_map::parse(packet, crate::clock::now_ms()) {
@@ -346,6 +384,10 @@ impl StreamProcessor {
         if let Some(reading) = crate::capture::flight_power::parse(packet) {
             self.data_storage.note_flight_power(reading);
         }
+        // Your HP and its maximum, after a whole resource sheet's entries.
+        for entry in crate::capture::flight_power::hp_entries(packet) {
+            self.data_storage.note_hp_tail(entry);
+        }
         // The Black Cloud Merchant's stock, as a tab of the shop is opened.
         if let Some(market) = crate::capture::black_market::parse(packet) {
             self.data_storage.note_black_market(market);
@@ -360,6 +402,32 @@ impl StreamProcessor {
         // Dice Roll loot: an item rolled for, each roll, and who won it.
         if let Some(roll) = crate::capture::loot_rolls::parse(packet) {
             self.data_storage.note_loot_roll(roll);
+        }
+        // Gathering skills, and what a gather's start decided, for the
+        // shared gathering stats.
+        if let Some(change) = crate::capture::gathering::skills(packet) {
+            self.data_storage.note_gather_skills(change);
+        } else if let Some(start) = crate::capture::gathering::start(packet) {
+            self.data_storage.note_gather_start(start);
+        }
+        // The character's bag and personal warehouse: the whole list at
+        // login, then each stack that changed.
+        if let Some(stacks) = crate::capture::inventory::list(packet) {
+            self.data_storage.set_inventory(stacks.into_values(), true);
+        } else if let Some(stacks) = crate::capture::inventory::changes(packet) {
+            if !stacks.is_empty() {
+                self.data_storage.set_inventory(stacks, false);
+            }
+        }
+        // Items gained (pickups, rewards), gathers and drops, for drop rates.
+        if let Some(entries) = crate::capture::loot::item_entries(packet) {
+            self.data_storage.note_items(&entries);
+        } else if let Some(gather) = crate::capture::loot::gather(packet) {
+            self.data_storage.note_gather(gather);
+        } else if let Some(drops) = crate::capture::loot::drops(packet) {
+            self.data_storage.note_drops(&drops);
+        } else if let Some(cards) = crate::capture::reward_cards::parse(packet) {
+            self.data_storage.note_reward_cards(cards);
         }
         // The Supply Requests boards (at login), for Profiteer.
         if let Some(boards) = crate::capture::supply_requests::parse(packet) {
@@ -390,6 +458,35 @@ impl StreamProcessor {
         let id = read_varint(packet, offset + 2);
         if id.length > 0 {
             self.data_storage.note_party_scope(id.value);
+        }
+    }
+
+    // ===== PARTY JOIN (0B 97) =====
+
+    /// `<len> 0B 97 <mask u8> <slot u8> <dbid u64> <name len> <name> ...`:
+    /// someone joined your party, their record as a roster has it. The
+    /// roster that follows usually names them too, but not always: after
+    /// EOxx was kicked from slot 5, BeeG and then Luxvile joined into it and
+    /// the rosters after each still had slot 5 empty, so neither ever showed
+    /// on the meter (2026-11-27, a lobby party).
+    fn parse_party_join_packet(&self, packet: &[u8]) {
+        if let Some((name, member)) = party_join(packet) {
+            self.data_storage.note_party_join(name, member);
+        }
+    }
+
+    // ===== READY MARKS (16 97, 15 97) =====
+
+    /// A party member, or you, marked Ready or undid it (`ready_mark`).
+    fn parse_ready_packet(&self, packet: &[u8]) {
+        match ready_mark(packet) {
+            Some(ReadyMark::Member(dbid, ready)) => {
+                self.data_storage.note_member_ready(dbid, ready);
+            }
+            Some(ReadyMark::Own(ready)) => {
+                self.data_storage.note_self_ready(ready);
+            }
+            None => {}
         }
     }
 
@@ -449,6 +546,24 @@ impl StreamProcessor {
         if entries.is_some() || whole_list {
             let now = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
             self.data_storage.set_entry_list(entries.unwrap_or_default(), energy, whole_list, now);
+        }
+    }
+
+    // ===== SUBSCRIPTIONS (3B E3) =====
+
+    /// The account's subscriptions, sent at each login: `3b e3 <count>`, then
+    /// per benefit `<benefit u8> <subscription u32> <start u64 ms> <end u64
+    /// ms>`, ended ones too. Membership (the game's Subscribe table, id 4;
+    /// 1, 3, 5-7 retired versions of it) raises the Odyle energy cap from
+    /// 560 to 840 and the Shugo keys' from 12 to 21; 8 is auto-loot only.
+    ///
+    /// Read 2026-12-01: a member's login listed eight benefits of id 4 ending
+    /// 2026-12-03 03:34:33 UTC (the game said 1d 9h left), one of id 8; a
+    /// player whose membership had ended listed the same, ended 2026-11-29,
+    /// and the game showed 240/560.
+    fn parse_subscription_packet(&self, packet: &[u8]) {
+        if let Some(ends) = membership_ends_in(packet) {
+            self.data_storage.set_membership_ends(ends);
         }
     }
 
@@ -610,7 +725,7 @@ impl StreamProcessor {
                 if (1..=1_000_000_000).contains(&limit) && points <= limit {
                     let now = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
                     self.data_storage.set_abyss_points(points, limit, now);
-                    self.data_storage.note_abyss_points_total(points, now);
+                    self.data_storage.note_abyss_points_total(points, limit, now);
                 }
             }
             _ => {}
@@ -844,8 +959,9 @@ impl StreamProcessor {
             // is the gate). HoT = 0x0B. This runs on framed perfect packets only, so
             // there is no embedded over-read into adjacent records (the artifact that
             // produced bogus multi-million single-tick "heals" in offline scans).
-            self.data_storage.append_heal(
+            self.data_storage.append_heal_on(
                 actor_info.value,
+                target_info.value,
                 skill_code,
                 amount_info.value as i64,
                 effect_type == 0x0B,
@@ -860,6 +976,14 @@ impl StreamProcessor {
 
         if !self.dot_damage_skill_ids.contains(&skill_code) {
             tracing::trace!("DOT: skill {} not in dot_ids (set size={})", skill_code, self.dot_damage_skill_ids.len());
+            // A monster's tick on you still shows in Floating Numbers.
+            self.data_storage.note_incoming_dot(
+                actor_info.value,
+                target_info.value,
+                skill_code,
+                amount_info.value as i64,
+                self.override_timestamp.unwrap_or_else(crate::clock::now_ms),
+            );
             return;
         }
 
@@ -914,7 +1038,7 @@ impl StreamProcessor {
 
         // Always store HP — the entity may not be in mob_data yet if spawn
         // packet arrived before the capture started
-        self.data_storage.append_mob_hp(actor_id, hp_max_info.value);
+        self.data_storage.append_mob_hp(actor_id, hp_max_info.value as i64);
         // A party member's HP reaching 0 is how their death shows (Details'
         // DPS chart marks it).
         self.data_storage.note_hp(actor_id, hp_info.value);
@@ -992,8 +1116,8 @@ impl StreamProcessor {
                 // (Watcher Kaira and Argo 810 million) and sent no live HP
                 // until under 100 million, about 12% left (#70).
                 let bound = self.data_storage.spawn_max_hp(id_info.value).unwrap_or(0).max(100_000_000);
-                if cur <= bound as u32 {
-                    self.data_storage.set_mob_current_hp(id_info.value, cur as i32);
+                if cur as i64 <= bound {
+                    self.data_storage.set_mob_current_hp(id_info.value, cur as i64);
                     // The same record carries players' HP, your own included
                     // (`1b 92` has only the party's): their deaths and revives.
                     self.data_storage.note_player_hp(id_info.value, cur as i32);
@@ -1019,7 +1143,7 @@ impl StreamProcessor {
             }
             // Another player's death, for your kills and assists.
             let at = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
-            self.data_storage.note_player_killed(summon_id, owner_id, at);
+            self.data_storage.note_player_killed(summon_id, owner_id, r.server_id, at);
             if self.data_storage.is_confirmed_summon(summon_id) {
                 self.data_storage.append_summon(owner_id, summon_id);
             }
@@ -1203,7 +1327,7 @@ impl StreamProcessor {
                 {
                     tracing::info!("self record: local player '{}' -> entity {}", sanitized, id);
                 }
-                self.data_storage.note_player_server(&sanitized, server);
+                self.data_storage.note_self_record_server(&sanitized, server);
                 self.data_storage.note_self_server(server);
                 // A byte, then level (u32). Confirmed by a level-up, 28
                 // then 29 (Naicha, 2026-10-04), and against the roster's
@@ -1282,6 +1406,7 @@ impl StreamProcessor {
             }
             self.data_storage.set_current_dungeon(roster.dungeon_id);
             self.data_storage.set_party_roster_of(Some(roster.party_key), roster.members, roster.complete);
+            self.data_storage.set_party_leader(roster.leader_dbid);
         }
     }
 
@@ -1600,9 +1725,13 @@ impl StreamProcessor {
         let hp_end = std::cmp::min(packet.len().saturating_sub(2), hp_scan + 64);
         while hp_scan < hp_end {
             if packet[hp_scan] == 0x01 {
-                let current_hp = read_varint(packet, hp_scan + 1);
+                // 64-bit: KR/TW's party-scaled bosses passed 2^31 HP on
+                // 2026-11-11 (Deltras and Triton for ten, 2.18 to 2.71 billion),
+                // which a 32-bit read turned negative and skipped, leaving a
+                // stale max HP and their logs refused as more damage than health.
+                let current_hp = read_varint64(packet, hp_scan + 1);
                 if current_hp.length > 0 && current_hp.value > 0 {
-                    let max_hp = read_varint(packet, hp_scan + 1 + current_hp.length as usize);
+                    let max_hp = read_varint64(packet, hp_scan + 1 + current_hp.length as usize);
                     if max_hp.length > 0 && max_hp.value >= current_hp.value {
                         self.data_storage.append_mob_hp(real_actor_id, max_hp.value);
                         break;
@@ -2480,6 +2609,46 @@ fn dungeon_state(packet: &[u8]) -> Option<crate::combat::data_storage::DungeonRu
         .then_some(crate::combat::data_storage::DungeonRun { content, state, time, deadline })
 }
 
+/// The game's timed-event schedule, as a log line:
+///
+/// ```text
+/// <len> 01 60 <kind u8> <event varint> <state u8> <start u64 ms> [<from u64 ms> <until u64 ms>]
+/// ```
+///
+/// Seen 2026-11-13 (Global, Elyos): kind 3 state 1 as entry opens (from and
+/// until the 3-minute entry window), state 2 as it runs (its length); kind 0
+/// with one time, after the run. Event ids: first digit the side (1 Elyos,
+/// 2 Asmodian), second the event (1 the Shugo Festival at :00, its nine
+/// venues 01-09; 2 the Dimensional Invasion at :30), then which. Neither runs
+/// every hour (invasions at 19:30, 20:30 and 23:30 that evening, not 17:30,
+/// 18:30, 21:30 or 22:30), so each is logged to learn when they do.
+fn timed_event(packet: &[u8]) -> Option<String> {
+    let len = read_varint(packet, 0);
+    let at = usize::try_from(len.length).ok().filter(|&n| n > 0)?;
+    if packet.get(at..at + 2)? != [0x01, 0x60] {
+        return None;
+    }
+    let kind = *packet.get(at + 2)?;
+    let event = read_varint(packet, at + 3);
+    let after = at + 3 + usize::try_from(event.length).ok().filter(|&n| n > 0)?;
+    let state = *packet.get(after)?;
+    let times: Vec<i64> = (0..3)
+        .filter_map(|i| packet.get(after + 1 + i * 8..after + 9 + i * 8))
+        .map(|b| i64::from_le_bytes(b.try_into().unwrap()))
+        .collect();
+    let name = match (event.value / 10_000) % 10 {
+        1 => "Shugo Festival",
+        2 => "Dimensional Invasion",
+        _ => "event",
+    };
+    let side = if event.value / 100_000 == 2 { "Asmodian" } else { "Elyos" };
+    let utc = |ms: i64| {
+        chrono::DateTime::from_timestamp_millis(ms).map_or_else(|| ms.to_string(), |t| t.format("%Y-%m-%d %H:%M:%S UTC").to_string())
+    };
+    let times: Vec<String> = times.into_iter().map(utc).collect();
+    Some(format!("{name} ({side}) {} kind {kind} state {state}: {}", event.value, times.join(" / ")))
+}
+
 /// The entity a login record names as you.
 ///
 /// `53 20` (`20 36` before the November 2026 patches; Global has it) is sent
@@ -2496,7 +2665,14 @@ fn dungeon_state(packet: &[u8]) -> Option<crate::combat::data_storage::DungeonRu
 /// The one seen (2026-11-12, Global, 1,730 bytes) ended 4 bytes after the
 /// entity, which the self record 8 s later named as you. A result other than
 /// 0, or a layout that does not end within 8 bytes of the record, names no one.
-fn login_record_entity(packet: &[u8]) -> Option<i32> {
+/// A login's start: `63 E2` and 5 bytes, `0B 63 E2 03 3F 00 53 00` here and
+/// `... 03 3C 00 50 00` in #213 (the same at every login of each), so only
+/// the opcode and length are read.
+fn login_start(packet: &[u8]) -> bool {
+    packet.len() == 8 && packet.get(1..3) == Some(&[0x63, 0xE2])
+}
+
+fn login_record(packet: &[u8]) -> Option<(u64, i32)> {
     let len = read_varint(packet, 0);
     if len.length <= 0 {
         return None;
@@ -2529,7 +2705,8 @@ fn login_record_entity(packet: &[u8]) -> Option<i32> {
     }
     let id = read_varint(packet, at);
     let end = at + id.length.max(0) as usize;
-    (id.length > 0 && end <= packet.len() && packet.len() - end <= 8).then_some(id.value)
+    let dbid = u64::from_le_bytes(packet.get(len.length as usize + 2..len.length as usize + 10)?.try_into().ok()?);
+    (id.length > 0 && end <= packet.len() && packet.len() - end <= 8).then_some((dbid, id.value))
 }
 
 pub fn varint_ending_at(
@@ -2555,6 +2732,34 @@ pub fn varint_ending_at(
         fallback.get_or_insert(v.value);
     }
     fallback
+}
+
+/// A varint of up to 64 bits (`value`, and its `length` in bytes; 0 when
+/// it can't be read), for values past `read_varint`'s 32: boss HP.
+pub struct VarInt64 {
+    pub value: i64,
+    pub length: i32,
+}
+
+pub fn read_varint64(bytes: &[u8], offset: usize) -> VarInt64 {
+    let mut value: u64 = 0;
+    let mut shift = 0;
+    let mut count = 0;
+    loop {
+        let Some(&byte) = bytes.get(offset + count) else { return VarInt64 { value: 0, length: 0 } };
+        count += 1;
+        value |= u64::from(byte & 0x7F) << shift;
+        if byte & 0x80 == 0 {
+            return match i64::try_from(value) {
+                Ok(value) => VarInt64 { value, length: count as i32 },
+                Err(_) => VarInt64 { value: 0, length: 0 },
+            };
+        }
+        shift += 7;
+        if shift >= 64 {
+            return VarInt64 { value: 0, length: 0 };
+        }
+    }
 }
 
 pub fn read_varint(bytes: &[u8], offset: usize) -> VarIntResult {
@@ -2615,6 +2820,41 @@ fn odyle_energy_in_list(body: &[u8]) -> Option<(u32, u32)> {
         })
 }
 
+/// The Subscribe table's memberships: those with the Odyle energy benefits.
+const MEMBERSHIPS: [u32; 6] = [1, 3, 4, 5, 6, 7];
+
+/// The latest end (unix ms) of a membership in a `3b e3` subscription list,
+/// 0 when it holds none; None for any other packet, or one that doesn't read
+/// whole.
+fn membership_ends_in(packet: &[u8]) -> Option<i64> {
+    let length = read_varint(packet, 0);
+    if length.length <= 0 {
+        return None;
+    }
+    let at = length.length as usize;
+    if packet.get(at..at + 2)? != [0x3B, 0xE3] {
+        return None;
+    }
+    let count = read_varint(packet, at + 2);
+    if count.length <= 0 || count.value < 0 {
+        return None;
+    }
+    let records = &packet[at + 2 + count.length as usize..];
+    const RECORD: usize = 21;
+    if records.len() != count.value as usize * RECORD {
+        return None;
+    }
+    let u64_at = |r: &[u8], i: usize| u64::from_le_bytes(r[i..i + 8].try_into().unwrap());
+    Some(
+        records
+            .chunks_exact(RECORD)
+            .filter(|r| MEMBERSHIPS.contains(&u32::from_le_bytes(r[1..5].try_into().unwrap())))
+            .map(|r| u64_at(r, 13).min(i64::MAX as u64) as i64)
+            .max()
+            .unwrap_or(0),
+    )
+}
+
 /// One entry count: its id and `[first, second]` value.
 pub type ContentEntry = (u32, [u32; 2]);
 /// The game's entry counts, by entry id.
@@ -2629,17 +2869,24 @@ pub type ContentTimes = Vec<(u32, u64)>;
 pub struct ContentEntries {
     pub counts: ContentCounts,
     pub times: ContentTimes,
+    /// A time entry's added time (ms), by id: what items put in, apart from
+    /// the basic time (`times`). 0 for one sent without it.
+    pub added: Vec<(u32, u64)>,
 }
 
-/// One entry: a count, or a time (id, u64).
+/// One entry: a count, or a time (id, basic u64, added u64).
 enum Entry {
     Count(ContentEntry),
-    Time(u32, u64),
+    Time(u32, u64, u64),
 }
 
 /// One entry of the entry counts read as the game lays it out, `<kind> <id
 /// u32 LE> <values>`: kind `00` no value (both 0), `01` a u64 (a time, not a
-/// count), `03` two u64, `04` the first value, `08` the second, `0c` both (varints). Odyle
+/// count), `02` the second u64, `03` both, `04` the first value, `08` the
+/// second, `0c` both (varints). A time's two are as the game's usage window
+/// shows them (2026-11-29, Lower Abyss: "Basic Usage Time 04:53:12/07:00:00",
+/// "Added Usage Time 00:00:00/07:00:00"): the basic time, and the time items
+/// such as a Rift Stone added (ms). Odyle
 /// energy is id 60000001 (`01 87 93 03`), Shugo Festival keys id 1. Returns
 /// the entry and where the next begins. Ids seen run from 1 to 90000006 and
 /// counts stay in the thousands, so an id of 0 or past 99999999, or a count
@@ -2655,16 +2902,17 @@ fn content_entry_at(body: &[u8], at: usize) -> Option<(Entry, usize)> {
     let value = |o: &mut usize| try_read_varint(body, o).filter(|&n| n <= 1_000_000).map(|n| n as u32);
     match kind {
         0x00 => {}
-        0x01 => {
+        0x01 | 0x02 => {
             let time = u64::from_le_bytes(body.get(o..o + 8)?.try_into().ok()?);
-            return Some((Entry::Time(id, time), o + 8));
+            let (basic, added) = if kind == 0x01 { (time, 0) } else { (0, time) };
+            return Some((Entry::Time(id, basic, added), o + 8));
         }
-        // Id 3 came as two u64 on 2026-10-29 (23768000, 3600000): its time,
-        // and a second one not read.
+        // Id 3 came as two u64 on 2026-10-29 (23768000, 3600000): its basic
+        // time, and an hour a Rift Stone added.
         0x03 => {
             let time = u64::from_le_bytes(body.get(o..o + 8)?.try_into().ok()?);
-            body.get(o + 8..o + 16)?;
-            return Some((Entry::Time(id, time), o + 16));
+            let added = u64::from_le_bytes(body.get(o + 8..o + 16)?.try_into().ok()?);
+            return Some((Entry::Time(id, time, added), o + 16));
         }
         0x04 => v[0] = value(&mut o)?,
         0x08 => v[1] = value(&mut o)?,
@@ -2681,7 +2929,10 @@ impl ContentEntries {
     fn push(&mut self, entry: Entry) {
         match entry {
             Entry::Count(count) => self.counts.push(count),
-            Entry::Time(id, time) => self.times.push((id, time)),
+            Entry::Time(id, time, added) => {
+                self.times.push((id, time));
+                self.added.push((id, added));
+            }
         }
     }
 }
@@ -2966,13 +3217,15 @@ fn should_use_repeated_hit_damage(switch_value: i32, encoded_damage: i32, multi_
 /// streams, so the header checks double as the false-positive filter).
 /// See `StreamProcessor::scan_party_roster` for the layout.
 fn parse_party_roster_at(data: &[u8], at: usize) -> Option<Roster> {
-    use crate::combat::data_storage::PartyMember;
-
     let party_key = parse_u32_le(data.get(at..at + 4)?, 0);
     let mut o = at.checked_add(4)?; // party_key u32
     let name_len = *data.get(o)? as usize;
     o += 1;
-    if !(1..=40).contains(&name_len) {
+    // The party's title, UTF-8: 40 bytes was 13 Chinese characters, and a
+    // party titled in 43 bytes went unread, its members never shown, its
+    // Ready marks never counted (2026-12-12). The checks below still tell a
+    // roster from anything else.
+    if !(1..=120).contains(&name_len) {
         return None;
     }
     std::str::from_utf8(data.get(o..o + name_len)?).ok()?;
@@ -2987,6 +3240,7 @@ fn parse_party_roster_at(data: &[u8], at: usize) -> Option<Roster> {
     // and its difficulty tier: Ferocious Horn Den is 600091/600092/600093 for
     // Exploration / Conquest [Normal] / Conquest [Hard].
     let dungeon_id = parse_u32_le(data.get(o..o + 4)?, 0) as i32;
+    let leader_dbid = u64::from_le_bytes(data.get(o + 6..o + 14)?.try_into().ok()?);
     o += 4 + 2 + 8 + 3; // dungeon_id, 2 pad, leader_dbid, 3 pad
     let count_info = read_varint(data, o);
     if count_info.length <= 0 || !(1..=12).contains(&count_info.value) {
@@ -3002,11 +3256,11 @@ fn parse_party_roster_at(data: &[u8], at: usize) -> Option<Roster> {
         if o + 20 > data.len() {
             break;
         }
+        let mask = data[o];
         let slot = data[o + 1];
         o += 2; // presence_mask, slot
         let dbid = u64::from_le_bytes(data.get(o..o + 8)?.try_into().ok()?);
         o += 8;
-        let server_id = (dbid >> 48) as u16;
         let nick_len = *data.get(o)? as usize;
         o += 1;
         // An empty name is a vacant slot. Vacant slots can sit between members
@@ -3024,84 +3278,13 @@ fn parse_party_roster_at(data: &[u8], at: usize) -> Option<Roster> {
                 }
             }
         }
-        if nick_len > 40 || o + nick_len > data.len() {
-            break;
-        }
-        // Letters and digits only, as every other name the parser keeps:
-        // the roster's field was taken as it came (security audit M8).
-        let nickname: String = match std::str::from_utf8(&data[o..o + nick_len]) {
-            Ok(s) => s.chars().filter(|c| c.is_alphanumeric()).collect(),
-            Err(_) => break,
-        };
-        if nickname.is_empty() {
-            break;
-        }
-        let name_field = o..o + nick_len;
-        o += nick_len;
-        if o + 12 > data.len() {
-            break;
-        }
-        let job = crate::entity::job_class::JobClass::from_roster_class(parse_u32_le(data, o));
-        o += 4;
-        let level = parse_u32_le(data, o) as i32;
-        o += 4;
-        if !(1..=200).contains(&level) {
-            break;
-        }
-        let gear_score = parse_u32_le(data, o) as i32;
-        o += 4;
-        if !(0..=1_000_000).contains(&gear_score) {
-            break;
-        }
-
-        // The stretch between the gear score and combat power is not fixed
-        // width — the same roster can carry an extra byte for one member and not
-        // another, and a party-state change widens every record's tail. Anchor
-        // on the member's world id instead: it is repeated here as a u16 and we
-        // already know its value from the top half of `dbid`. Combat power then
-        // sits a fixed distance past it.
-        // A member on another world than their own has that world here
-        // instead, a byte further on: Aylinn, of 2308, as `07 fe 08` (2302)
-        // where the others had `00 09` (2026-10-17). Not finding it lost her
-        // and every member after her. Any world then, with a combat power
-        // where it would be, and the tag byte before it: always 1-4 (71 448
-        // members of one player's saved rosters, 2026-10-23). Without the tag,
-        // a world whose low byte is small read one byte early, the byte before
-        // it as its low byte: Ardilcan of Beritra on such a world showed
-        // 23 371 012 (his 91 293, shifted a byte, and the tag 4). Read there, the
-        // tag is the second u16's high byte, `10` or the world's own.
-        let Some(anchor) = find_u16(data, o, o + 10, server_id).or_else(|| {
-            (o..o + 10).find(|&i| {
-                let world = data.get(i..i + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
-                let tag = data.get(i + 4);
-                let power = data.get(i + 5..i + 13).map(|b| u64::from_le_bytes(b.try_into().unwrap()));
-                world.is_some_and(|w| (1000..=2999).contains(&w))
-                    && tag.is_some_and(|t| (1..=4).contains(t))
-                    && power.is_some_and(|p| (1..=100_000_000).contains(&p))
-            })
-        }) else {
+        let Some((nickname, mut member, name_field, next)) = roster_member_at(data, o, nick_len, slot, dbid) else {
             break;
         };
-        o = anchor + 2 + 2 + 1; // world id, a second u16, one tag byte
-        let combat_power = u64::from_le_bytes(data.get(o..o + 8)?.try_into().ok()?);
-        o += 8;
-        if combat_power > 100_000_000 {
-            break;
-        }
-
+        member.ready = mask & READY_BIT != 0;
+        o = next;
         name_fields.push(name_field);
-        members.push((
-            nickname,
-            PartyMember {
-                slot,
-                level,
-                gear_score,
-                combat_power: combat_power as i64,
-                server_id,
-                dbid,
-                job,
-            },
-        ));
+        members.push((nickname, member));
 
         if i32::from(slot) >= count {
             complete = true;
@@ -3121,7 +3304,161 @@ fn parse_party_roster_at(data: &[u8], at: usize) -> Option<Roster> {
     if members.is_empty() {
         return None;
     }
-    Some(Roster { party_key, members, complete, dungeon_id, name_fields })
+    Some(Roster { party_key, leader_dbid, members, complete, dungeon_id, name_fields })
+}
+
+/// The member a `0B 97` join notice names, if `packet` is one.
+fn party_join(packet: &[u8]) -> Option<(String, crate::combat::data_storage::PartyMember)> {
+    let length_info = read_varint(packet, 0);
+    let at = usize::try_from(length_info.length).ok().filter(|&n| n > 0)?;
+    if packet.get(at..at + 2)? != [0x0B, 0x97] {
+        return None;
+    }
+    let o = at + 2;
+    let slot = *packet.get(o + 1)?;
+    if !(1..=12).contains(&slot) {
+        return None;
+    }
+    let dbid = u64::from_le_bytes(packet.get(o + 2..o + 10)?.try_into().ok()?);
+    if !(1000..=2999).contains(&(dbid >> 48)) {
+        return None;
+    }
+    let nick_len = *packet.get(o + 10)? as usize;
+    if nick_len == 0 {
+        return None;
+    }
+    let (name, mut member, _, _) = roster_member_at(packet, o + 11, nick_len, slot, dbid)?;
+    member.ready = packet[o] & READY_BIT != 0;
+    Some((name, member))
+}
+
+/// A member marked Ready: bit 0x02 of the mask byte before the slot in a
+/// roster's or a join notice's member record (0x0e ready, 0x0c not; the
+/// leader 0x0c, having no Ready of their own). Seen 2026-12-12 in a party
+/// formed for a dungeon: three members Ready when the player joined, and
+/// the player's own record turning 0x0e after they marked Ready.
+const READY_BIT: u8 = 0x02;
+
+/// A Ready mark as it changes: `<len> 16 97 <dbid u64> <0|1>` another
+/// member's, `<len> 15 97 00 00 <0|1>` your own (2026-12-12: five of yours
+/// in 16 s, 1 and 0 in turn, as the player clicked Ready and undid it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReadyMark {
+    Member(u64, bool),
+    Own(bool),
+}
+
+fn ready_mark(packet: &[u8]) -> Option<ReadyMark> {
+    let length = read_varint(packet, 0);
+    let at = usize::try_from(length.length).ok().filter(|&n| n > 0)?;
+    let body = packet.get(at..)?;
+    let flag = |b: u8| match b {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    };
+    match body {
+        [0x16, 0x97, rest @ ..] if rest.len() == 9 => {
+            let dbid = u64::from_le_bytes(rest[..8].try_into().ok()?);
+            (1000..=2999).contains(&(dbid >> 48)).then_some(())?;
+            Some(ReadyMark::Member(dbid, flag(rest[8])?))
+        }
+        [0x15, 0x97, 0x00, 0x00, f] => Some(ReadyMark::Own(flag(*f)?)),
+        _ => None,
+    }
+}
+
+/// One member record of a `02 97` roster or a `0B 97` join notice, from its
+/// name on (`o` is the first byte of the name, `nick_len` long): the member,
+/// its name field, and where the record's combat power ends.
+fn roster_member_at(
+    data: &[u8],
+    mut o: usize,
+    nick_len: usize,
+    slot: u8,
+    dbid: u64,
+) -> Option<(String, crate::combat::data_storage::PartyMember, std::ops::Range<usize>, usize)> {
+    let server_id = (dbid >> 48) as u16;
+    if nick_len > 40 || o + nick_len > data.len() {
+        return None;
+    }
+    // Letters and digits only, as every other name the parser keeps:
+    // the roster's field was taken as it came (security audit M8).
+    let nickname: String = match std::str::from_utf8(&data[o..o + nick_len]) {
+        Ok(s) => s.chars().filter(|c| c.is_alphanumeric()).collect(),
+        Err(_) => return None,
+    };
+    if nickname.is_empty() {
+        return None;
+    }
+    let name_field = o..o + nick_len;
+    o += nick_len;
+    if o + 12 > data.len() {
+        return None;
+    }
+    let job = crate::entity::job_class::JobClass::from_roster_class(parse_u32_le(data, o));
+    o += 4;
+    let level = parse_u32_le(data, o) as i32;
+    o += 4;
+    if !(1..=200).contains(&level) {
+        return None;
+    }
+    let gear_score = parse_u32_le(data, o) as i32;
+    o += 4;
+    if !(0..=1_000_000).contains(&gear_score) {
+        return None;
+    }
+
+    // The stretch between the gear score and combat power is not fixed
+    // width — the same roster can carry an extra byte for one member and not
+    // another, and a party-state change widens every record's tail. Anchor
+    // on the member's world id instead: it is repeated here as a u16 and we
+    // already know its value from the top half of `dbid`. Combat power then
+    // sits a fixed distance past it.
+    // A member on another world than their own has that world here
+    // instead, a byte further on: Aylinn, of 2308, as `07 fe 08` (2302)
+    // where the others had `00 09` (2026-10-17). Not finding it lost her
+    // and every member after her. Any world then, with a combat power
+    // where it would be, and the tag byte before it: always 1-4 (71 448
+    // members of one player's saved rosters, 2026-10-23). Without the tag,
+    // a world whose low byte is small read one byte early, the byte before
+    // it as its low byte: Ardilcan of Beritra on such a world showed
+    // 23 371 012 (his 91 293, shifted a byte, and the tag 4). Read there, the
+    // tag is the second u16's high byte, `10` or the world's own.
+    let Some(anchor) = find_u16(data, o, o + 10, server_id).or_else(|| {
+        (o..o + 10).find(|&i| {
+            let world = data.get(i..i + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+            let tag = data.get(i + 4);
+            let power = data.get(i + 5..i + 13).map(|b| u64::from_le_bytes(b.try_into().unwrap()));
+            world.is_some_and(|w| (1000..=2999).contains(&w))
+                && tag.is_some_and(|t| (1..=4).contains(t))
+                && power.is_some_and(|p| (1..=100_000_000).contains(&p))
+        })
+    }) else {
+        return None;
+    };
+    o = anchor + 2 + 2 + 1; // world id, a second u16, one tag byte
+    let combat_power = u64::from_le_bytes(data.get(o..o + 8)?.try_into().ok()?);
+    o += 8;
+    if combat_power > 100_000_000 {
+        return None;
+    }
+    Some((
+        nickname,
+        crate::combat::data_storage::PartyMember {
+            slot,
+            level,
+            gear_score,
+            combat_power: combat_power as i64,
+            server_id,
+            dbid,
+            job,
+            // Set from the record's mask byte by the caller.
+            ready: false,
+        },
+        name_field,
+        o,
+    ))
 }
 
 /// Find a little-endian `u16` equal to `wanted` in `data[from..to]`.
@@ -3370,7 +3707,8 @@ fn ownership_at_front(packet: &[u8]) -> Option<(i32, i32, Option<(usize, usize)>
 
     let mut pos = offset + 2;
     let summon_info = read_varint(packet, pos);
-    if summon_info.length <= 0 || summon_info.value < 100 {
+    // Any id but 0: players under 100 too (#210).
+    if summon_info.length <= 0 || summon_info.value < 1 {
         return None;
     }
     let summon_id = summon_info.value;
@@ -3383,7 +3721,7 @@ fn ownership_at_front(packet: &[u8]) -> Option<(i32, i32, Option<(usize, usize)>
     pos += 4;
 
     let owner_info = read_varint(packet, pos);
-    if owner_info.length <= 0 || owner_info.value < 100 {
+    if owner_info.length <= 0 || owner_info.value < 1 {
         return None;
     }
     let owner_id = owner_info.value;
@@ -3417,6 +3755,29 @@ struct Ownership {
     field: std::ops::Range<usize>,
 }
 
+/// The `04 8D` record's owner where it sits in every record seen so far,
+/// right after the fixed field: `<owner varint> <server id u16 LE>
+/// <len><name>`, any id but 0 and the victim's own.
+fn owner_after_fixed(data: &[u8], after_fixed: usize, summon_id: i32) -> Option<Ownership> {
+    let owner = read_varint(data, after_fixed);
+    if owner.length <= 0 || !(1..=99_999).contains(&owner.value) || owner.value == summon_id {
+        return None;
+    }
+    let server_idx = after_fixed + owner.length as usize;
+    let server_id = u16::from_le_bytes([*data.get(server_idx)?, *data.get(server_idx + 1)?]);
+    if !(1000..=2999).contains(&server_id) {
+        return None;
+    }
+    let name_len_idx = server_idx + 2;
+    let name_len = *data.get(name_len_idx)? as usize;
+    let name_end = name_len_idx + 1 + name_len;
+    if !NAME_FIELD_BYTES.contains(&name_len) || name_end > data.len() {
+        return None;
+    }
+    let name = exact_name(&data[name_len_idx + 1..name_end])?;
+    Some(Ownership { summon_id, owner_id: owner.value, server_id, name, field: name_len_idx + 1..name_end })
+}
+
 /// Every `04 8D` record in `data` that names its owner, as
 /// `StreamProcessor::scan_for_embedded_04_8d` reads them.
 fn ownership_records(data: &[u8]) -> Vec<Ownership> {
@@ -3436,8 +3797,12 @@ fn ownership_records(data: &[u8]) -> Vec<Ownership> {
             break;
         }
 
+        // Ids under 100 are players too: a character was entity 45 for a
+        // whole Abyss fight, and its 5 kills and the assists on another
+        // player's (entity 12) were lost (#210). Such records are read only
+        // where the owner sits right after the fixed field, below.
         let summon_info = read_varint(data, search_offset);
-        if summon_info.length <= 0 || !(100..=9_999_999).contains(&summon_info.value) {
+        if summon_info.length <= 0 || !(1..=9_999_999).contains(&summon_info.value) {
             continue;
         }
         let summon_id = summon_info.value;
@@ -3463,7 +3828,18 @@ fn ownership_records(data: &[u8]) -> Vec<Ownership> {
         if data.get(after_fixed).is_none_or(|&b| b == 0) {
             continue;
         }
-        let scan_end = std::cmp::min(data.len().saturating_sub(2), after_fixed + 128);
+        // The owner sits right there in every record seen: over 5,400 in 11
+        // captures, the scan found none elsewhere that read as a record, and
+        // that read found 56 more, all owners under 100 (a player was entity
+        // 35 for a whole capture). It is read there first, any id; the scan
+        // stays for anything else, with the 100 floor that keeps its loose
+        // matches out.
+        let direct = owner_after_fixed(data, after_fixed, summon_id);
+        let scan_end = if direct.is_some() || summon_id < 100 {
+            after_fixed
+        } else {
+            std::cmp::min(data.len().saturating_sub(2), after_fixed + 128)
+        };
         let mut found = None;
         for server_idx in after_fixed + 1..scan_end {
             let server_id = u16::from_le_bytes([data[server_idx], data[server_idx + 1]]);
@@ -3487,7 +3863,7 @@ fn ownership_records(data: &[u8]) -> Vec<Ownership> {
                 break;
             }
         }
-        let Some(record) = found else {
+        let Some(record) = direct.or(found) else {
             continue;
         };
         search_offset = record.field.end;
@@ -3611,6 +3987,37 @@ fn self_combat_power(rest: &[u8]) -> Option<i64> {
     })
 }
 
+/// `<len> 56 36 <u64 combat power> <u64 highest combat power>`: yours, each
+/// time the game works it out again: at login as it builds up (90,039, then
+/// 96,147, then 111,741), and on every change (2026-11-28: a soulbind +28;
+/// a line taken off -11 and the skill put on +100, 68 ms apart). The second
+/// only goes up.
+fn combat_power_update(packet: &[u8]) -> Option<i64> {
+    let len = read_varint(packet, 0);
+    let at = usize::try_from(len.length).ok().filter(|&n| n > 0)?;
+    if packet.get(at..at + 2)? != [0x56, 0x36] || packet.len() != at + 18 {
+        return None;
+    }
+    let u64_at = |o: usize| u64::from_le_bytes(packet[o..o + 8].try_into().unwrap());
+    let (cp, highest) = (u64_at(at + 2), u64_at(at + 10));
+    ((1..100_000_000).contains(&cp) && highest >= cp && highest < 100_000_000).then_some(cp as i64)
+}
+
+/// `<len> 1d 56 <u32 gear score> <u32 highest gear score>`: yours, at login
+/// and on each change (as combat power's `56 36`): +1 for each enhance from
+/// +4 to +11 on 2026-11-28 (1,693 to 1,700, each a new highest); 1,656 of
+/// 1,702 with a piece off.
+fn gear_score_update(packet: &[u8]) -> Option<i32> {
+    let len = read_varint(packet, 0);
+    let at = usize::try_from(len.length).ok().filter(|&n| n > 0)?;
+    if packet.get(at..at + 2)? != [0x1D, 0x56] || packet.len() != at + 10 {
+        return None;
+    }
+    let u32_at = |o: usize| u32::from_le_bytes(packet[o..o + 4].try_into().unwrap());
+    let (gs, highest) = (u32_at(at + 2), u32_at(at + 6));
+    ((1..=100_000).contains(&gs) && (gs..=100_000).contains(&highest)).then_some(gs as i32)
+}
+
 fn masked_records(data: &[u8]) -> Vec<MaskedRecord> {
     let mut out = Vec::new();
     if data.len() < 9 {
@@ -3715,6 +4122,8 @@ fn player_spawn_at(data: &[u8], offset_after_opcode: usize) -> Option<(i32, Stri
 /// A party roster as `StreamProcessor::scan_party_roster` reads it.
 struct Roster {
     party_key: u32,
+    /// The party leader's `dbid` (0 when the header has none).
+    leader_dbid: u64,
     members: Vec<(String, crate::combat::data_storage::PartyMember)>,
     complete: bool,
     dungeon_id: i32,
@@ -4195,6 +4604,48 @@ mod tests {
     use super::*;
     use crate::combat::data_storage::SkillCombatData;
     use crate::combat::stagger::{End, Outcome, StaggerWindow};
+
+    /// Ready marks (2026-12-12): another member's by their dbid, your own.
+    #[test]
+    fn ready_marks_are_read_and_nothing_else_is() {
+        let dbid: u64 = (1318u64 << 48) | 0x0004_40DD;
+        let mut member = vec![0x0F, 0x16, 0x97];
+        member.extend_from_slice(&dbid.to_le_bytes());
+        member.push(0x01);
+        assert_eq!(ready_mark(&member), Some(ReadyMark::Member(dbid, true)));
+        *member.last_mut().unwrap() = 0x00;
+        assert_eq!(ready_mark(&member), Some(ReadyMark::Member(dbid, false)));
+        *member.last_mut().unwrap() = 0x02;
+        assert_eq!(ready_mark(&member), None, "only 0 and 1");
+        assert_eq!(ready_mark(&[0x09, 0x15, 0x97, 0x00, 0x00, 0x01]), Some(ReadyMark::Own(true)));
+        assert_eq!(ready_mark(&[0x09, 0x15, 0x97, 0x00, 0x00, 0x00]), Some(ReadyMark::Own(false)));
+        assert_eq!(ready_mark(&[0x09, 0x15, 0x97, 0x00, 0x00, 0x00, 0x00]), None, "its length exactly");
+        let mut stray = vec![0x0F, 0x16, 0x97];
+        stray.extend_from_slice(&5u64.to_le_bytes());
+        stray.push(0x01);
+        assert_eq!(ready_mark(&stray), None, "no server id in the dbid");
+    }
+
+    /// The roster's mask byte says who is Ready (0x0e) and who not (0x0c),
+    /// and its header who leads.
+    #[test]
+    fn roster_reads_each_members_ready_mark_and_the_leader() {
+        let roster = [
+            "02 97 a5 f9 08 00 0b 38 35 30 4b 20 e8 bf 9e e5 88 b7 05 63 28 09 00 00 03 85 4b 01 00 00 00 f6 03 1f 02 00 05",
+            "0c 01 85 4b 01 00 00 00 f6 03 0f e4 b9 9d e5 b7 9e e4 be 9d e7 84 b6 e5 9c a8 06 00 00 00 32 00 00 00 07 17 00 00 f6 03 f6 03 04 38 39 0d 00 00 00 00 00 00 01 01",
+            "00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04 00 00 00 00 00 00 00 00 00 00 00 00",
+            "00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04 00 00 00 00 00 00 00 00 00 00 00 00",
+            "00 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04 00 00 00 00 00 00 00 00 00 00 00 00",
+            "0e 05 62 64 01 00 00 00 f6 03 02 4d 37 0e 00 00 00 32 00 00 00 5e 16 00 00 f6 03 f6 03 04 6a 03 0d 00 00 00 00 00 00 01 01",
+            "02 0e 00 36",
+        ]
+        .join(" ");
+        let data: Vec<u8> = roster.split_whitespace().map(|b| u8::from_str_radix(b, 16).unwrap()).collect();
+        let Roster { members, leader_dbid, .. } = parse_party_roster_at(&data, 2).expect("a roster");
+        let ready: Vec<(u8, bool)> = members.iter().map(|(_, m)| (m.slot, m.ready)).collect();
+        assert_eq!(ready, vec![(1, false), (5, true)]);
+        assert_eq!(leader_dbid, members[0].1.dbid, "slot 1 leads");
+    }
 
     /// A roster with slots 1 and 5 filled and 2-4 vacant (bytes from a
     /// 2026-08-15 capture, rearranged). The walk used to stop at slot 2.
@@ -4874,6 +5325,13 @@ mod tests {
         p.parse_perfect_packet(&hex("13abfff908020000000000a025260000000000"));
         assert_eq!(storage.abyss_points_at(now + 5_000), Some((132_456, 2_500_000)));
         assert_eq!(storage.abyss_points_at(now + 8_000), Some((133_369, 2_500_000)));
+        // The next gain's hold keeps the last gain, not the login's points: the
+        // dip back to them after each kill counted the zone's AP again in
+        // Shugo's Ledger, each time (1.16M "gained" in 40 min, HappyDon).
+        p.set_override_timestamp(Some(now + 10_000));
+        p.parse_perfect_packet(&hex("13abff700b020000000000a025260000000000"));
+        assert_eq!(storage.abyss_points_at(now + 11_000), Some((133_369, 2_500_000)));
+        assert_eq!(storage.abyss_points_at(now + 13_000), Some((134_000, 2_500_000)));
     }
 
     /// The Abyss Points as the game sent them on 2026-11-02 (132,456, then
@@ -4888,8 +5346,8 @@ mod tests {
         p.parse_perfect_packet(&hex("13abff6805020000000000a025260000000000"));
         p.parse_perfect_packet(&hex("13abfff908020000000000a025260000000000"));
         let (_, events) = storage.kda_since(0).unwrap();
-        let told: Vec<_> = events.iter().map(|e| (e.amount, e.abyss)).collect();
-        assert_eq!(told, vec![(None, Some(true)), (Some(913), None)]);
+        let told: Vec<_> = events.iter().map(|e| (e.amount, e.abyss, e.week)).collect();
+        assert_eq!(told, vec![(None, Some(true), None), (None, None, Some(132_456)), (Some(913), None, Some(133_369))]);
     }
 
     /// Kinah gained today at a login, then a pickup; the week's Abyss Points
@@ -5069,6 +5527,29 @@ mod tests {
         assert_eq!(storage.odyle_energy(), Some((0, 1995)));
     }
 
+    /// A member's login (2026-12-01 14:30 UTC): eight benefits of the
+    /// membership (id 4) from 2026-10-03 to 2026-12-03 03:34:33 UTC, and
+    /// auto-loot (id 8), whose end isn't the membership's.
+    const SUBSCRIPTIONS: &str = "c4013be309220400000057e9d3ffa001000057d5f739a2010000230400000057e9d3ffa001000057d5f739a2010000250400000057e9d3ffa001000057d5f739a2010000260400000057e9d3ffa001000057d5f739a2010000270400000057e9d3ffa001000057d5f739a2010000280400000057e9d3ffa001000057d5f739a2010000290400000057e9d3ffa001000057d5f739a20100002a0400000057e9d3ffa001000057d5f739a20100002c08000000c7915402a1010000334b9c3ea2010000";
+
+    #[test]
+    fn membership_end_from_the_subscription_list() {
+        let (storage, mut p) = processor();
+        assert_eq!(storage.membership_ends(), None);
+        p.parse_perfect_packet(&hex(SUBSCRIPTIONS));
+        // 2026-12-03 03:34:33 UTC.
+        assert_eq!(storage.membership_ends(), Some(1_796_268_873_047));
+        // Only auto-loot: no membership.
+        let only_loot = hex("193be3012c08000000c7915402a1010000334b9c3ea2010000");
+        assert_eq!(membership_ends_in(&only_loot), Some(0));
+        p.parse_perfect_packet(&only_loot);
+        assert_eq!(storage.membership_ends(), Some(0));
+        // A list cut short reads as nothing.
+        let mut cut = hex(SUBSCRIPTIONS);
+        cut.pop();
+        assert_eq!(membership_ends_in(&cut), None);
+    }
+
     #[test]
     fn odyle_energy_without_charged_energy_is_read() {
         let (storage, mut p) = processor();
@@ -5155,6 +5636,55 @@ mod tests {
         p.parse_perfect_packet(&[0x08, 0x1d, 0x97, 0x00, 0x00]);
         assert_eq!(storage.party_generation(), generation);
         assert!(!storage.take_combat_reset_requested());
+    }
+
+    /// A lobby party, 2026-11-27: EOxx kicked from slot 5, then BeeG and
+    /// Luxvile joined into it (`0b 97`) while every roster after kept slot 5
+    /// empty. Each shows from their join notice, the next joiner into the
+    /// slot replaces them, and a roster that changes drops them.
+    #[test]
+    fn a_member_the_roster_leaves_out_shows_from_their_join() {
+        use crate::combat::data_storage::PartyMember;
+        let hex = |s: &str| (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect::<Vec<u8>>();
+        let luxvile = hex("350B970C05472C040000002105074C757876696C65210000002D0000008F0600000121052105038056010000000000000102");
+        let (name, member) = party_join(&luxvile).expect("a join notice");
+        assert_eq!(name, "Luxvile");
+        assert_eq!((member.slot, member.server_id, member.level, member.gear_score, member.combat_power), (5, 1313, 45, 1679, 87_680));
+
+        let (storage, mut p) = processor();
+        storage.set_local_character_name(Some("Naicha".into()));
+        let m = |slot| PartyMember { slot, ..Default::default() };
+        let roster = || vec![("SYBS".into(), m(1)), ("Naicha".into(), m(2)), ("Candy0".into(), m(3)), ("Schrank".into(), m(4))];
+        storage.set_party_roster(roster(), true);
+        storage.note_party_join("BeeG".into(), m(5));
+        // The roster after it, slot 5 empty: BeeG stays.
+        storage.set_party_roster(roster(), true);
+        assert!(storage.get_party_members().contains_key("BeeG"));
+        // Luxvile into slot 5: BeeG has gone.
+        p.parse_perfect_packet(&luxvile);
+        let names = storage.get_party_members();
+        assert!(names.contains_key("Luxvile") && !names.contains_key("BeeG"));
+        storage.set_party_roster(roster(), true);
+        assert!(storage.get_party_members().contains_key("Luxvile"));
+        // Schrank leaves: the roster changed, and Luxvile, never in one, goes.
+        storage.set_party_roster(roster().into_iter().take(3).collect(), true);
+        assert_eq!(storage.get_party_members().len(), 3);
+        // A roster naming a joiner keeps them as any other member.
+        storage.note_party_join("Pluffy".into(), m(4));
+        let mut with_pluffy = roster().into_iter().take(3).collect::<Vec<_>>();
+        with_pluffy.push(("Pluffy".into(), m(4)));
+        storage.set_party_roster(with_pluffy, true);
+        storage.set_party_roster(roster().into_iter().take(2).chain([("Pluffy".into(), m(4))]).collect(), true);
+        assert!(storage.get_party_members().contains_key("Pluffy"));
+    }
+
+    /// A join notice while not in a party is not taken.
+    #[test]
+    fn a_join_notice_outside_a_party_is_left_alone() {
+        use crate::combat::data_storage::PartyMember;
+        let (storage, _) = processor();
+        storage.note_party_join("Stranger".into(), PartyMember { slot: 2, ..Default::default() });
+        assert!(storage.get_party_members().is_empty());
     }
 
     /// Leaving a raid others are still in (2026-10-14, 03:18:39): the roster
@@ -5299,7 +5829,7 @@ mod tests {
     /// A login record shaped like the one of 2026-11-12 (Global): 1,347 bytes
     /// of option data, no skill customizing, char key 4385, 350 bytes of
     /// customizing data, then entity 15532 (`ac 79`) and 4 bytes more.
-    fn login_record(result: [u8; 2], skills: u8, tail: usize) -> Vec<u8> {
+    fn login_bytes(result: [u8; 2], skills: u8, tail: usize) -> Vec<u8> {
         let mut body = vec![0x53, 0x20];
         body.extend(367043369630931093i64.to_le_bytes());
         body.extend([0; 8]);
@@ -5317,6 +5847,16 @@ mod tests {
         let mut packet = vec![(len as u8) | 0x80, (len >> 7) as u8];
         packet.extend(body);
         packet
+    }
+
+    /// A Dimensional Invasion opening (2026-11-13 20:30 UTC+8): its 3-minute
+    /// entry window.
+    #[test]
+    fn a_timed_event_reads_as_a_log_line() {
+        let line = timed_event(&hex("20016003a5aa070131e2e2d4a101000031e2e2d4a101000051a1e5d4a1010000")).unwrap();
+        assert!(line.starts_with("Dimensional Invasion (Elyos) 120101 kind 3 state 1:"), "{line}");
+        assert!(line.contains("2026-11-13 12:30:01 UTC") && line.ends_with("2026-11-13 12:33:01 UTC"), "{line}");
+        assert_eq!(timed_event(&hex("0d0160003d9f06008004d8d4a1010000")).map(|l| l.starts_with("Shugo Festival (Elyos) 110013")), Some(false));
     }
 
     /// Dungeon states of a 600071 run (2026-10-09) and the Shugo Festival's
@@ -5345,19 +5885,28 @@ mod tests {
     }
 
     #[test]
+    fn a_login_start_is_63_e2_and_five_bytes() {
+        assert!(login_start(&[0x0B, 0x63, 0xE2, 0x03, 0x3F, 0x00, 0x53, 0x00]));
+        assert!(login_start(&[0x0B, 0x63, 0xE2, 0x03, 0x3C, 0x00, 0x50, 0x00]), "#213's");
+        assert!(!login_start(&[0x0C, 0x63, 0xE2, 0x03, 0x3F, 0x00, 0x53, 0x00, 0x00]));
+        assert!(!login_start(&[0x0B, 0x62, 0xE2, 0x03, 0x3F, 0x00, 0x53, 0x00]));
+    }
+
+    #[test]
     fn a_login_record_names_you() {
-        assert_eq!(login_record_entity(&login_record([0, 0], 0, 4)), Some(15532));
-        assert_eq!(login_record_entity(&login_record([0, 0], 2, 0)), Some(15532), "skill entries are skipped");
-        assert_eq!(login_record_entity(&login_record([1, 0], 0, 4)), None, "a failed login");
-        assert_eq!(login_record_entity(&login_record([0, 0], 0, 40)), None, "not the layout");
-        let mut cut = login_record([0, 0], 0, 4);
+        let id = |p: &[u8]| login_record(p).map(|(_, id)| id);
+        assert_eq!(login_record(&login_bytes([0, 0], 0, 4)), Some((367_043_369_630_931_093, 15532)));
+        assert_eq!(id(&login_bytes([0, 0], 2, 0)), Some(15532), "skill entries are skipped");
+        assert_eq!(id(&login_bytes([1, 0], 0, 4)), None, "a failed login");
+        assert_eq!(id(&login_bytes([0, 0], 0, 40)), None, "not the layout");
+        let mut cut = login_bytes([0, 0], 0, 4);
         cut.truncate(400);
-        assert_eq!(login_record_entity(&cut), None);
+        assert_eq!(login_record(&cut), None);
 
         let storage = Arc::new(DataStorage::new());
         let mut p = StreamProcessor::new(storage.clone(), Arc::new(SkillLookup::new()), Arc::new(NpcLookup::new()));
         storage.set_local_identity_from_game(4451, Some("Naicha".into()));
-        p.parse_perfect_packet(&login_record([0, 0], 0, 4));
+        p.parse_perfect_packet(&login_bytes([0, 0], 0, 4));
         assert_eq!(storage.local_player_id(), Some(15532));
         assert_eq!(storage.local_character_name(), None, "the self record names this one");
     }
@@ -5654,6 +6203,43 @@ mod tests {
         assert_eq!((me.level, me.gear_score, me.combat_power), (Some(35), Some(426), Some(27_564)));
     }
 
+    #[test]
+    fn a_boss_hp_past_two_to_the_31_is_read_and_kept() {
+        // Triton for ten on KR/TW since 2026-11-11: 2,714,400,000 HP. Read in
+        // 32 bits it came out negative and was dropped.
+        let bytes = hex("80eaa98e0a");
+        let v = read_varint64(&bytes, 0);
+        assert_eq!((v.value, v.length), (2_714_400_000, 5));
+        assert_eq!(read_varint64(&bytes[..4], 0).length, 0);
+        let storage = Arc::new(DataStorage::new());
+        storage.append_mob_hp(25_839, 2_714_400_000);
+        storage.set_mob_current_hp(25_839, 2_500_000_000);
+        assert_eq!(storage.get_mob_hp(25_839), Some(2_714_400_000));
+        assert_eq!(storage.get_mob_current_hp(25_839), Some(2_500_000_000));
+    }
+
+    #[test]
+    fn the_gear_score_update_is_read() {
+        // 2026-11-28 12:23:06: 1,656 with a piece off, the highest 1,702.
+        let packet = hex("0e1d5678060000a6060000");
+        assert_eq!(gear_score_update(&packet), Some(1656));
+        let mut above = packet.clone();
+        above[3] = 0xa7; // 1,703: above the highest
+        assert_eq!(gear_score_update(&above), None);
+        assert_eq!(gear_score_update(&packet[..10]), None);
+    }
+
+    #[test]
+    fn the_combat_power_update_is_read() {
+        // 2026-11-28: 111,758 after a soulbind line came off, highest 111,769.
+        let packet = hex("1656368eb401000000000099b4010000000000");
+        assert_eq!(combat_power_update(&packet), Some(111_758));
+        assert_eq!(combat_power_update(&packet[..18]), None);
+        let mut other = packet.clone();
+        other[2] = 0x37;
+        assert_eq!(combat_power_update(&other), None);
+    }
+
     /// The end of Nullception's self record while in a legion (2026-10-14):
     /// its name sits before the combat power (100,387; the next u64 is
     /// 100,687), and the entries after it also match once more further on,
@@ -5760,6 +6346,30 @@ mod tests {
         let mut garbled = record.clone();
         garbled[13] = 0x07;
         assert!(!processor.scan_for_embedded_04_8d(&garbled));
+    }
+
+    /// Players under entity 100 (#210): a killer that was entity 45 for an
+    /// Abyss fight (server 1506), and a victim that was entity 54. Both
+    /// records were skipped, and the kills and assists on them lost.
+    #[test]
+    fn kill_records_with_ids_under_100() {
+        let kill = |victim: &[u8], owner: &[u8]| {
+            [&[0x04, 0x8d][..], victim, &[0x57, 0x5f, 0xe1, 0x00], owner, &[0xe2, 0x05, 0x06], b"Killer", &[0x08], b"MyLegion", &[0x01, 0x00]]
+                .concat()
+        };
+        let by_45 = ownership_records(&kill(&[0xec, 0x08], &[0x2d]));
+        assert_eq!(by_45.len(), 1);
+        assert_eq!((by_45[0].summon_id, by_45[0].owner_id, by_45[0].server_id), (1132, 45, 1506));
+        assert_eq!(by_45[0].name, "Killer");
+
+        let of_54 = ownership_records(&kill(&[0x36], &[0xbe, 0x7c]));
+        assert_eq!(of_54.len(), 1);
+        assert_eq!((of_54[0].summon_id, of_54[0].owner_id), (54, 15934));
+
+        // Still nothing when the name doesn't fit, small ids or not.
+        let mut garbled = kill(&[0x36], &[0x0c]);
+        garbled[10] = 0x30;
+        assert!(ownership_records(&garbled).is_empty());
     }
 
     // ===== Stagger gauge (05 E0), from the solo capture of 2026-10-22 =====

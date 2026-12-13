@@ -1,6 +1,8 @@
 {
   "header": {
     "title": "Aion2DpsMeter",
+    "pluginDock": "插件停靠栏",
+    "refreshPlugins": "重新加载插件",
     "display": {
       "dps": "DPS",
       "total": "DMG",
@@ -23,14 +25,22 @@
         "stagger": "破防",
         "bossStagger": "首领破防 %",
         "statColours": "数值配色",
-        "deaths": "死亡次数"
+        "deaths": "死亡次数",
+        "parse": "DPS 百分位",
+        "rank": "名次数字"
       },
       "sortBy": "按此排序",
       "menuTip": "选择各行显示的项目。滚轮或右键：下一个项目",
       "bossStaggerTip": "在首领的 HP 条上显示破防量表已削减多少",
       "sortCol": "排序",
       "showCol": "显示",
-      "statColoursTip": "每项数值在行、菜单和按钮上以各自的颜色显示"
+      "statColoursTip": "每项数值在行、菜单和按钮上以各自的颜色显示",
+      "parseOverall": "全部",
+      "parseByCp": "按战斗力",
+      "parseOverallTip": "与此首领、此职业的所有记录比较",
+      "parseByCpTip": "与战斗力相近玩家的记录比较",
+      "parseTip": "每位玩家的 DPS 在 a2tools.app 此首领与职业的记录中的排名（0～100）",
+      "rankTip": "每行在当前排序中的名次,显示在职业图标前"
     },
     "updates": {
       "meter": "A2Tools DPS Meter {version} 可更新",
@@ -159,7 +169,10 @@
       "parriedTakenTip": "受到的攻击中格挡的比例，括号内为完美格挡",
       "parryRateTip": "你的攻击中被目标格挡的比例",
       "stagger": "破防",
-      "staggerTip": "对首领破防条造成的破防值，括号内为占全部破防的比例"
+      "staggerTip": "对首领破防条造成的破防值，括号内为占全部破防的比例",
+      "parse": "DPS 百分位",
+      "parseTip": "战斗结束时对照当时的记录；与现在不同时，括号内为现在的值",
+      "parseAsOf": "{date} 的记录"
     },
     "titleFor": "针对",
     "titleVs": "vs",
@@ -231,6 +244,7 @@
     },
     "fightTimeline": "战斗时间线",
     "replay": {
+      "noOthersTiming": "其他玩家的命中时间未被记录，因此回放不包含“其他”。结束回放即可查看观测到的总伤害。",
       "label": "回放",
       "title": "回放",
       "play": "播放回放",
@@ -257,6 +271,15 @@
     "hpsChart": "每秒治疗",
     "sectionChart": "图表",
     "showSections": "显示的部分",
+    "zoom": {
+      "label": "缩放",
+      "in": "放大",
+      "out": "缩小",
+      "fit": "全部",
+      "fitTitle": "显示整场战斗",
+      "hint": "Ctrl + 鼠标滚轮以指针为中心缩放；拖动轨道可移动。",
+      "position": "战斗的可见范围"
+    },
     "hoverTooltip": {
       "loading": "加载中...",
       "empty": "此战斗没有技能数据",
@@ -387,6 +410,7 @@
     "title": "设置",
     "lockedPort": "检测到的连接",
     "resetDetection": "重新检测",
+    "mirroredCapture": "游戏在另一台电脑上运行（镜像捕获）",
     "characterName": "我的角色",
     "characterNamePlaceholder": "输入你的角色名称",
     "pinMeToTop": "将我的行置顶",
@@ -434,7 +458,9 @@
     "roundDps": "DPS 以千为单位显示 (13k)",
     "showDpsSuffix": "DPS 后显示 /s",
     "autoHideMeter": "AION2 不在前台时隐藏",
-    "hideWhenGameClosed": "AION2 关闭时隐藏",
+    "hideWhenGameClosed": "AION2 关闭时隐藏计量器",
+    "hideForGameMenus": "打开游戏菜单时隐藏叠加层",
+    "hideForGameMenusAlt": "此处无法区分按住 Alt 与打开菜单：游戏以管理员身份运行而计量器没有，因此 Windows 对计量器隐藏了 Alt 键。请开启“以管理员身份运行”（高级），按住 Alt 时叠加层即可保持显示。",
     "closeWithGame": "AION2 关闭时一并关闭计量器",
     "hideWhenSolo": "仅在队伍中显示",
     "hideOutOfCombat": {
@@ -444,11 +470,20 @@
     },
     "showSuspendBtn": "显示暂停捕获按钮",
     "showLockBtn": "显示点击穿透锁定按钮",
+    "lockKeepButtons": "锁定时按钮仍可点击",
+    "editLayout": "排列计量器、图钉与小部件",
+    "editLayoutBtn": "编辑布局",
+    "editLayoutUnsupported": "此桌面会自行决定计量器窗口的位置，因此无法在这里编辑布局。",
+    "showDockBtn": "显示插件停靠栏按钮",
+    "showRefreshPluginsBtn": "显示重新加载插件按钮",
+    "showEditLayoutBtn": "显示编辑布局按钮",
     "playerLimit": {
       "label": "最大显示人数"
     },
     "partyPresence": "显示队伍中的 A2Tools 用户",
+    "crashDiagnostics": "崩溃诊断",
     "debugLogging": "调试日志",
+    "watchdog": "卡住监视",
     "quit": "退出",
     "discord": {
       "title": "Discord",
@@ -474,7 +509,13 @@
       "reconnecting": "正在重新连接面板…",
       "player": "玩家",
       "displayName": "直播中显示的名字",
-      "displayNamePlaceholder": "你的角色名"
+      "displayNamePlaceholder": "你的角色名",
+      "sources": "更多浏览器源",
+      "sourcesHelp": "计量器在游戏上显示的每个部件都有自己的网址。整体布局会把所有部件显示在它们在屏幕上的位置：把这个源设成与游戏采集相同的大小，并放在游戏上方。",
+      "sourceLayout": "整体布局（拉伸覆盖在游戏上）",
+      "sourceFpPin": "飞行力标记",
+      "sourceDamageNumbers": "浮动数字",
+      "sourceWidget": "小组件：{name}"
     },
     "version": "版本",
     "update": {
@@ -544,6 +585,7 @@
       }
     },
     "textureOffset": "错开纹理",
+    "textureMine": "仅应用于我的条",
     "barTexture": {
       "label": "条形纹理",
       "supportersOnly": "支持者专属：在上方的 A2 Tools 账号中登录即可使用。",
@@ -620,13 +662,17 @@
       "toggle": "显示/隐藏窗口",
       "pressKeys": "请按下按键...",
       "tooManyKeys": "最多 3 个键",
+      "unsupportedKey": "请换一个键",
       "plugins": "显示/隐藏插件窗口",
+      "layout": "编辑布局",
       "hidePins": "同时隐藏插件图钉",
       "notSet": "未设置",
       "restoreDefaults": "恢复默认",
       "hint": "点击一个快捷键，然后按下 1 到 3 个键。按 Esc 取消。",
       "lock": "锁定/解锁悬浮窗",
-      "openDesktop": "桌面快捷键"
+      "openDesktop": "桌面快捷键",
+      "pluginsGroup": "插件",
+      "clear": "清除"
     },
     "defaultMeterMode": {
       "label": "启动时的目标模式"
@@ -653,6 +699,12 @@
         "off": "不限制"
       }
     },
+    "trainAutoReset": {
+      "label": "训练模式自动重置",
+      "options": {
+        "off": "关闭"
+      }
+    },
     "historyLimit": {
       "label": "历史记录保留的战斗数",
       "options": {
@@ -674,9 +726,11 @@
       "failed": "登录失败：{error}",
       "supporter": "赞助者",
       "autoUpload": "自动上传首领战",
-      "autoUploadHint": "首领战结束时会以你在 a2tools.app 选择的公开设置上传到你的账号。其他玩家的名称会被遮蔽。木桩战斗不会上传。",
+      "autoUploadHint": "首领战结束时会以你在 a2tools.app 选择的公开设置上传到你的账号。其他玩家的名称会被遮蔽。在 a2tools.app 选择显示名称的队友会显示完整名称。木桩战斗不会上传。",
+      "partyNames": "在队伍日志中显示我的名称",
+      "partyNamesHint": "在队友上传的日志中，你的角色名称会完整显示，并计入排行榜。开启：在你下次登录状态下上传队伍战斗时关联角色，然后检查最近 30 天。关闭：立即从排行榜移除，已保存的日志会在几小时内重新遮蔽。",
       "guestUpload": "无需账号上传首领战",
-      "guestUploadHint": "首领战结束后，会以公开形式上传到 a2tools.app，无需账号。其他玩家仍会被隐藏。之后登录时，从这台电脑上传的战斗会归你所有。",
+      "guestUploadHint": "首领战结束后，会以公开形式上传到 a2tools.app，无需账号。其他玩家仍会被隐藏。在 a2tools.app 选择显示名称的队友会显示完整名称。之后登录时，从这台电脑上传的战斗会归你所有。",
       "guestClaimHint": "从这台电脑上传的战斗会为你保留。在这里登录即可归你所有，或获取代码在其他设备上认领。",
       "guestClaimButton": "获取认领代码",
       "guestClaimCode": "登录后在 {url} 输入 {code}。代码 15 分钟后失效。",
@@ -701,6 +755,7 @@
       "characterName": "你的游戏角色名和 ID，让计量器知道哪一行是你。通常会自动识别。",
       "device": "计量器读取游戏流量的网络连接。自动检测会找到它；使用 VPN 时请手动选择。",
       "lockedPort": "发现游戏所用的适配器和端口。",
+      "mirroredCapture": "适用于 AION2 在另一台电脑运行、而这台电脑读取游戏流量镜像副本的情况：以混杂模式读取所有网卡（包括没有地址的），且这台电脑不需要 AION2 窗口。重启计量器后生效。",
       "defaultMeterMode": "计量器启动时的目标模式：首领、目标、训练或全部。",
       "playerLimit": "计量器显示的玩家行数，其余的不显示。",
       "pinMeToTop": "无论伤害多少，你的行都排在第一。",
@@ -711,6 +766,9 @@
       "roundDps": "13,412 显示为 13k。",
       "showSuspendBtn": "在计量器上显示一个按钮，按下后停止读取游戏流量，再按一次恢复。",
       "showLockBtn": "让计量器忽略鼠标、点击直接作用于游戏的按钮。",
+      "lockKeepButtons": "计量器锁定时，按钮仍可点击；其他地方的点击会传到游戏。",
+      "editLayout": "一次解锁计量器、FP 图钉与所有插件小部件，拖动到想要的位置。完成会保留新位置；取消会恢复原位。",
+      "showDockBtn": "在计量器上放一个打开和关闭插件停靠栏的按钮。",
       "windowOpacity": "计量器背景的透明程度。条形和文字不受影响。",
       "titleOpacity": "统计窗口标题栏的透明程度，与下方背景分开设置。移动它之前，它跟随背景不透明度。",
       "meterOpacity": "彩色伤害条的不透明程度。",
@@ -719,27 +777,33 @@
       "partyStat": "在计量器和详情中显示在每位玩家名称旁的数字。只有你自己队伍的成员才有。",
       "barTexture": "为计量条加上纹理，感谢您对 A2 Tools 的支持。",
       "textureOffset": "每条的纹理从不同位置开始，让各条看起来不一样。",
+      "textureMine": "只有你自己的条使用纹理，其他人的条保持普通样式。",
       "trainingMode": "训练模式下详情窗口显示哪些木桩：全部一起，或只显示你打得最多的那个。",
       "trainTimeLimit": "训练模式下，只记录你第一次攻击后这段时间内对训练假人的攻击。之后计量器会停止，直到按下刷新，时间才会重新开始。",
+      "trainAutoReset": "训练模式下，停止攻击训练假人超过这段时间后再次攻击，会开始新的战斗。在此之前，上一场战斗会一直显示在计量器上。",
       "historyLimit": "历史记录保留的战斗数量。保存新战斗时会删除较旧的战斗，但保有个人最佳记录的战斗除外。每场战斗约 70 KB，5,000 场约 350 MB。调低上限后，下次保存时会删除超出新上限的最旧战斗。",
       "allTargetsWindow": "全部目标模式下，计量器汇总最后一次命中前这段时间内命中的所有目标。",
       "updateRate": "统计数字多久刷新一次。越快越早显示伤害，但占用更多 CPU。",
       "partyPresence": "同样使用 A2Tools 的队友会在你的名字旁看到小小的 A2 标记，你也会看到他们的。队伍中任何使用 A2Tools 的人都看得到，因此会知道你使用第三方计量器。只会发送角色名称与服务器的哈希值。",
+      "crashDiagnostics": "计量器自己关闭时使用：一次打开调试日志、数据包日志、卡住监视和崩溃转储，这样崩溃后「发送日志给开发者」就有开发者需要的一切。Windows 会询问一次管理员权限。崩溃转储包含计量器内存的一部分，其中可能有名字或聊天内容。此外 Windows 会更仔细地监视计量器的内存，会让它稍慢一些；这部分从下次启动起生效。",
       "debugLogging": "写入开发者用于排查问题的诊断日志。",
+      "watchdog": "每隔几秒检查计量器各部分是否仍有响应，若有部分停住，会在日志中记录是哪一部分。有助于找出卡住的原因；建议与调试日志一起开启。",
       "saveRawPackets": "记录原始游戏流量以便提交错误报告。调试日志会随之开启。",
       "globalHotkeys": "下面的按键在游戏处于前台时也能使用。关闭后，这些按键会释放给其他程序。在 Linux 上由桌面注册这些按键，桌面可能会请你批准。",
       "pluginDevMode": "从这台电脑上的文件夹加载插件，用于开发和测试。这些插件未经审核，请只加载你信任的插件。",
       "showMeter": "关闭：只显示插件。统计仍在后台记录战斗并上传。可在此处、用显示/隐藏快捷键，或插件窗口上的统计按钮重新显示。",
       "clearOnZone": "切换区域后，何时从统计中清除上一场战斗。所有战斗都会保留在历史记录中。",
       "hideWhenGameClosed": "游戏未运行时隐藏计量器，游戏启动后再次显示。",
+      "hideForGameMenus": "打开游戏菜单、背包或地图时，计量器和所有叠加层会隐藏，关闭后重新显示。按住 Alt 显示光标时保持显示，以便点击。",
       "closeWithGame": "AION2 关闭约 10 秒后，计量器会自动关闭。若比游戏先启动，会等待游戏开启。",
       "hidePins": "上面的快捷键除了插件窗口和停靠栏，也会隐藏插件图标和图钉。新出现的也保持隐藏，直到再次按下。",
       "hideWhenSolo": "不在队伍中时隐藏计量器，加入队伍后再次显示。显示/隐藏快捷键仍可随时打开它。",
       "hideOutOfCombat": "脱离战斗达到该时长后隐藏计量器，下一次命中时再次显示。设置、历史记录或详情窗口打开时，或鼠标停在计量器上时不会隐藏。",
       "runAsAdmin": "显示游戏帧率需要此项。每次启动计量器时 Windows 都会询问。",
-      "shareData": "将你所在服务器的野外首领计时和补给委托分享给 a2tools.app，让大家的 A2Tools 保持同步：你地图上的首领、你看到被击杀的首领及其血量，每次重置后的委托板，以及你打开的排行榜。不会发送任何关于你角色的信息。",
+      "shareData": "将你所在服务器的野外首领计时和补给委托分享给 a2tools.app，让大家的 A2Tools 保持同步：你地图上的首领、你看到被击杀的首领及其血量，每次重置后的委托板，你打开的排行榜，以及你的采集结果和采集技能等级。装有 Roster 插件时，还会发送你的战斗力和装备分数的变化、随之变化的属性和物品以及你的职业和等级，用来找出游戏如何计算战斗力。不会发送任何能识别你角色的信息。",
       "pluginAutoUpdate": "计量器启动时，插件更新会在后台自动安装。要求新权限的更新仍会等待你的同意。",
-      "meterAnchor": "行增减时保持不动的计量器边缘。"
+      "meterAnchor": "行增减时保持不动的计量器边缘。",
+      "parseAnim": "首领倒下时 DPS 百分位弹出显示，最高者最后出现且最醒目。"
     },
     "globalHotkeys": "使用快捷键",
     "hotkeyConsent": {
@@ -802,6 +866,7 @@
       "showMeter": "显示统计",
       "hideClosed": "AION2 关闭时隐藏",
       "hideUnfocused": "AION2 不在前台时隐藏",
+      "hideInMenus": "游戏菜单打开时隐藏（与计量器一起）",
       "inDock": "放入插件停靠栏（关闭：单独窗口）",
       "search": "搜索",
       "noMatch": "没有匹配的插件。",
@@ -809,14 +874,46 @@
       "permFps": "显示游戏帧率（在 Windows 上，计量器会为此请求以管理员身份运行）",
       "permDeathRecap": "被玩家击杀后：对方是谁，以及对你造成的伤害",
       "permLootRolls": "查看掷骰分配的战利品：物品、谁掷出多少点，以及谁获得了它",
+      "permLoot": "查看你的战利品:捡到或获得的物品,以及采集到的东西",
       "permBlackMarket": "打开商店时查看黑云商人的货品：物品及其价格",
-      "permKda": "统计你对玩家的击杀、助攻和死亡次数（不含名称）",
+      "permKda": "统计你对玩家的击杀、助攻和死亡，并给出你击杀或协助击杀的玩家名称",
       "permStats": "查看你角色的属性，例如冷却缩减",
+      "permParty": "查看队伍成员的名称与职业",
+      "permReady": "查看队伍中有多少人已准备，不看是谁",
+      "permInventory": "查看角色背包和个人仓库中的物品",
       "permScreenshot": "截取自身窗口的截图，到剪贴板和你的截图文件夹",
+      "permHotkeys": "使用你在“设置 → 快捷键”中为它设置的快捷键（只会得知这些按键）",
       "testHint": "任何人都可以试用的早期版本，和其他插件一样经过签名。它们可能会变化或还不完善：发现问题请告诉我们。",
       "testTitle": "测试插件",
       "autoUpdate": "自动更新插件",
-      "whatsNew": "{version} 的新内容"
+      "whatsNew": "{version} 的新内容",
+      "accessTitle": "权限",
+      "accessSees": "可见",
+      "accessCan": "可做",
+      "optionsTitle": "设置",
+      "more": "更多",
+      "less": "收起",
+      "chipCharacter": "你的角色",
+      "chipParty": "你的队伍",
+      "chipReady": "准备状态",
+      "chipStats": "你的属性",
+      "chipLoot": "你的战利品",
+      "chipInventory": "背包和仓库",
+      "chipLootRolls": "掷骰",
+      "chipBlackMarket": "黑云商人",
+      "chipKda": "PvP 击杀与死亡",
+      "chipDeathRecap": "谁击杀了你",
+      "chipBossTimers": "首领计时",
+      "chipFps": "帧率",
+      "chipWindow": "独立窗口",
+      "chipWidgets": "小组件",
+      "chipNotify": "消息",
+      "chipStorage": "保存数据",
+      "chipScreenshot": "截图",
+      "chipHotkeys": "快捷键",
+      "chipDecoder": "游戏数据（{n}）",
+      "decoderIntro": "它读取的游戏数据可能包含其他玩家。",
+      "decoderTip": "读取选定的游戏字段（可能包含其他玩家）"
     },
     "clearOnZone": {
       "label": "清空统计",
@@ -837,6 +934,346 @@
         "middle": "中间",
         "bottom": "底部"
       }
+    },
+    "damageNumbers": {
+      "title": "浮动数字",
+      "hint": "把你的攻击以数字显示在游戏上，附带技能图标和命中标签。用布局编辑器放置位置。",
+      "enabled": "显示浮动数字",
+      "preview": "预览",
+      "place": "在屏幕上放置",
+      "reset": "重置选项",
+      "tabs": {
+        "skills": "技能",
+        "display": "显示",
+        "appearance": "外观"
+      },
+      "hidden": {
+        "hint": "关闭某个技能即可隐藏它的数字。浮动数字开启时用过的技能会被标记。",
+        "none": "此职业没有可列出的技能。",
+        "used": "已用",
+        "active": "伤害",
+        "other": "其他",
+        "healing": "治疗"
+      },
+      "merge": {
+        "label": "每次施放一个数字",
+        "tip": "同一技能同时命中的伤害合并为一个数字。"
+      },
+      "dot": {
+        "label": "持续伤害",
+        "tip": "显示持续伤害技能的跳数，更小更淡。"
+      },
+      "style": {
+        "label": "样式",
+        "tip": "弧线：数字沿曲线落下。直列：笔直向下。单个：一次一个数字，原地显示。",
+        "options": {
+          "arc": "弧线",
+          "column": "直列",
+          "single": "单个"
+        }
+      },
+      "motion": {
+        "label": "移动方式",
+        "tip": "从上到下：数字从顶部出现并落下。从下到上：从底部出现并上升。从中间：在中间出现，伤害向下、治疗向上。",
+        "options": {
+          "down": "从上到下",
+          "rise": "从下到上",
+          "middle": "从中间"
+        }
+      },
+      "side": {
+        "label": "弯曲方向",
+        "tip": "弧线向哪边弯曲。",
+        "options": {
+          "right": "右",
+          "left": "左"
+        }
+      },
+      "distance": {
+        "label": "距离",
+        "tip": "数字在显示期间移动的距离。"
+      },
+      "curve": {
+        "label": "弧度",
+        "tip": "弧线向外弯曲的程度。"
+      },
+      "gap": {
+        "label": "弧线间距",
+        "tip": "你的数字与你受到的数字起点相隔多远。"
+      },
+      "count": {
+        "label": "同时显示数量",
+        "tip": "屏幕上最多显示这么多。来得更快的命中排队等待，最弱的会被舍弃。"
+      },
+      "duration": {
+        "label": "显示时间",
+        "tip": "数字停留的时间。大暴击会停留稍久。"
+      },
+      "icon": {
+        "label": "技能图标"
+      },
+      "name": {
+        "label": "技能名称"
+      },
+      "tags": {
+        "label": "命中标签",
+        "tip": "在每个数字下显示暴击、背击、完美、连击和命中次数。"
+      },
+      "position": {
+        "label": "背击与正面攻击",
+        "tip": "标记：背击和正面攻击显示为彩色徽章，技能图标也用同色描边。标签：与其他命中标签一起以彩色文字显示。关闭：不显示。",
+        "options": {
+          "mark": "标记",
+          "tag": "标签",
+          "off": "关闭"
+        }
+      },
+      "dps": {
+        "label": "你的DPS",
+        "tip": "在数字上方显示你的每秒伤害，从停顿后的第一次命中开始计算。"
+      },
+      "numbers": {
+        "label": "数字",
+        "options": {
+          "short": "简写 (12.3K)",
+          "full": "完整 (12,345)"
+        }
+      },
+      "look": {
+        "label": "风格",
+        "options": {
+          "classic": "经典",
+          "clean": "简洁",
+          "neon": "霓虹",
+          "ink": "漫画"
+        }
+      },
+      "size": {
+        "label": "大小"
+      },
+      "critSize": {
+        "label": "暴击大小",
+        "tip": "暴击比普通命中大多少。"
+      },
+      "bigCritSize": {
+        "label": "大暴击大小",
+        "tip": "大暴击比普通命中大多少。"
+      },
+      "bigCritTop": {
+        "label": "大暴击：最高命中",
+        "tip": "在你最近的命中中位于这个比例内的暴击算作大暴击。"
+      },
+      "color": {
+        "label": "颜色"
+      },
+      "critColor": {
+        "label": "暴击颜色"
+      },
+      "bigCritColor": {
+        "label": "大暴击颜色"
+      },
+      "backColor": {
+        "label": "背击颜色"
+      },
+      "frontColor": {
+        "label": "正面攻击颜色"
+      },
+      "outline": {
+        "label": "描边",
+        "tip": "深色描边，让数字在明亮特效上也清晰可读。"
+      },
+      "effects": {
+        "label": "特效",
+        "tip": "数字出现时的弹出、抖动和闪光。关闭：数字只出现并淡出。",
+        "options": {
+          "full": "完整",
+          "subtle": "轻微",
+          "off": "关闭"
+        }
+      },
+      "font": {
+        "label": "字体",
+        "options": {
+          "meter": "计量器"
+        }
+      },
+      "fps": {
+        "label": "动画帧率",
+        "tip": "越低，数字移动时占用的 CPU 和 GPU 越少，移动步幅越大。",
+        "options": {
+          "15": "15 fps",
+          "30": "30 fps",
+          "45": "45 fps",
+          "60": "60 fps"
+        }
+      },
+      "heals": {
+        "label": "你的治疗",
+        "tip": "也用绿色数字显示你的治疗，包括护盾和吸血。默认关闭。"
+      },
+      "minDamage": {
+        "label": "隐藏低于此值的伤害",
+        "tip": "小于此值的数字不显示（技能的命中合计之后）。",
+        "options": {
+          "0": "全部显示",
+          "1000": "1K",
+          "5000": "5K",
+          "10000": "10K",
+          "50000": "50K",
+          "100000": "100K"
+        }
+      },
+      "minHeal": {
+        "label": "隐藏低于此值的治疗",
+        "tip": "小于此值的治疗不显示。",
+        "options": {
+          "0": "全部显示",
+          "500": "500",
+          "2000": "2K",
+          "10000": "10K"
+        }
+      },
+      "mergeWindow": {
+        "label": "合并命中时长",
+        "tip": "一起：同时命中的技能伤害合为一个数字。更长：该时间内的命中也合并，多段技能显示一个总数。",
+        "options": {
+          "0": "一起",
+          "250": "0.25 s",
+          "500": "0.5 s",
+          "1000": "1 s"
+        }
+      },
+      "dotEvery": {
+        "label": "持续效果显示间隔",
+        "tip": "每跳显示，或将持续伤害/持续治疗的每跳合计后每隔几秒显示一次。",
+        "options": {
+          "0": "每跳",
+          "2": "2 s",
+          "3": "3 s",
+          "5": "5 s"
+        }
+      },
+      "sticky": {
+        "label": "暴击固定",
+        "tip": "暴击在上方弹出并停留原处后淡出，而不是飘动。"
+      },
+      "iconSide": {
+        "label": "图标位置",
+        "tip": "技能图标在数字的哪一侧。自动：在后面，数字右对齐时在前面。",
+        "options": {
+          "auto": "自动",
+          "left": "左",
+          "right": "右"
+        }
+      },
+      "decimals": {
+        "label": "小数位",
+        "tip": "简写数字的小数位数。自动：与游戏相同。",
+        "options": {
+          "auto": "自动",
+          "0": "12K",
+          "1": "12.3K",
+          "2": "12.34K"
+        }
+      },
+      "opacity": {
+        "label": "不透明度",
+        "tip": "数字的浓淡：越低越能透出游戏画面。"
+      },
+      "outlineWeight": {
+        "label": "描边粗细",
+        "options": {
+          "thin": "细",
+          "thick": "粗"
+        }
+      },
+      "shadow": {
+        "label": "阴影",
+        "tip": "每个数字、图标和标签下方的柔和阴影。"
+      },
+      "critFont": {
+        "label": "暴击字体",
+        "tip": "暴击使用另一种字体，或与其他数字相同。",
+        "options": {
+          "same": "相同",
+          "meter": "计量器"
+        }
+      },
+      "incoming": {
+        "label": "你受到的伤害与治疗",
+        "tip": "你受到的伤害和他人给你的治疗，显示在另一侧的第二条弧线上，弯向相反方向。"
+      },
+      "incomingHeals": {
+        "label": "你受到的治疗",
+        "tip": "队友对你的治疗，绿色显示。"
+      },
+      "incomingColor": {
+        "label": "受到伤害的颜色"
+      },
+      "incomingHits": {
+        "label": "你受到的命中",
+        "tip": "怪物和玩家的命中。"
+      },
+      "incomingDots": {
+        "label": "你受到的持续伤害",
+        "tip": "中毒、流血等的每一跳，或按“持续效果显示间隔”合计。"
+      },
+      "incomingHots": {
+        "label": "你受到的持续治疗",
+        "tip": "队友对你的持续治疗，绿色显示。"
+      },
+      "hots": {
+        "label": "你的持续治疗",
+        "tip": "你的持续治疗每一跳，与你的治疗一起显示。"
+      },
+      "potions": {
+        "label": "药水和食物",
+        "tip": "你的药水、血清和食物的治疗，绿色显示：显示“对你”一侧时显示在该侧。"
+      },
+      "groups": {
+        "yours": "你的数字",
+        "onYou": "对你",
+        "combine": "合计与隐藏",
+        "motion": "移动",
+        "onEach": "每个数字上",
+        "format": "数字格式",
+        "theme": "主题",
+        "size": "大小",
+        "colours": "颜色",
+        "text": "文字",
+        "shown": "显示的技能"
+      }
+    },
+    "backup": {
+      "title": "备份",
+      "label": "全部备份到 A2 Tools",
+      "promo": "捐助支持 A2 Tools（每年 $5），即可备份全部内容：设置、战斗记录以及每个插件的数据（PvP、采集、制作），私密保存在你的 A2 Tools 账号中。",
+      "support": "支持 A2 Tools",
+      "now": "立即备份",
+      "auto": "自动备份",
+      "autoHint": "在保存战斗后和计量器启动时进行，每小时最多一次。",
+      "slices": "包含上传切片（较大）",
+      "slicesHint": "用于上传或验证每场战斗的数据包：每场约 0.5 MB。只有以后要重新上传战斗时才需要。",
+      "restore": "恢复备份",
+      "restoreHint": "计量器会重启并恢复备份。被替换的文件保存在 restore-previous 文件夹中。",
+      "snapshot": "备份",
+      "restoreButton": "恢复",
+      "delete": "删除备份",
+      "last": "上次备份：{when}（{files} 个文件）",
+      "never": "这台电脑还没有备份过。",
+      "used": "已用 {used} / {quota} MB",
+      "readOnly": "你的支持者身份已到期：仍可恢复，但不会再创建新的备份。",
+      "running": "正在备份…",
+      "restoreConfirm": "再按一次以恢复",
+      "deleteConfirm": "再按一次以删除",
+      "restoring": "正在下载备份… 完成后计量器会重启。"
+    },
+    "parseAnim": "DPS 百分位出现动画",
+    "groups": {
+      "fights": "战斗",
+      "hide": "隐藏或关闭计量器",
+      "numbers": "数字",
+      "layout": "布局与按钮"
     }
   },
   "support": {
@@ -883,8 +1320,29 @@
     "a2toolsUser": "使用 A2Tools",
     "dpsSuffix": "/秒",
     "others": "其他",
-    "critRate": "暴击率",
-    "deaths": "本场战斗中死亡 {count} 次"
+    "deaths": "本场战斗中死亡 {count} 次",
+    "parse": "百分位 {pct}：高于此首领、此职业 {n} 条记录中的 {pct}%",
+    "parseCpUnknown": "战斗力未知：与所有玩家比较",
+    "parseFigures": "战斗力 {cp} 的最佳 DPS：一般 {p50}/s，前 25% {p75}/s，前 10% {p90}/s",
+    "parseCard": {
+      "head": "百分位（{mode}）· {n} 条记录",
+      "bestAt": "战斗力 {cp} 的最佳 DPS",
+      "typical": "一般",
+      "top25": "前 25%",
+      "top10": "前 10%",
+      "typicalCp": "50 为同战斗力的一般水平",
+      "typicalAll": "50 为此职业的一般水平"
+    },
+    "parseFew": "记录仍少（{n}）",
+    "parseNone": "未排名：伤害不足 5%，或此首领与职业的记录太少",
+    "parseVerdict": {
+      "low": "仍有进步空间",
+      "onTrack": "表现正常",
+      "great": "表现出色",
+      "top": "顶尖"
+    },
+    "parseScale": "50 为一般水平",
+    "critRate": "暴击率"
   },
   "skills": {
     "fallback": "技能 {code}",
@@ -992,6 +1450,7 @@
     "showControls": "显示控件",
     "popOut": "在单独窗口中打开",
     "pluginSettings": "插件设置",
+    "editLayout": "编辑布局",
     "hide": "隐藏（插件继续运行）",
     "close": "隐藏停靠栏（插件继续运行）",
     "hideMeter": "隐藏 DPS 计量器",
@@ -1015,6 +1474,25 @@
     "never": "绝不会发送电脑名称和角色的完整名字。",
     "policy": "隐私政策",
     "continue": "继续"
+  },
+  "layout": {
+    "title": "编辑布局",
+    "hint": "将各个部件拖到想要的位置。靠近边缘放下会自动对齐。双击插件的部件可锁定或解锁。",
+    "snap": "对齐",
+    "gridOff": "网格：关",
+    "gridOn": "网格：{px} px",
+    "cancel": "取消",
+    "done": "完成",
+    "lockAll": "全部锁定",
+    "unlockAll": "全部解锁",
+    "lockAllTip": "锁定计量器与所有插件小组件：点击会穿透到游戏",
+    "unlockAllTip": "解锁计量器与所有插件小组件"
+  },
+  "netNotice": {
+    "title": "无法连接到 A2 Tools 服务器",
+    "text": "即使重试，仍无法下载插件、更新和首领计时。这通常是网络连接的问题：Cloudflare 的免费 1.1.1.1 应用能帮大多数玩家解决。",
+    "ok": "确定",
+    "help": "解决方法"
   },
   "sharingNotice": {
     "title": "你的战斗正在帮忙建立排行榜",
@@ -1043,6 +1521,26 @@
     "none": "尚无更新说明。",
     "failed": "无法加载更新说明。也可以在下方的 GitHub 查看。"
   },
+  "feedback": {
+    "title": "反馈",
+    "intro": "发现了错误或有好点子？告诉开发者吧。只会发送你在这里输入的内容，以及计量器的版本和你的系统（例如 Windows）：不含日志，不含角色名。",
+    "message": "内容",
+    "messagePlaceholder": "发生了什么，或者你希望看到什么？",
+    "contact": "联系方式（可选）",
+    "contactPlaceholder": "邮箱或 Discord 名称",
+    "contactHint": "仅用于回复你。留空即可匿名发送。",
+    "send": "发送",
+    "sending": "正在发送...",
+    "sent": "已发送，谢谢！",
+    "empty": "请先填写内容。",
+    "tooLong": "内容太长：最多 {max} 个字符。",
+    "contactTooLong": "联系方式太长。",
+    "rateLimited": "这一小时内发送的反馈太多了，请稍后再试。",
+    "unavailable": "现在无法接收反馈，请稍后再试。",
+    "offline": "无法连接 a2tools.app。请检查网络连接后重试。",
+    "invalid": "a2tools.app 未接受：{error}",
+    "failed": "发送失败，请稍后再试。"
+  },
   "footerMenu": {
     "tip": "选择底栏显示的项目",
     "ttk": "预计击杀时间",
@@ -1051,7 +1549,8 @@
     "ping": "延迟",
     "jitter": "抖动：{ms} 毫秒",
     "fpTimer": "飞行力回满时间",
-    "fpPin": "飞行力以钉选显示"
+    "fpPin": "飞行力以钉选显示",
+    "fpDetailed": "详细飞行计时"
   },
   "chatCopy": {
     "title": "复制我的结果到游戏聊天",
@@ -1063,5 +1562,32 @@
   "fpTimer": {
     "tip": "飞行力：{now} / {max}（{pct}%），{time} 后回满",
     "tipFlying": "飞行力：{now} / {max}（{pct}%），剩余飞行 {time}"
+  },
+  "damageNumbers": {
+    "title": "浮动数字",
+    "dps": "DPS",
+    "tags": {
+      "crit": "暴击",
+      "back": "背击",
+      "front": "正面",
+      "perfect": "完美",
+      "double": "连击",
+      "crits": "暴击 {n}"
+    }
+  },
+  "fpPin": {
+    "forward": "前进",
+    "glide": "滑翔",
+    "sprint": "冲刺",
+    "flying": "飞行",
+    "refilling": "恢复中",
+    "of": "共 {time}",
+    "seconds": "{n} 秒"
+  },
+  "backupPrompt": {
+    "title": "要备份计量器数据吗？",
+    "text": "作为支持者，你的设置、战斗记录和插件数据（PvP、采集、制作）可以自动、私密地备份到你的 A2 Tools 账号，每小时最多一次。可在 设置 → A2 Tools 账号 中更改。",
+    "later": "以后再说",
+    "on": "开启备份"
   }
 }

@@ -330,8 +330,14 @@ pub fn resizable_edges(_window: &tauri::WebviewWindow, _min: tauri::LogicalSize<
 
 pub fn release_size(_window: &tauri::WebviewWindow, _min: tauri::LogicalSize<f64>) {}
 
+/// Whether the primary mouse button is held: a window drag still going on
+/// (the layout editor snaps a piece once it is let go). Swapped buttons are
+/// the system's: the primary is then the right one.
 pub fn primary_button_down() -> Option<bool> {
-    None
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
+    let key = if swapped { VK_RBUTTON } else { VK_LBUTTON };
+    Some(unsafe { GetAsyncKeyState(key.0 as i32) } as u16 & 0x8000 != 0)
 }
 
 pub fn compositor_resize_supported(_window: &tauri::WebviewWindow) -> bool {
@@ -348,7 +354,10 @@ pub async fn prepare_resize(_window: &tauri::WebviewWindow, _min: tauri::Logical
 
 /// The click-through lock as an input region, on Linux only (see
 /// `linux/window.rs`). Here the pointer watch in `app.rs` does it instead.
-pub fn click_through_except(_window: &tauri::WebviewWindow, _ignore: bool, _keep: Option<(f64, f64, f64, f64, f64)>) -> bool {
+/// A window just built: its click-through set again once mapped (Linux only).
+pub fn settle_click_through(_window: &tauri::WebviewWindow) {}
+
+pub fn click_through_except(_window: &tauri::WebviewWindow, _ignore: bool, _keep: Option<(&[(f64, f64, f64, f64)], f64)>) -> bool {
     false
 }
 
@@ -491,10 +500,36 @@ pub fn places_own_windows() -> bool {
     true
 }
 
+/// The layout editor works here: the meter places its own windows.
+pub fn layout_editable() -> bool {
+    true
+}
+
+/// The meter knows and sets its own windows' places here (KDE Wayland asks KWin).
+pub fn window_manager_places_windows() -> bool {
+    false
+}
+
+/// Nothing to ask here: each window knows its own place.
+pub fn ask_window_manager_places() -> bool {
+    false
+}
+
 /// Where a window is, when the window cannot say: never here, its own
 /// position is right.
 pub fn known_position(_window: &tauri::WebviewWindow) -> Option<(i32, i32)> {
     None
+}
+
+/// A place in pixels as the window manager keeps it: the same here (KDE
+/// Wayland keeps KWin's logical units).
+pub fn window_manager_place(_window: &tauri::WebviewWindow, x: i32, y: i32) -> (i32, i32) {
+    (x, y)
+}
+
+/// The meter moves its own windows here (`set_position`); KDE Wayland asks KWin.
+pub fn move_through_window_manager(_window: &tauri::WebviewWindow, _x: i32, _y: i32) -> bool {
+    false
 }
 
 /// Windows are placed by the meter itself here (Linux on Wayland asks KWin).
@@ -525,14 +560,149 @@ pub fn click_through_by_region() -> bool {
     false
 }
 
-/// Linux only (see the Linux version). WebView2 has no related views: its
-/// browser and GPU processes are shared, and Chromium decides the renderers.
+/// WebView2's flags for every window; the main window has the same in
+/// tauri.conf.json (`additionalBrowserArgs`), as WebView2 refuses a window
+/// whose flags differ from the others'. wry's own defaults (with sound that
+/// needs no click first, as wry's autoplay is on by default), plus one renderer
+/// per site: each window had a renderer of its own, 25-40 MB before it drew
+/// anything, and the widget windows and pins only hold a small page of the
+/// meter's (the plugin's own page in them runs with the other plugins'). The
+/// meter's pages now share one renderer and the plugins' theirs; a plugin's
+/// page is still never in the meter's process (eight renderers and 656 MB
+/// became two and 423 MB, 2026-11-15).
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --process-per-site";
+
+/// Every window's WebView2 flags (`BROWSER_ARGS`). WebView2 has no related
+/// views as WebKitGTK has (see the Linux version): its browser and GPU
+/// processes are shared already, and the flags decide the renderers.
 pub fn share_process<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
     builder: tauri::WebviewWindowBuilder<'a, R, M>,
     _group: crate::platform::ProcessGroup,
 ) -> tauri::WebviewWindowBuilder<'a, R, M> {
-    builder
+    builder.additional_browser_args(BROWSER_ARGS)
+}
+
+#[cfg(test)]
+mod browser_args_tests {
+    /// The main window's flags (tauri.conf.json) and the other windows' must
+    /// be the same, or WebView2 refuses to make the others.
+    #[test]
+    fn the_main_window_has_the_same_webview2_flags() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../../../tauri.conf.json")).unwrap();
+        let main = &conf["app"]["windows"][0];
+        assert_eq!(main["additionalBrowserArgs"].as_str(), Some(super::BROWSER_ARGS));
+    }
+
+    /// No debugging port ever ships: a page-profiling session adds one
+    /// (`--remote-debugging-port`) for a while, and a build made from that
+    /// working copy would open it on every player's PC.
+    #[test]
+    fn no_remote_debugging_port_ships() {
+        assert!(!super::BROWSER_ARGS.contains("remote-debugging"), "remove --remote-debugging-port before building");
+        assert!(!include_str!("../../../tauri.conf.json").contains("remote-debugging"), "remove --remote-debugging-port from tauri.conf.json");
+    }
 }
 
 /// Linux only (see the Linux version).
 pub fn joined(_window: &tauri::WebviewWindow, _group: crate::platform::ProcessGroup) {}
+
+/// Asks WebView2 to keep this window's memory low: it trims its caches and
+/// collects garbage sooner, at a little speed the window does not need. For
+/// the windows that only draw a small widget or sit hidden (the pins, plugin
+/// widgets, the plugin dock); each is a browser renderer of its own, 25-40 MB
+/// before it draws anything (2026-11-15, 656 MB for eight windows).
+pub fn lean_memory(webview: &tauri::Webview) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW};
+    use windows_core::Interface;
+    let label = webview.label().to_string();
+    let _ = webview.with_webview(move |platform| {
+        // SAFETY: COM calls on the webview's own controller, on its thread.
+        let set = unsafe {
+            platform
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_19>())
+                .and_then(|core| core.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW))
+        };
+        if let Err(e) = set {
+            tracing::debug!("WebView2 low memory target not set on {label}: {e}");
+        }
+    });
+}
+
+/// Whether the window is on screen, asked of Windows rather than tao: windows
+/// hidden or shown without focus are hidden and shown behind tao's back, and
+/// tao's flag stays "visible" (see `shown`). The plugin dock's button read
+/// tao's and took a hidden dock for an open one: its first click closed
+/// nothing, and it took a second to open the dock (2026-11-15).
+pub fn is_on_screen(window: &tauri::WebviewWindow) -> bool {
+    shown(window)
+}
+
+/// Another program's window over most of this one (a third or more), by its
+/// title: the plugin dock is on top only while the game or the meter is in
+/// front, so with a browser in front on its screen it was open but out of
+/// sight, and the dock button's first click closed it (2026-11-15). Hidden
+/// (cloaked) windows and click-through overlays don't count.
+pub fn covered_by(window: &tauri::WebviewWindow) -> Option<String> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    let hwnd = hwnd_of(window)?;
+    let mut rect = RECT::default();
+    unsafe { GetWindowRect(hwnd, &mut rect) }.ok()?;
+    let area = ((rect.right - rect.left) as i64 * (rect.bottom - rect.top) as i64).max(1);
+    let ours = unsafe { GetCurrentProcessId() };
+    let mut above = unsafe { GetWindow(hwnd, GW_HWNDPREV) };
+    while let Ok(other) = above {
+        above = unsafe { GetWindow(other, GW_HWNDPREV) };
+        if !unsafe { IsWindowVisible(other) }.as_bool() || unsafe { IsIconic(other) }.as_bool() {
+            continue;
+        }
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(other, Some(&mut pid)) };
+        let ex = unsafe { GetWindowLongW(other, GWL_EXSTYLE) } as u32;
+        if pid == ours || ex & WS_EX_TRANSPARENT.0 != 0 {
+            continue;
+        }
+        let mut cloaked = 0u32;
+        let _ = unsafe { DwmGetWindowAttribute(other, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut _, 4) };
+        if cloaked != 0 {
+            continue;
+        }
+        let mut o = RECT::default();
+        if unsafe { GetWindowRect(other, &mut o) }.is_err() {
+            continue;
+        }
+        let across = (rect.right.min(o.right) - rect.left.max(o.left)).max(0) as i64;
+        let down = (rect.bottom.min(o.bottom) - rect.top.max(o.top)).max(0) as i64;
+        if across * down * 3 >= area {
+            let mut title = [0u16; 128];
+            let n = unsafe { GetWindowTextW(other, &mut title) }.max(0) as usize;
+            return Some(String::from_utf16_lossy(&title[..n]));
+        }
+    }
+    None
+}
+
+/// For the debug log's window snapshot (`window_diagnostics`).
+pub fn environment() -> String {
+    "Windows".into()
+}
+
+/// For the debug log's window snapshot: the window as Windows has it, shown
+/// or not, and whether it lets clicks through (WS_EX_TRANSPARENT), stays on
+/// top, is layered or never activates. tao's own idea can be stale (`shown`).
+pub fn diagnostics(window: &tauri::WebviewWindow) -> String {
+    let Some(hwnd) = hwnd_of(window) else { return "no window handle".into() };
+    let ex = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) } as u32;
+    let has = |flag: WINDOW_EX_STYLE| ex & flag.0 != 0;
+    format!(
+        "shown {}, click-through {}, topmost {}, layered {}, never activates {}",
+        shown(window),
+        has(WS_EX_TRANSPARENT),
+        has(WS_EX_TOPMOST),
+        has(WS_EX_LAYERED),
+        has(WS_EX_NOACTIVATE)
+    )
+}

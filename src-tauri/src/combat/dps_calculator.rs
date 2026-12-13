@@ -67,6 +67,17 @@ impl TargetSelectionMode {
     }
 }
 
+/// The HP baseline and last sampled aggregate of one field-boss fight.
+/// Sampling advances only with that target's hits: a late name or another
+/// target's hit must not add later HP loss to an already ended duration.
+struct WorldBossObservation {
+    first_hit: i64,
+    last_hit: i64,
+    tracked_damage: i64,
+    start_hp: i64,
+    damage: i64,
+}
+
 pub struct DpsCalculator {
     data_storage: Arc<DataStorage>,
     skill_lookup: Arc<SkillLookup>,
@@ -81,10 +92,9 @@ pub struct DpsCalculator {
     /// `DataStorage::party_placeholders_wanted` at the last computed snapshot:
     /// the party rows go when it turns false, ten minutes after the roster.
     last_party_rows: bool,
-    /// The open-world boss being fought (entity, first hit of this fight) and
-    /// its HP when this meter first saw the fight, the start of what Others
-    /// counts (`world_boss_rows`).
-    world_boss_start: Option<(i32, i64, i64)>,
+    /// Retain the HP baseline when switching targets, and the matching
+    /// aggregate for History. Bounded and cleared with combat data.
+    world_boss_observations: HashMap<i32, WorldBossObservation>,
     target_selection_mode: TargetSelectionMode,
     last_known_local_id: Option<i64>,
     all_targets_window_ms: i64,
@@ -114,7 +124,7 @@ impl DpsCalculator {
             last_damage_gen: -1,
             last_names_gen: 0,
             last_party_rows: false,
-            world_boss_start: None,
+            world_boss_observations: HashMap::new(),
             target_selection_mode: TargetSelectionMode::BossTargets,
             last_known_local_id: None,
             all_targets_window_ms: 120_000,
@@ -167,6 +177,7 @@ impl DpsCalculator {
         self.saved_boss_targets.clear();
         self.last_damage_gen = -1;
         if clear_damage {
+            self.world_boss_observations.clear();
             self.data_storage.flush();
         }
         self.data_storage.set_current_target(0);
@@ -177,6 +188,7 @@ impl DpsCalculator {
         // state so the meter resets this cycle instead of returning the stale snapshot.
         if self.data_storage.take_combat_reset_requested() {
             self.last_dps_snapshot = None;
+            self.world_boss_observations.clear();
             self.saved_boss_targets.clear();
             self.last_damage_gen = -1;
             self.current_target = 0;
@@ -606,7 +618,10 @@ impl DpsCalculator {
 
         // Filter and compute DPS
         let party_members = self.data_storage.get_party_members();
-        let local_cp = self.data_storage.local_profile().combat_power.unwrap_or(0);
+        // Yours when no roster names you (solo): your row's by your entity
+        // ids or your character's name, never over a roster's.
+        let own_cp = self.data_storage.own_combat_power();
+        let own_name = self.data_storage.local_character_name();
         let fight_deaths = if fight_start <= fight_end { self.data_storage.deaths_between(fight_start, fight_end) } else { Vec::new() };
         let mut to_remove = Vec::new();
         for (&uid, data) in &mut dps_data.map {
@@ -619,10 +634,9 @@ impl DpsCalculator {
             // account-level dbid, not the session entity id keyed here.
             let member = party_members.get(&data.nickname);
             data.combat_power = member.map(|m| m.combat_power).unwrap_or(0);
-            // Aion2DpsMeter : seul, ta propre puissance de combat (ta fiche).
-            if data.combat_power <= 0 && local_ids.as_ref().is_some_and(|ids| ids.contains(&uid)) {
-                data.combat_power = local_cp;
-            }
+            let is_self = local_ids.as_ref().is_some_and(|ids| ids.contains(&uid))
+                || own_name.as_deref().is_some_and(|n| !n.trim().is_empty() && n.trim() == data.nickname.trim());
+            data.combat_power = with_own_cp(data.combat_power, is_self && !data.is_others, own_cp);
             data.gear_score = member.map(|m| m.gear_score).unwrap_or(0);
             if data.job.is_empty() {
                 if local_ids.as_ref().is_some_and(|ids| ids.contains(&uid))
@@ -715,21 +729,34 @@ impl DpsCalculator {
         let listed: f64 = dps_data.map.values().map(|d| d.amount).sum();
 
         let hp_now = if self.data_storage.is_entity_dead(target) { 0 } else { current_hp };
-        let first_hit = combat_data.get(&target).map(|t| t.first_damage_time).unwrap_or(0);
+        let fight = combat_data.get(&target)?;
         let mut others = 0.0;
         if hp_now >= 0 {
+            self.world_boss_observations.retain(|id, observation| {
+                combat_data.get(id).is_some_and(|fight| fight.first_damage_time == observation.first_hit)
+            });
+            if !self.world_boss_observations.contains_key(&target) && self.world_boss_observations.len() >= 64 {
+                if let Some(oldest) = self.world_boss_observations.iter().min_by_key(|(_, v)| v.last_hit).map(|(&id, _)| id) {
+                    self.world_boss_observations.remove(&oldest);
+                }
+            }
             // The first look at a fight takes its HP then, plus what was
             // already tracked: the hits before that look are counted, the
             // fight before this meter came is not.
-            let start = match self.world_boss_start {
-                Some((t, at, hp)) if t == target && at == first_hit => hp,
-                _ => {
-                    let hp = hp_now + tracked as i64;
-                    self.world_boss_start = Some((target, first_hit, hp));
-                    hp
-                }
-            };
-            others = ((start - hp_now) as f64 - listed).max(0.0);
+            let observation = self.world_boss_observations.entry(target).or_insert_with(|| WorldBossObservation {
+                first_hit: fight.first_damage_time,
+                last_hit: fight.last_damage_time,
+                tracked_damage: fight.total_damage as i64,
+                start_hp: hp_now + tracked as i64,
+                damage: tracked as i64,
+            });
+            let observed = (observation.start_hp - hp_now).max(0);
+            if fight.last_damage_time > observation.last_hit {
+                observation.last_hit = fight.last_damage_time;
+                observation.tracked_damage = fight.total_damage as i64;
+                observation.damage = observed;
+            }
+            others = (observed as f64 - listed).max(0.0);
         }
         if others > 0.0 {
             let mut row = PersonalData::new("Others".to_string());
@@ -768,6 +795,37 @@ impl DpsCalculator {
             self.add_party_rows(dps_data);
         }
         self.mark_supporters(dps_data);
+        self.mark_parses(dps_data);
+    }
+
+    /// Each row's parse once the fight is won (`crate::ranks`): only when the
+    /// target shown has died, as a log is ranked for a kill; then its DPS
+    /// against the pool for this boss, instance and class, its share of the
+    /// damage shown, among the rows that did damage; by CP too, with the
+    /// row's combat power (the party roster's). The saved fight gets its
+    /// own, from its record (`ranks::stamp_record`).
+    fn mark_parses(&self, dps_data: &mut DpsData) {
+        let (mob, dungeon) = (dps_data.target_mob_code, dps_data.dungeon_id);
+        if mob == 0 || dps_data.target_id == 0 || !self.data_storage.is_dead(dps_data.target_id) {
+            return;
+        }
+        let server = self.data_storage.self_record_server();
+        let (ranks, cp_ranks) = (crate::ranks::current(server), crate::ranks::current_cp(server));
+        if ranks.is_none() && cp_ranks.is_none() {
+            return;
+        }
+        let dealt = dps_data.map.values().filter(|d| d.amount > 0.0 && !d.is_others).count();
+        let total: f64 = dps_data.map.values().map(|d| d.amount).sum();
+        for row in dps_data.map.values_mut() {
+            let job = if row.is_others || row.amount <= 0.0 { None } else { JobClass::from_class_name(&row.job) };
+            let job = job.map(|j| j.class_prefix());
+            row.parse = job
+                .zip(ranks.as_deref())
+                .and_then(|(job, r)| r.parse_for(mob, dungeon, job, row.dps, row.amount, total, dealt));
+            row.parse_cp = job
+                .zip(cp_ranks.as_deref())
+                .and_then(|(job, r)| r.parse_for(mob, dungeon, job, row.combat_power, row.dps, row.amount, total, dealt));
+        }
     }
 
     /// Flag supporters so the UI can render their names gold.
@@ -1213,6 +1271,7 @@ impl DpsCalculator {
             }
 
             let local_id = self.data_storage.local_player_id().unwrap_or(-1) as i32;
+            let (own_cp, own_name) = (self.data_storage.own_combat_power(), self.data_storage.local_character_name());
             let actors: Vec<DetailsActorSummary> = record_actors.iter()
                 .map(|(&id, (nick, job))| {
                     let display_nick = if id == local_id {
@@ -1240,6 +1299,8 @@ impl DpsCalculator {
                     // name, and `display_nick` above has already been masked for
                     // everyone but the local player.
                     let roster = party_members.get(nick.as_str());
+                    let is_self = id == local_id
+                        || own_name.as_deref().is_some_and(|n| !n.trim().is_empty() && n.trim() == nick.trim());
                     DetailsActorSummary {
                         actor_id: id,
                         nickname: display_nick,
@@ -1267,7 +1328,13 @@ impl DpsCalculator {
                         ),
                         level: roster.map(|m| m.level).unwrap_or(0),
                         gear_score: roster.map(|m| m.gear_score).unwrap_or(0),
-                        combat_power: roster.map(|m| m.combat_power).unwrap_or(0),
+                        // Yours from the game's own word when no roster
+                        // names you, so a solo fight is ranked by CP too.
+                        combat_power: with_own_cp(roster.map(|m| m.combat_power).unwrap_or(0), is_self, own_cp),
+                        parse: None,
+                        parse_now: None,
+                        parse_cp: None,
+                        parse_cp_now: None,
                     }
                 })
                 .collect();
@@ -1309,7 +1376,13 @@ impl DpsCalculator {
                 target_id,
                 start_time_ms: target_data.first_damage_time,
                 duration_ms: battle_time,
-                total_damage: target_data.total_damage as i32,
+                total_damage: target_data.total_damage,
+                world_boss_observed_damage: self.world_boss_observations.get(&target_id)
+                    .filter(|o| o.first_hit == target_data.first_damage_time
+                        && o.last_hit == target_data.last_damage_time
+                        && o.tracked_damage == target_data.total_damage as i64)
+                    .map(|o| o.damage)
+                    .filter(|&damage| damage > target_data.total_damage as i64),
                 jobs,
                 job_ids,
                 details,
@@ -1326,7 +1399,25 @@ impl DpsCalculator {
                 killed: Some(self.data_storage.get_dead_entities().contains(&target_id)),
                 max_hp_from_spawn: Some(self.data_storage.spawn_max_hp(target_id).is_some()),
                 player_stats: self.data_storage.fight_stats(target_data.first_damage_time, target_data.last_damage_time),
+                player_genus: self.data_storage.own_genus(),
             };
+            // Each player's parse against the pools held now: a fight is
+            // saved again as it goes, so the one kept is its end's.
+            let mut record = record;
+            let (ranks, cp_ranks) = (crate::ranks::current(record.server_id), crate::ranks::current_cp(record.server_id));
+            crate::ranks::stamp_record(&mut record, ranks.as_deref(), cp_ranks.as_deref(), false);
+            // Each player's character key, from their full name before the
+            // record masked it: kept in memory for the upload, never in the
+            // record or on disk (crate::char_keys).
+            let keys: HashMap<i32, String> = record
+                .actors
+                .iter()
+                .filter_map(|a| {
+                    let (nick, _) = record_actors.get(&a.actor_id)?;
+                    Some((a.actor_id, crate::char_keys::key(nick, a.server_id)?))
+                })
+                .collect();
+            crate::char_keys::remember(&record.id, keys);
 
             if is_ended {
                 self.saved_boss_targets.insert(target_id, target_data.last_damage_time);
@@ -1376,12 +1467,24 @@ impl DpsCalculator {
         let party_members = self.data_storage.get_party_members();
         let mob_hp_data = self.data_storage.get_mob_hp_data();
         let mob_data = self.data_storage.get_mob_data();
+        // Each player's parse as the meter's rows show it (mark_parses, on
+        // the last rows): the live Details list showed none, only saved
+        // fights had them.
+        type Parses = (Option<crate::ranks::Parse>, Option<crate::ranks::Parse>);
+        let parses: HashMap<i32, Parses> = self
+            .last_dps_snapshot
+            .clone()
+            .map(|mut rows| {
+                self.mark_parses(&mut rows);
+                rows.map.iter().map(|(&id, row)| (id, (row.parse, row.parse_cp))).collect()
+            })
+            .unwrap_or_default();
 
         let mut actor_meta: HashMap<i32, (String, String)> = HashMap::new();
         let mut targets = Vec::new();
 
         for (&target_id, target_data) in &combat_data {
-            let mut actor_damage: HashMap<i32, i32> = HashMap::new();
+            let mut actor_damage: HashMap<i32, i64> = HashMap::new();
             let canonical = build_nickname_canonical_map_from_aggregates(
                 &target_data.actors.iter().map(|(&id, ad)| (id, ad.total_damage)).collect(),
                 &summon_data,
@@ -1394,7 +1497,7 @@ impl DpsCalculator {
                 if raw_uid <= 0 { continue; }
                 let nickname = resolve_nickname(raw_uid, &nickname_data, &summon_data);
                 let uid = *canonical.get(&nickname).unwrap_or(&raw_uid);
-                *actor_damage.entry(uid).or_insert(0) += actor_data.total_damage as i32;
+                *actor_damage.entry(uid).or_insert(0) += actor_data.total_damage;
 
                 actor_meta.entry(uid).or_insert_with(|| {
                     (resolve_nickname(uid, &nickname_data, &summon_data), String::new())
@@ -1458,7 +1561,7 @@ impl DpsCalculator {
                 max_hp: mob_hp_data.get(&target_id).copied().unwrap_or(0),
                 battle_time: (target_data.last_damage_time - target_data.first_damage_time).max(0),
                 last_damage_time: target_data.last_damage_time,
-                total_damage: target_data.total_damage as i32,
+                total_damage: target_data.total_damage,
                 actor_damage,
             });
         }
@@ -1511,6 +1614,10 @@ impl DpsCalculator {
                     level: 0,
                     gear_score: 0,
                     combat_power: 0,
+                    parse: parses.get(&id).and_then(|p| p.0),
+                    parse_now: None,
+                    parse_cp: parses.get(&id).and_then(|p| p.1),
+                    parse_cp_now: None,
                 }
             })
             .collect();
@@ -1829,7 +1936,7 @@ impl DpsCalculator {
             return (TargetDetailsResponse {
                 target_id,
                 max_hp: 0,
-                total_target_damage: target_data.total_damage as i32,
+                total_target_damage: target_data.total_damage,
                 battle_time: (target_data.last_damage_time - target_data.first_damage_time).max(0),
                 start_time: fight_start,
                 skills: skill_map.into_values().collect(),
@@ -1847,6 +1954,8 @@ impl DpsCalculator {
         // else's heals (the saved fight's players come from these too).
         let own_only = (self.data_storage.train_limit_on() && self.data_storage.is_dummy(target_id))
             .then(|| self.data_storage.local_player_id().map(|id| id as i32));
+        // The fight's window, which the heals counted must fall in.
+        let (from, to) = (target_data.first_damage_time, target_data.last_damage_time);
         for (&actor_id, skills) in &self.data_storage.get_heal_snapshot() {
             let raw_uid = summon_resolver::resolve(actor_id, &summon_data);
             if raw_uid <= 0 { continue; }
@@ -1858,6 +1967,22 @@ impl DpsCalculator {
                 if !filter.contains(&uid) { continue; }
             }
             for (&(skill_code, is_hot), hd) in skills {
+                // Only the heals inside this fight's window count: healing is
+                // kept for the whole session, so the totals used to include
+                // every heal since the last reset (777 ticks for both bosses of
+                // the 2026-10-02 capture). Their times, from the fight's first
+                // hit as damage's are, feed HEAL's HPS chart and cast lanes.
+                //
+                // A skill with no heal in the window gets no row at all. Its
+                // empty row used to stay, and a row is what makes a healer one
+                // of the fight's players (`snapshot_boss_fights_inner`): a
+                // two-player Krao Cave kill was saved with 115 players, 113 of
+                // them seen healing in the open world earlier that evening
+                // (1,204 heal rows, nearly all zero; 2026-11-17).
+                let mut ticks = hd.ticks.iter().filter(|(t, _)| *t >= from && *t <= to).peekable();
+                if ticks.peek().is_none() {
+                    continue;
+                }
                 let mut skill_name = self.skill_lookup.lookup_skill_name(skill_code);
                 if is_hot && !skill_name.is_empty() {
                     skill_name = format!("{} - HoT", skill_name);
@@ -1895,14 +2020,8 @@ impl DpsCalculator {
                     hit_timestamps: Vec::new(),
                     specs: Vec::new(),
                 });
-                // Only the heals inside this fight's window count: healing is
-                // kept for the whole session, so the totals used to include
-                // every heal since the last reset (777 ticks for both bosses of
-                // the 2026-10-02 capture). Their times, from the fight's first
-                // hit as damage's are, feed HEAL's HPS chart and cast lanes.
-                let (from, to) = (target_data.first_damage_time, target_data.last_damage_time);
                 let mut healed: i64 = 0;
-                for &(t, amount) in hd.ticks.iter().filter(|(t, _)| *t >= from && *t <= to) {
+                for &(t, amount) in ticks {
                     healed += amount;
                     entry.time += 1;
                     entry.hit_timestamps.push(t - from);
@@ -1943,7 +2062,7 @@ impl DpsCalculator {
         (TargetDetailsResponse {
             target_id,
             max_hp: self.data_storage.get_mob_hp_data().get(&target_id).copied().unwrap_or(0),
-            total_target_damage: target_data.total_damage as i32,
+            total_target_damage: target_data.total_damage,
             battle_time,
             start_time: target_data.first_damage_time,
             skills: skill_map.into_values().collect(),
@@ -2042,10 +2161,49 @@ fn build_nickname_canonical_map_from_aggregates(
     result
 }
 
+/// A row's or a record actor's combat power: the roster's when it gave one,
+/// else, for yours, the one the game stated for you.
+fn with_own_cp(roster_cp: i64, is_self: bool, own: Option<i64>) -> i64 {
+    if roster_cp > 0 || !is_self {
+        roster_cp
+    } else {
+        own.unwrap_or(roster_cp)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::entity::damage_packet::ParsedDamagePacket;
+
+    #[test]
+    fn a_solo_row_takes_your_own_combat_power_and_is_ranked_by_it() {
+        let storage = Arc::new(DataStorage::new());
+        storage.set_local_player_id(Some(2259));
+        storage.set_local_character_name(Some("Naicha".into()));
+        storage.append_nickname(2259, "Naicha");
+        storage.append_nickname(2260, "Faffy");
+        storage.note_self_combat_power("Naicha", 141_421);
+        storage.append_damage(hit(2259, 50_000, 1_000));
+        storage.append_damage(hit(2260, 50_000, 1_100));
+        let mut calc = meter(&storage);
+        calc.set_target_selection_mode("lastHitByMe");
+        let rows = calc.get_dps();
+        // No roster: yours from the game's word, nobody else's.
+        assert_eq!(rows.map.get(&2259).map(|r| r.combat_power), Some(141_421));
+        assert_eq!(rows.map.get(&2260).map(|r| r.combat_power), Some(0));
+        // That CP gives a parse by CP (on the trend: the pool's middle).
+        let pools = crate::ranks::CpRanks::parse(
+            br#"{"v":2,"pools":{"1:2":{"11":{"t":[[100000,100000],[200000,400000]],"r":[-300,-200,-100,0,100,200,300]}}}}"#,
+        )
+        .unwrap();
+        let cp = rows.map[&2259].combat_power;
+        assert_eq!(pools.parse_for(1, 2, 11, cp, 200_000.0, 1.0, 1.0, 1).and_then(|p| p.pct), Some(50));
+        // A roster's CP is never overridden; others never take yours.
+        assert_eq!(with_own_cp(90_000, true, Some(141_421)), 90_000);
+        assert_eq!(with_own_cp(0, false, Some(141_421)), 0);
+        assert_eq!(with_own_cp(0, true, None), 0);
+    }
 
     fn hit(actor: i32, target: i32, at: i64) -> ParsedDamagePacket {
         let mut p = ParsedDamagePacket::new();
@@ -2467,7 +2625,7 @@ mod tests {
         storage.append_damage(hit(2653, 44_090, 2_100));
         let mine = first.map[&7983].amount;
         let shown_before = mine + calc.get_dps().map[&15_130].amount;
-        storage.set_mob_current_hp(44_090, 1_000_000 - 500_000 - (shown_before - mine) as i32);
+        storage.set_mob_current_hp(44_090, 1_000_000 - 500_000 - (shown_before - mine) as i64);
         storage.append_damage(hit(7983, 44_090, 3_000));
         let shown = calc.get_dps();
         let mut ids: Vec<i32> = shown.map.keys().copied().collect();
@@ -2480,6 +2638,194 @@ mod tests {
         assert_eq!((listed + others.amount) as i64, lost, "the rows add up to what the boss lost");
         let share: f64 = shown.map.values().map(|d| d.damage_contribution).sum();
         assert!((share - 100.0).abs() < 0.01);
+    }
+
+    fn observed_boss() -> (Arc<DataStorage>, DpsCalculator) {
+        let storage = Arc::new(DataStorage::new());
+        storage.set_local_player_id(Some(7983));
+        storage.append_nickname_authoritative(7983, "Naicha");
+        let mut calc = boss_meter(&storage);
+        storage.append_mob_hp(44_090, 1_000_000);
+        // Arrive after other players already took 400,000 HP.
+        storage.set_mob_current_hp(44_090, 600_000);
+        storage.append_damage(hit(7983, 44_090, 1_000));
+        calc.get_dps();
+        (storage, calc)
+    }
+
+    #[test]
+    fn history_keeps_observed_others_separate_from_recorded_and_personal_damage() {
+        let (storage, mut calc) = observed_boss();
+        storage.set_mob_current_hp(44_090, 100_000);
+        storage.append_damage(hit(2653, 44_090, 6_000));
+        storage.append_damage(hit(7983, 44_090, 7_000));
+        calc.get_dps();
+        let record = calc.snapshot_boss_fights_force().pop().unwrap();
+        assert_eq!(record.world_boss_observed_damage, Some(500_500));
+        assert_eq!(record.total_damage, 1_500);
+        assert_eq!(record.details.total_target_damage, 1_500);
+        assert_eq!(record.details.skills.iter().map(|s| s.dmg).sum::<i32>(), 1_500);
+        #[cfg(feature = "desktop")]
+        {
+            let summary = crate::history::summary::of(&record);
+            assert_eq!(summary.total_damage, 1_500);
+            assert_eq!(summary.my_damage, 1_000);
+            assert_eq!(summary.world_boss_observed_damage, Some(500_500));
+        }
+    }
+
+    #[test]
+    fn history_does_not_add_idle_hp_loss_or_the_death_bars_full_max_hp() {
+        let (storage, mut calc) = observed_boss();
+        storage.set_mob_current_hp(44_090, 100_000);
+        storage.append_damage(hit(7983, 44_090, 7_000));
+        calc.get_dps();
+        // The target receives no further tracked hits. A late name forces a
+        // live recomputation, but this later HP loss is outside its duration.
+        storage.mark_entity_dead(44_090);
+        storage.append_nickname_authoritative(999, "LateName");
+        let shown = calc.get_dps();
+        assert_eq!(shown.target_total_damage, 1_000_000, "the HP bar empties on death");
+        let record = calc.snapshot_boss_fights_force().pop().unwrap();
+        assert_eq!(record.world_boss_observed_damage, Some(500_500));
+        assert_eq!(record.duration_ms, 6_000);
+    }
+
+    #[test]
+    fn history_drops_an_estimate_when_the_final_hit_has_not_been_sampled() {
+        let (storage, mut calc) = observed_boss();
+        storage.set_mob_current_hp(44_090, 100_000);
+        storage.append_damage(hit(7983, 44_090, 7_000));
+        calc.get_dps();
+        storage.append_damage(hit(7983, 44_090, 8_000));
+        assert_eq!(calc.snapshot_boss_fights_force()[0].world_boss_observed_damage, None);
+
+        let storage = Arc::new(DataStorage::new());
+        storage.set_local_player_id(Some(7983));
+        let mut unsampled = boss_meter(&storage);
+        storage.set_mob_current_hp(44_090, 100_000);
+        storage.append_damage(hit(7983, 44_090, 1_000));
+        storage.append_damage(hit(7983, 44_090, 7_000));
+        assert_eq!(unsampled.snapshot_boss_fights_force()[0].world_boss_observed_damage, None);
+    }
+
+    #[test]
+    fn another_hit_at_the_same_millisecond_invalidates_the_saved_sample() {
+        let (storage, mut calc) = observed_boss();
+        storage.set_mob_current_hp(44_090, 100_000);
+        storage.append_damage(hit(7983, 44_090, 7_000));
+        calc.get_dps();
+        storage.append_damage(hit(7983, 44_090, 7_000));
+        // An unchanged end time is not proof that all recorded hits were in
+        // the HP sample. Fall back rather than claim a mismatched aggregate.
+        assert_eq!(calc.snapshot_boss_fights_force()[0].world_boss_observed_damage, None);
+    }
+
+    #[test]
+    fn a_new_fight_on_the_same_entity_never_reuses_the_old_hp_baseline() {
+        let (storage, mut calc) = observed_boss();
+        storage.flush();
+        storage.set_local_player_id(Some(7983));
+        storage.append_mob(44_090, 2100708);
+        storage.set_mob_current_hp(44_090, 2_000_000);
+        storage.append_damage(hit(7983, 44_090, 10_000));
+        calc.get_dps();
+        storage.set_mob_current_hp(44_090, 1_900_000);
+        storage.append_damage(hit(7983, 44_090, 16_000));
+        calc.get_dps();
+        assert_eq!(calc.snapshot_boss_fights_force()[0].world_boss_observed_damage, Some(100_500));
+    }
+
+    #[test]
+    fn missing_hp_or_all_targets_mode_keeps_only_the_recorded_hits() {
+        for all_targets in [false, true] {
+            let storage = Arc::new(DataStorage::new());
+            storage.set_local_player_id(Some(7983));
+            let mut calc = boss_meter(&storage);
+            if all_targets {
+                calc.set_target_selection_mode("allTargets");
+                storage.set_mob_current_hp(44_090, 100_000);
+            }
+            storage.append_damage(hit(7983, 44_090, 1_000));
+            storage.append_damage(hit(7983, 44_090, 7_000));
+            calc.get_dps();
+            assert_eq!(calc.snapshot_boss_fights_force()[0].world_boss_observed_damage, None);
+        }
+    }
+
+    #[test]
+    fn a_world_boss_keeps_its_baseline_across_target_switches() {
+        let (storage, mut calc) = observed_boss();
+        calc.set_target_selection_mode("mostRecent");
+        storage.set_mob_current_hp(44_090, 400_000);
+        storage.append_damage(hit(7983, 44_090, 7_000));
+        calc.get_dps();
+        storage.append_mob(44_091, 2100708);
+        storage.set_mob_current_hp(44_091, 200_000);
+        storage.append_damage(hit(7983, 44_091, 8_000));
+        assert_eq!(calc.get_dps().target_id, 44_091);
+        storage.set_mob_current_hp(44_090, 100_000);
+        storage.append_damage(hit(7983, 44_090, 9_000));
+        assert_eq!(calc.get_dps().target_id, 44_090);
+        let record = calc.snapshot_boss_fights_force().into_iter().find(|r| r.target_id == 44_090).unwrap();
+        assert_eq!(record.world_boss_observed_damage, Some(500_500));
+    }
+
+    #[test]
+    fn healing_and_reset_never_turn_into_extra_observed_damage() {
+        let (storage, mut calc) = observed_boss();
+        storage.set_mob_current_hp(44_090, 100_000);
+        storage.append_damage(hit(7983, 44_090, 7_000));
+        calc.get_dps();
+        storage.set_mob_current_hp(44_090, 500_000);
+        storage.append_damage(hit(7983, 44_090, 8_000));
+        calc.get_dps();
+        assert_eq!(calc.world_boss_observations[&44_090].damage, 100_500);
+        storage.set_mob_current_hp(44_090, 700_000);
+        storage.append_damage(hit(7983, 44_090, 9_000));
+        calc.get_dps();
+        let record = calc.snapshot_boss_fights_force().pop().unwrap();
+        assert_eq!(record.world_boss_observed_damage, None, "recorded hits exceed observed net HP loss");
+        assert_eq!(record.total_damage, 2_000);
+        calc.restart_target_selection(true);
+        assert!(calc.world_boss_observations.is_empty());
+    }
+
+    #[test]
+    fn a_party_fight_can_keep_others_without_a_local_damage_row() {
+        use crate::combat::data_storage::PartyMember;
+        let storage = Arc::new(DataStorage::new());
+        storage.set_local_player_id(Some(7983));
+        storage.append_nickname_authoritative(7983, "Naicha");
+        storage.append_nickname_authoritative(15_130, "Oppi");
+        storage.set_party_roster(vec![("Oppi".into(), PartyMember { slot: 2, ..Default::default() })], true);
+        let mut calc = boss_meter(&storage);
+        storage.set_mob_current_hp(44_090, 600_000);
+        storage.append_damage(hit(15_130, 44_090, 1_000));
+        calc.get_dps();
+        storage.set_mob_current_hp(44_090, 100_000);
+        storage.append_damage(hit(15_130, 44_090, 7_000));
+        calc.get_dps();
+        let record = calc.snapshot_boss_fights_force().pop().unwrap();
+        assert_eq!(record.world_boss_observed_damage, Some(500_500));
+        #[cfg(feature = "desktop")]
+        assert_eq!(crate::history::summary::of(&record).my_damage, 0);
+    }
+
+    #[test]
+    fn a_party_change_does_not_change_the_observed_world_boss_aggregate() {
+        use crate::combat::data_storage::PartyMember;
+        let (storage, mut calc) = observed_boss();
+        storage.append_nickname_authoritative(15_130, "Oppi");
+        storage.set_mob_current_hp(44_090, 100_000);
+        storage.append_damage(hit(15_130, 44_090, 6_000));
+        storage.append_damage(hit(7983, 44_090, 7_000));
+        calc.get_dps();
+        storage.set_party_roster(vec![("Oppi".into(), PartyMember { slot: 2, ..Default::default() })], true);
+        calc.get_dps();
+        let record = calc.snapshot_boss_fights_force().pop().unwrap();
+        assert_eq!(record.world_boss_observed_damage, Some(500_500));
+        assert_eq!(record.total_damage, 1_500);
     }
 
     /// Someone joining between fights shows at once, not at the next hit:
@@ -2606,6 +2952,38 @@ mod tests {
         assert_eq!(calc.get_dps().map[&4227].nickname, "4227");
         storage.append_nickname_authoritative(4227, "Ab");
         assert_eq!(calc.get_dps().map[&4227].nickname, "Ab");
+    }
+
+    /// Healing is kept for the whole session, a fight's record only has what
+    /// fell inside it. A stranger who healed before the pull has no heal row
+    /// in the fight, and so is not one of its players; a party member who
+    /// only healed during it still is (a Cleric who never hit the boss).
+    #[test]
+    fn a_healer_from_before_the_pull_is_not_one_of_the_fights_players() {
+        let storage = Arc::new(DataStorage::new());
+        storage.set_local_player_id(Some(2259));
+        // In town, long before: a stranger's heal, and one of your own.
+        storage.append_heal(7_000, 17010000, 900, false, 10_000);
+        storage.append_heal(2259, 11010000, 300, true, 12_000);
+        // The pull: you hit the boss for half a minute, the Cleric heals twice.
+        for at in [100_000, 110_000, 130_000] {
+            storage.append_damage(hit(2259, 44_090, at));
+        }
+        storage.append_heal(2260, 17010000, 1_200, false, 105_000);
+        storage.append_heal(2260, 17010000, 800, false, 120_000);
+        // And a heal after the last hit, which is not the fight's either.
+        storage.append_heal(7_001, 17010000, 500, false, 140_000);
+        let mut calc = boss_meter(&storage);
+
+        let details = calc.get_target_details(44_090, None);
+        let healers: Vec<(i32, i32, i32)> = details.heal_skills.iter().map(|s| (s.actor_id, s.dmg, s.time)).collect();
+        assert_eq!(healers, vec![(2260, 2_000, 2)], "only the heals inside the fight have a row");
+        assert_eq!(details.heal_skills[0].hit_timestamps, vec![5_000, 20_000]);
+
+        let record = calc.snapshot_boss_fights_force().pop().expect("the boss fight");
+        let mut players: Vec<i32> = record.actors.iter().map(|a| a.actor_id).collect();
+        players.sort();
+        assert_eq!(players, vec![2259, 2260], "you and the Cleric, not the healers of before and after");
     }
 
     #[test]

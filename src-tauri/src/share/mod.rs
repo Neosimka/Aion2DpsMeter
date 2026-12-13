@@ -88,7 +88,7 @@ pub struct UploadEnvelope {
     pub dungeon_id: i32,
     pub is_train: bool,
     pub total_damage: i64,
-    pub boss_max_hp: i32,
+    pub boss_max_hp: i64,
     pub participants: Vec<Participant>,
     /// Fingerprints of the damage this fight produced, used to recognise that
     /// two uploads are the same encounter. Derived from server-computed damage
@@ -466,6 +466,7 @@ mod tests {
             start_time_ms: 1_700_000_000_000,
             duration_ms: 60_000,
             total_damage: 1_000,
+            world_boss_observed_damage: None,
             jobs: vec!["Sorcerer".into()],
             job_ids: vec![15],
             details: TargetDetailsResponse {
@@ -491,6 +492,7 @@ mod tests {
             killed: None,
             max_hp_from_spawn: None,
             player_stats: None,
+            player_genus: None,
         }
     }
 
@@ -511,6 +513,10 @@ mod tests {
             level: 0,
             gear_score: 0,
             combat_power: 0,
+            parse: None,
+            parse_now: None,
+            parse_cp: None,
+            parse_cp_now: None,
         }
     }
 
@@ -610,6 +616,12 @@ pub struct SliceMeta {
     /// (`claim_sweep`), whatever the answer: it is never sent so again.
     #[serde(default, skip_serializing_if = "is_false")]
     pub claim_swept: bool,
+    /// Saved as over with the boss alive and not uploaded: it goes up as a
+    /// wipe once `WIPE_AFTER_MS` has passed unhit (`wipes_waiting`). Kept
+    /// here, not in memory, so a meter closed during the wait still sends it
+    /// when it next runs.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub awaits_wipe: bool,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -823,6 +835,15 @@ pub fn auto_uploads(settings: &crate::config::settings::Settings) -> bool {
 const ENDED_AFTER_MS: i64 = 10_000;
 
 #[cfg(feature = "online")]
+/// How long a boss that did not die must go unhit before its fight is
+/// uploaded as a wipe. A boss can stand untouchable for longer than
+/// `ENDED_AFTER_MS` and be fought again: Terminator Bargott's enrage went up
+/// as a wipe 12 seconds into a pause, and the party killed him after it
+/// (MattTheHuman, 2026-12-01). The app's 30-second loop looks again
+/// (`app::upload_waiting_fights`), also after a restart (`wipes_waiting`).
+pub const WIPE_AFTER_MS: i64 = 120_000;
+
+#[cfg(feature = "online")]
 /// Should the auto-save upload this fight now?
 ///
 /// Only a finished fight, once, with its packets behind it. A boss still being
@@ -830,13 +851,37 @@ const ENDED_AFTER_MS: i64 = 10_000;
 /// would publish a fight that has not happened yet.
 pub fn wants_auto_upload(app_data_dir: &Path, record: &FightRecord, now_ms: i64) -> bool {
     let meta = read_meta(app_data_dir, &record.id);
+    // A kill as soon as it is over; a boss still alive once the wait for a
+    // wipe has passed. A record from before 2.0.87 does not say: as a kill.
+    let wait = if record.killed == Some(false) { WIPE_AFTER_MS } else { ENDED_AFTER_MS };
     !record.is_train
         && is_instanced(record)
-        && now_ms - (record.start_time_ms + record.duration_ms) >= ENDED_AFTER_MS
+        && now_ms - (record.start_time_ms + record.duration_ms) >= wait
         && slice_path(app_data_dir, &record.id).exists()
         && meta.url.is_none()
         // A fight that already failed once is the retry schedule's.
         && meta.auto_attempts == 0
+}
+
+#[cfg(feature = "online")]
+/// Mark `id` as waiting to count as a wipe, or not.
+pub fn note_awaits_wipe(app_data_dir: &Path, id: &str, waiting: bool) {
+    if read_meta(app_data_dir, id).awaits_wipe != waiting {
+        update_meta(app_data_dir, id, |meta| meta.awaits_wipe = waiting);
+    }
+}
+
+#[cfg(feature = "online")]
+/// The fights waiting to count as wipes (`note_awaits_wipe`), not uploaded.
+pub fn wipes_waiting(app_data_dir: &Path) -> Vec<String> {
+    let Ok(rd) = std::fs::read_dir(slices_dir(app_data_dir)) else { return Vec::new() };
+    rd.filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".json").map(str::to_string))
+        .filter(|id| {
+            let meta = read_meta(app_data_dir, id);
+            meta.awaits_wipe && meta.url.is_none()
+        })
+        .collect()
 }
 
 #[cfg(feature = "online")]
@@ -982,8 +1027,13 @@ impl UploadFailure {
 /// (the meter saw its dungeon id). Open-world fights, field and world bosses,
 /// stay in the player's own history: they were 3% of logs and players come
 /// for dungeon bosses (2026-10-29).
+///
+/// A field or world boss is never one, whatever dungeon the fight was filed
+/// under: one fought after leaving a dungeon sometimes kept its id, and was
+/// sent and refused, with 50 to 370 players as "more players than a raid
+/// holds" or with none of their damage as "no damage" (2026-11).
 pub fn is_instanced(record: &FightRecord) -> bool {
-    record.dungeon_id != 0
+    record.dungeon_id != 0 && !crate::capture::field_bosses::is_reported(record.mob_code)
 }
 
 #[cfg(feature = "online")]
@@ -994,7 +1044,17 @@ pub async fn upload_detailed(
     record: &FightRecord,
     settings: &crate::config::settings::Settings,
 ) -> Result<UploadResult, UploadFailure> {
-    upload_claiming(client, app_data_dir, record, settings, None).await
+    upload_claiming(client, app_data_dir, record, settings, claim_of(record)).await
+}
+
+/// The boss this meter saw in a fight, sent with every upload: the service
+/// takes it only when the slice names no boss and nothing contradicts it, so
+/// a fight refused for having none (a boss pulled long after its spawn) is
+/// named when uploaded again from History. None for a training dummy and the
+/// open world.
+pub fn claim_of(record: &FightRecord) -> Option<Claim> {
+    (!record.is_train && record.dungeon_id > 0 && record.mob_code > 0)
+        .then_some(Claim { mob: record.mob_code, dungeon: record.dungeon_id })
 }
 
 /// The boss this meter saw in a fight, sent with it when its slice names
@@ -1061,9 +1121,10 @@ pub async fn upload_claiming(
     };
 
     let meta = read_meta(app_data_dir, &record.id);
-    // A guest's upload names nobody, its uploader included: every name goes
-    // masked as the site shows them (Na***a), so a full name never leaves
-    // this PC without an account. Signed in, the account's fights carry the
+    // A guest's upload sends no names, its uploader's included: every name
+    // goes masked as the site shows them (N****), so a full name never
+    // leaves this PC without an account. (Each player's character key still
+    // goes, beside them: crate::char_keys.) Signed in, the account's fights carry the
     // names (the site masks the party's).
     let names: HashMap<String, String> = record
         .actors
@@ -1087,6 +1148,12 @@ pub async fn upload_claiming(
     });
     if let Some(claim) = claim {
         body["claim"] = claim_json(claim);
+    }
+    // Each character's key (crate::char_keys), beside the recording and the
+    // names, never in them: the site keeps only a keyed hash of each.
+    if let Some(keys) = crate::char_keys::for_fight(&record.id) {
+        let keys: HashMap<String, String> = keys.into_iter().map(|(id, k)| (id.to_string(), k)).collect();
+        body["charKeys"] = serde_json::json!(keys);
     }
 
     let response = client
@@ -1160,6 +1227,12 @@ pub async fn upload_claiming(
 /// The service's code for a fight whose slice holds no boss fight.
 pub const NO_FIGHT: &str = "no_fight";
 
+/// The service's code for a slice past what it reads. Since 2026-12-11 it
+/// reads one again with its prelude trimmed (`evidence_slice::decode_trimmed`),
+/// so a long run before a boss, refused so from meters before 2.1.23, goes
+/// through when sent again (the claim sweep).
+pub const TOO_LARGE: &str = "too_large";
+
 /// `"claim": {"mob", "dungeon"}` in an upload.
 #[cfg_attr(not(feature = "online"), allow(dead_code))]
 fn claim_json(claim: Claim) -> serde_json::Value {
@@ -1167,7 +1240,8 @@ fn claim_json(claim: Claim) -> serde_json::Value {
 }
 
 /// The fights to send again once with the boss this meter saw (2.0.98 on):
-/// refused for no boss fight (`no_fight`), or, refused before the meter kept
+/// refused for no boss fight (`no_fight`) or, from 2.1.23, as too large for
+/// the service (`too_large`, which it now trims), or, refused before the meter kept
 /// why, left by the automatic upload with no log; never sent so yet; their
 /// slice still on disk; a dungeon's (never the open world's) and a boss's
 /// fight, not a training dummy's. `record_of` loads a saved fight, `is_boss`
@@ -1187,15 +1261,22 @@ pub fn claim_sweep_candidates(
         .filter_map(|id| {
             let meta = read_meta(app_data_dir, &id);
             let refused = match meta.refused.as_deref() {
-                Some(code) => code == NO_FIGHT,
+                Some(code) => code == NO_FIGHT || code == TOO_LARGE,
                 None => meta.gave_up,
             };
             if meta.url.is_some() || meta.claim_swept || !refused || !slice_path(app_data_dir, &id).exists() {
                 return None;
             }
-            let record = record_of(&id)?;
-            (!record.is_train && record.dungeon_id > 0 && record.mob_code > 0 && is_boss(record.mob_code))
-                .then(|| (id, Claim { mob: record.mob_code, dungeon: record.dungeon_id }))
+            // A fight that does not qualify never will: marked so, so a start
+            // does not load it again (44 fights, 23 MB at every start).
+            let qualifies = record_of(&id).filter(|record| {
+                !record.is_train && record.dungeon_id > 0 && record.mob_code > 0 && is_boss(record.mob_code)
+            });
+            let Some(record) = qualifies else {
+                note_claim_swept(app_data_dir, &id);
+                return None;
+            };
+            Some((id, Claim { mob: record.mob_code, dungeon: record.dungeon_id }))
         })
         .collect()
 }
@@ -1306,21 +1387,40 @@ mod upload_tests {
         refused("e-short", Some("short_fight"), true);
         refused("f-old", None, true);
         refused("g-not-a-boss", Some(NO_FIGHT), true);
+        // Too large, from a meter before 2.1.23: the service now trims it.
+        refused("h-too-large", Some(TOO_LARGE), true);
+        refused("i-too-large-open-world", Some(TOO_LARGE), true);
         let record_of = |id: &str| {
             let mut r = fight(id, 0, 60_000, id == "c-dummy");
             r.mob_code = if id == "g-not-a-boss" { 2_000_001 } else { 2_301_014 };
-            r.dungeon_id = if id == "b-open-world" { 0 } else { 600_082 };
+            r.dungeon_id = if id == "b-open-world" || id == "i-too-large-open-world" { 0 } else { 600_082 };
             Some(r)
         };
         let is_boss = |code: i32| code == 2_301_014;
         let claim = Claim { mob: 2_301_014, dungeon: 600_082 };
         let picked = claim_sweep_candidates(&dir, record_of, is_boss);
-        assert_eq!(picked, vec![("a-boss".to_string(), claim), ("f-old".to_string(), claim)],
-            "refused for no boss fight, or before the reason was kept");
+        assert_eq!(
+            picked,
+            vec![("a-boss".to_string(), claim), ("f-old".to_string(), claim), ("h-too-large".to_string(), claim)],
+            "refused for no boss fight or as too large, or before the reason was kept"
+        );
         assert_eq!(claim_json(claim), serde_json::json!({"mob": 2_301_014, "dungeon": 600_082}));
+        for id in ["b-open-world", "c-dummy", "g-not-a-boss", "i-too-large-open-world"] {
+            assert!(read_meta(&dir, id).claim_swept, "{id}: not loaded again at the next start");
+        }
+        assert!(!read_meta(&dir, "a-boss").claim_swept, "marked only once sent");
+
+        let mut dummy = fight("t", 0, 60_000, true);
+        dummy.mob_code = 2_301_014;
+        assert_eq!(claim_of(&dummy), None, "a training dummy claims nothing");
+        let mut boss = fight("b", 0, 60_000, false);
+        boss.mob_code = 2_301_014;
+        boss.dungeon_id = 600_082;
+        assert_eq!(claim_of(&boss), Some(claim), "every upload of a boss fight carries it");
 
         note_claim_swept(&dir, "a-boss");
         note_claim_swept(&dir, "f-old");
+        note_claim_swept(&dir, "h-too-large");
         assert!(claim_sweep_candidates(&dir, record_of, is_boss).is_empty(), "once each");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1419,13 +1519,39 @@ mod upload_tests {
         std::fs::write(slice_path(&dir, &boss.id), b"x").unwrap();
         assert!(!wants_auto_upload(&dir, &boss, ended - 1), "still being fought");
         assert!(wants_auto_upload(&dir, &boss, ended));
+        let killed = FightRecord { killed: Some(true), ..boss.clone() };
+        assert!(wants_auto_upload(&dir, &killed, ended), "a kill goes up as soon as it is over");
+        let alive = FightRecord { killed: Some(false), ..boss.clone() };
+        assert!(!wants_auto_upload(&dir, &alive, ended), "a boss alive in a pause is not a wipe yet");
+        assert!(!wants_auto_upload(&dir, &alive, 1_000 + 60_000 + WIPE_AFTER_MS - 1));
+        assert!(wants_auto_upload(&dir, &alive, 1_000 + 60_000 + WIPE_AFTER_MS), "a wipe, two minutes on");
         assert!(!wants_auto_upload(&dir, &fight("auto_9_1000", 1_000, 60_000, true), ended),
                 "a training dummy is never a log");
         let open_world = FightRecord { dungeon_id: 0, ..boss.clone() };
         assert!(!wants_auto_upload(&dir, &open_world, ended), "an open-world boss is never a log");
+        // Watcher Kaira filed under the last dungeon the player left.
+        let kaira = FightRecord { dungeon_id: 600_033, mob_code: 2_600_089, ..boss.clone() };
+        assert!(!wants_auto_upload(&dir, &kaira, ended), "a field or world boss is never a log");
         write_meta(&dir, &boss.id, &SliceMeta { uploader_actor_id: None,
                    url: Some("https://a2tools.app/logs/x".into()), visibility: None, ..Default::default() });
         assert!(!wants_auto_upload(&dir, &boss, ended), "already uploaded");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_wipe_waiting_is_kept_on_disk_until_it_goes_up() {
+        let dir = std::env::temp_dir().join(format!("a2t-wipe-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(slices_dir(&dir)).unwrap();
+        assert!(wipes_waiting(&dir).is_empty());
+        note_awaits_wipe(&dir, "auto_9_1000", true);
+        // What a restarted meter finds.
+        assert_eq!(wipes_waiting(&dir), vec!["auto_9_1000".to_string()]);
+        write_meta(&dir, "auto_9_1000", &SliceMeta { url: Some("https://a2tools.app/logs/x".into()),
+                   awaits_wipe: true, ..Default::default() });
+        assert!(wipes_waiting(&dir).is_empty(), "uploaded");
+        note_awaits_wipe(&dir, "auto_9_1000", false);
+        assert!(!read_meta(&dir, "auto_9_1000").awaits_wipe);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

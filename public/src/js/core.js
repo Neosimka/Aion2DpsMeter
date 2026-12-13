@@ -2,6 +2,57 @@
 // kept to it (chatLineFor).
 const CHAT_LINE_MAX = 100;
 
+// Supporters' crowns (styles.css html.supporterFlair): one burst every 5 s, the
+// crown's flash, stars over the name and its letters rippling, nothing
+// animating in between, in every window with names; none during a fight.
+(() => {
+  if (typeof document === "undefined" || typeof setInterval !== "function" || !document.documentElement?.classList) return;
+  if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (typeof window !== "undefined" && window.__A2_VIEW__ === "settings") return; // no names there
+  const root = document.documentElement;
+  setInterval(() => {
+    if (document.hidden || !document.querySelector(".supporterBadge")) return;
+    // Still while a fight is on (battleTime.js body.inCombat).
+    if (document.body.classList.contains("inCombat")) return;
+    // How far back the name starts from each crown, for the stars over it.
+    for (const badge of document.querySelectorAll(".supporterBadge")) {
+      if (!badge.offsetParent) continue;
+      const before = badge.previousElementSibling;
+      const name = before?.matches?.(".name, .detailsPartyBarName") ? before : before?.querySelector?.(".detailsPartyBarName");
+      if (!name) continue;
+      const reach = Math.max(0, badge.getBoundingClientRect().left - name.getBoundingClientRect().left);
+      badge.style.setProperty("--name-reach", `${Math.round(reach)}px`);
+    }
+    // The name's letters, one span each for the burst (they hop in a ripple
+    // as the stars pass), put back as plain text after it. meter.js writes a
+    // name only when it changes, and Details builds its bars afresh, so the
+    // split never fights them.
+    const split = [];
+    for (const el of document.querySelectorAll(".name.isSupporter, .detailsPartyBarName.isSupporter")) {
+      if (!el.offsetParent || el.childElementCount) continue;
+      const text = el.textContent || "";
+      const chars = [...text];
+      if (!chars.length || chars.length > 24) continue;
+      el.textContent = "";
+      chars.forEach((ch, i) => {
+        const letter = document.createElement("span");
+        letter.className = "supporterLetter";
+        letter.textContent = ch;
+        letter.style.animationDelay = `${((i / chars.length) * 1.1).toFixed(2)}s`;
+        el.appendChild(letter);
+      });
+      split.push([el, text]);
+    }
+    root.classList.add("supporterFlair");
+    setTimeout(() => {
+      root.classList.remove("supporterFlair");
+      for (const [el, text] of split) {
+        if (el.isConnected && el.textContent === text) el.textContent = text;
+      }
+    }, 2200);
+  }, 5000);
+})();
+
 const SETTING_CHOICES = {
   defaultMeterMode: { allowed: ["bossTargets", "lastHitByMe", "allTargets", "trainTargets"], fallback: "bossTargets" },
   allTargetsWindowMs: { allowed: ["30000", "60000", "120000", "180000", "300000"], fallback: "120000" },
@@ -15,6 +66,7 @@ const SETTING_CHOICES = {
   // How long hits on training dummies count after your first (app.rs
   // TRAIN_TIME_LIMIT_KEY); "0" for no limit. Only the refresh starts it again.
   trainTimeLimitMs: { allowed: ["0", "30000", "60000", "120000", "180000", "300000"], fallback: "0" },
+  trainAutoResetMs: { allowed: ["0", "10000", "20000", "30000", "60000"], fallback: "0" },
   // How many fights the history keeps (history/fight_history.rs HISTORY_LIMITS).
   historyLimit: { allowed: ["500", "1000", "2000", "5000", "unlimited"], fallback: "500" },
   // The figure beside each player's name, in the meter and in Details.
@@ -60,6 +112,7 @@ const FOOTER_DISPLAYS = [
   ["showOdyle", "footerMenu.odyle", "Odyle energy"],
   ["showFpTimer", "footerMenu.fpTimer", "Flight power refill time"],
   ["showFpPin", "footerMenu.fpPin", "Flight power as a pin"],
+  ["fpDetailed", "footerMenu.fpDetailed", "Detailed flight timer"],
   ["showPing", "footerMenu.ping", "Ping"],
 ];
 // Aion2DpsMeter : nos affichages du bas, réglés dans le même menu
@@ -81,10 +134,16 @@ const TARGET_MENU_MODES = [
   ["pvp", "PVP", "header.targetMode.a2dPvp", "Joueurs tués et AP gagnés"],
 ];
 
+const METER_SHORTCUTS = {
+  "dpsMeter.showRefreshPluginsBtn": [".showRefreshPluginsBtnCheckbox", ".refreshPluginsShortcut"],
+  "dpsMeter.showEditLayoutBtn": [".showEditLayoutBtnCheckbox", ".editLayoutShortcut"],
+};
+
 // Settings whose change in the Settings window must redraw the meter, mapped to
 // the control that applies them. See DpsApp.applyRemoteSettingChange().
 const REMOTE_APPLIED_SETTING_CONTROLS = {
   "dpsMeter.roundDps": ".roundDpsCheckbox",
+  "dpsMeter.parseAnim": ".parseAnimCheckbox",
   "dpsMeter.showDpsSuffix": ".showDpsSuffixCheckbox",
   "dpsMeter.pinMeToTop": ".pinMeToTopCheckbox",
   "dpsMeter.mainPlayerNamesBold": ".playerNamesBoldCheckbox",
@@ -92,8 +151,11 @@ const REMOTE_APPLIED_SETTING_CONTROLS = {
   "dpsMeter.bossNameSize": ".bossNameSizeInput",
   "dpsMeter.showSupporterColors": ".showSupporterColorsCheckbox",
   "dpsMeter.barTextureOffset": ".textureOffsetCheckbox",
+  "dpsMeter.barTextureMine": ".textureMineCheckbox",
   "dpsMeter.showSuspendBtn": ".showSuspendBtnCheckbox",
   "dpsMeter.showLockBtn": ".showLockBtnCheckbox",
+  "dpsMeter.lockKeepButtons": ".lockKeepButtonsCheckbox",
+  "dpsMeter.showDockBtn": ".showDockBtnCheckbox",
   // Set from the main window by the account offer.
   "dpsMeter.autoUpload": ".autoUploadCheckbox",
 };
@@ -125,11 +187,13 @@ class DpsApp {
       updateRateMs: "dpsMeter.updateRateMs",
       trainSelectionMode: "dpsMeter.trainSelectionMode",
       trainTimeLimitMs: "dpsMeter.trainTimeLimitMs",
+      trainAutoResetMs: "dpsMeter.trainAutoResetMs",
       historyLimit: "dpsMeter.historyLimit",
       partyStat: "dpsMeter.partyStat",
       clearOnZone: "dpsMeter.clearOnZone",
       barTexture: "dpsMeter.barTexture",
       barTextureOffset: "dpsMeter.barTextureOffset",
+      barTextureMine: "dpsMeter.barTextureMine",
       meterAnchor: "dpsMeter.meterAnchor",
       meterFillOpacity: "dpsMeter.meterFillOpacity",
       meterFillSaturation: "dpsMeter.meterFillSaturation",
@@ -157,14 +221,19 @@ class DpsApp {
       odyleLast: "dpsMeter.odyleLast",
       showFpTimer: "dpsMeter.showFpTimer",
       showFpPin: "dpsMeter.showFpPin",
+      fpDetailed: "dpsMeter.fpDetailed",
       fpMaxLast: "dpsMeter.fpMaxLast",
       showTtk: "dpsMeter.showTtk",
       extraMetrics: "dpsMeter.extraMetrics",
       showBossStagger: "dpsMeter.showBossStagger",
       statColours: "dpsMeter.statColours",
       showDeaths: "dpsMeter.showDeaths",
+      showRank: "dpsMeter.showRank",
+      showParse: "dpsMeter.showParse",
+      parseMode: "dpsMeter.parseMode",
       showTotalDps: "dpsMeter.showTotalDps",
       roundDps: "dpsMeter.roundDps",
+      parseAnim: "dpsMeter.parseAnim",
       autoDetectDevice: "dpsMeter.autoDetectDevice",
       manualDevice: "dpsMeter.manualDevice",
       showDpsSuffix: "dpsMeter.showDpsSuffix",
@@ -175,6 +244,9 @@ class DpsApp {
       font: "dpsMeter.font",
       autoHideMeter: "dpsMeter.autoHideMeter",
       hideWhenGameClosed: "dpsMeter.hideWhenGameClosed",
+      hideForGameMenus: "dpsMeter.hideForGameMenus",
+      backupAuto: "dpsMeter.backupAuto",
+      backupSlices: "dpsMeter.backupSlices",
       closeWithGame: "dpsMeter.closeWithGame",
       pluginWindowsHidePins: "dpsMeter.pluginWindowsHidePins",
       hideWhenSolo: "dpsMeter.hideWhenSolo",
@@ -202,6 +274,8 @@ class DpsApp {
       detailsMonitor: "dpsMeter.detailsMonitor",
       showSuspendBtn: "dpsMeter.showSuspendBtn",
       showLockBtn: "dpsMeter.showLockBtn",
+      lockKeepButtons: "dpsMeter.lockKeepButtons",
+      showDockBtn: "dpsMeter.showDockBtn",
       overlayLocked: "dpsMeter.overlayLocked",
     };
 
@@ -390,6 +464,7 @@ class DpsApp {
       this.showTtk = this.safeGetSetting(this.storageKeys.showTtk) !== "false";
       this.showTotalDps = this.safeGetSetting(this.storageKeys.showTotalDps) !== "false";
       this.roundDps = this.safeGetSetting(this.storageKeys.roundDps) !== "false";
+      this.parseAnim = this.safeGetSetting(this.storageKeys.parseAnim) !== "false";
       this.showDpsSuffix = this.safeGetSetting(this.storageKeys.showDpsSuffix) !== "false";
       const savedLimit = parseInt(this.safeGetSetting(this.storageKeys.playerLimit), 10);
       this.playerLimit = Number.isFinite(savedLimit) && savedLimit >= 1 ? savedLimit : 10;
@@ -421,6 +496,7 @@ class DpsApp {
     this.suspendBtn = document.querySelector(".suspendBtn");
     this.updatesBtn = document.querySelector(".updatesBtn");
     this.lockBtn = document.querySelector(".lockBtn");
+    this.dockBtn = document.querySelector(".dockBtn");
     this.headerBtns = document.querySelector(".headerBtns");
     this.targetModeBtn = document.querySelector(".footerBtns .targetModeBtn");
     this.collapseBtn = document.querySelector(".collapseBtn");
@@ -550,6 +626,9 @@ class DpsApp {
     // Or as a pin over the game (fp_pin.rs), dragged anywhere.
     this.showFpPin = this.safeGetSetting(this.storageKeys.showFpPin) === "true";
     if (this.showFpPin && window.A2_VIEW === "main") window.javaBridge?.setFpPin?.(true);
+    // The detailed flight timer: the way of flying and the other ways' times,
+    // on the pin (which reads the setting itself) and in the footer's tip.
+    this.fpDetailed = this.safeGetSetting(this.storageKeys.fpDetailed) === "true";
     this.flightPower = null;
     // Time to kill beside the battle timer, for bosses; on unless turned off.
     this.showTtk = this.safeGetSetting(this.storageKeys.showTtk) !== "false";
@@ -561,6 +640,8 @@ class DpsApp {
     this.showTotalDps = this.safeGetSetting(this.storageKeys.showTotalDps) !== "false";
     // Defaults on: `!== "false"` treats "never set" as enabled.
     this.roundDps = this.safeGetSetting(this.storageKeys.roundDps) !== "false";
+    // The parses' entrance animation (meter.js), on unless turned off.
+    this.parseAnim = this.safeGetSetting(this.storageKeys.parseAnim) !== "false";
     // "/s" after the meter's DPS figures; on unless turned off (Advanced).
     this.showDpsSuffix = this.safeGetSetting(this.storageKeys.showDpsSuffix) !== "false";
     this.meterTotalBar = document.querySelector(".meterTotalBar");
@@ -710,6 +791,7 @@ class DpsApp {
     }
     this.setupConsoleDebugging();
     this.bindNativeHotkeyBridge();
+    this.startStreamLookSync();
 
     try {
       const extras = JSON.parse(this.safeGetStorage(this.storageKeys.extraMetrics) || "[]");
@@ -730,7 +812,21 @@ class DpsApp {
     // The death count badge (meter.js); off unless turned on.
     // Aion2DpsMeter : le nombre de morts à côté du pseudo, affiché par défaut.
     this.showDeaths = this.safeGetStorage(this.storageKeys.showDeaths) !== "false";
+    // Each player's DPS percentile (crate::ranks): on unless turned off in
+    // the metric menu (where the build has it).
+    this.showParse = this.safeGetStorage(this.storageKeys.showParse) !== "false";
+    // Which: "cp" (logs of like combat power, the default; the overall one
+    // where there is none: meter.js parsePick) or "overall" (every log).
+    // Switched to By CP once (meter.js parseModeAtStart).
+    const getStored = (key) => this.safeGetStorage(key);
+    const setStored = (key, value) => this.safeSetStorage(key, value);
+    this.parseMode = typeof parseModeAtStart === "function"
+      ? parseModeAtStart(getStored, setStored)
+      : getStored(this.storageKeys.parseMode) === "overall" ? "overall" : "cp";
     document.body.classList.toggle("noDeaths", !this.showDeaths);
+    // The numbers before the rows (their place in the sort): on unless turned off.
+    this.showRank = this.safeGetStorage(this.storageKeys.showRank) !== "false";
+    document.body.classList.toggle("noRank", !this.showRank);
     const storedDisplayMode = this.safeGetStorage(this.storageKeys.displayMode);
     // "both" was damage with DPS beside it: now damage, with DPS as an extra.
     if (storedDisplayMode === "both" && !this.extraMetrics.includes("dps")) this.extraMetrics.push("dps");
@@ -903,7 +999,11 @@ class DpsApp {
     if (!trimmed.toLowerCase().startsWith("aion2")) return "";
     const remainder = trimmed.slice(5).trim();
     if (!remainder) return "";
-    return remainder.replace(/^[|l:-]+/i, "").trim();
+    const name = remainder.replace(/^[|l:-]+/i, "").trim();
+    // Only what could be a character's name: one word of letters and
+    // digits. A browser tab titled "AION2 TIMERS — Dashboard ... - Google
+    // Chrome" became a character before 2.1.10's program check (Roster).
+    return /^[\p{L}\p{N}]{1,20}$/u.test(name) ? name : "";
   }
 
   checkAion2WindowTitle() {
@@ -1159,6 +1259,47 @@ class DpsApp {
     return { skills, state: "empty", mode: "stagger" };
   }
 
+  /**
+   * The DPS percentile at the top of the row's hover card, rather than a
+   * tooltip of its own on the badge (meter.js parseView): the number in its
+   * colour; beside it which percentile and from how many logs; then, By CP,
+   * the best DPS players of this CP reach, three figures in columns. A note
+   * (CP unknown, not ranked) is one muted line.
+   */
+  hoverParseHtml(row) {
+    const parse = row?.parse;
+    if (typeof parseView !== "function" || !row?.parseAny || row?.isOthers || !parse) return "";
+    const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const t = (key, fallback, vars) => window.i18n?.format?.(key, vars || {}, fallback) ?? fallback;
+    const pv = parseView(parse);
+    const pct = `<span class="pct" style="color:${pv.color}">${esc(pv.text)}</span>`;
+    if (pv.text === "–") {
+      return `<div class="hoverDetailsTooltipParse">${pct}<div class="body"><div class="note">${esc(t("meter.parseNone", "Not ranked"))}</div></div></div>`;
+    }
+    const byCp = this.parseMode === "cp" && !parse.overall;
+    const mode = byCp ? t("header.display.parseByCp", "By CP") : t("header.display.parseOverall", "Overall");
+    const n = Math.max(0, Number(parse.n) || 0);
+    let body = `<div class="head">${esc(t("meter.parseCard.head", `${mode} percentile · ${n} logs`, { mode, n }))}</div>`;
+    // Where the score sits against 50, the typical best: a 0 to 100 bar
+    // marked at 50 with the score on it, its word beside, and what 50 is.
+    const at = Math.max(0, Math.min(100, Number(pv.pct) || 0));
+    body += `<div class="scale"><span class="track"><span class="mid"></span><span class="dot" style="left:${at}%;background:${pv.color}"></span></span>`
+      + `<span class="verdict" style="color:${pv.color}">${esc(pv.verdict || "")}</span></div>`
+      + `<div class="note">${esc(byCp
+        ? t("meter.parseCard.typicalCp", "50 is typical for your CP")
+        : t("meter.parseCard.typicalAll", "50 is typical for this class"))}</div>`;
+    if (parse.overall) body += `<div class="note">${esc(t("meter.parseCpUnknown", "CP unknown: compared with all players"))}</div>`;
+    const fig = byCp && parse.fig && typeof parse.fig === "object" ? parse.fig : null;
+    const short = typeof parseShort === "function" ? parseShort : (x) => String(Math.round(Number(x)));
+    if (fig && [fig.cp, fig.typ, fig.p75, fig.p90].every((x) => Number.isFinite(Number(x)) && Number(x) > 0)) {
+      const per = this.i18n?.t?.("meter.dpsSuffix", "/s") ?? "/s";
+      const col = (value, key, fallback) => `<span><b>${esc(short(value))}${esc(per)}</b><i>${esc(t(key, fallback))}</i></span>`;
+      body += `<div class="bestAt">${esc(t("meter.parseCard.bestAt", `Best DPS at ${short(fig.cp)} CP`, { cp: short(fig.cp) }))}</div>`
+        + `<div class="figs">${col(fig.typ, "meter.parseCard.typical", "typical")}${col(fig.p75, "meter.parseCard.top25", "top 25%")}${col(fig.p90, "meter.parseCard.top10", "top 10%")}</div>`;
+    }
+    return `<div class="hoverDetailsTooltipParse${pv.few ? " few" : ""}">${pct}<div class="body">${body}</div></div>`;
+  }
+
   renderHoverTooltip(details, row, rowEl) {
     if (!this.hoverTooltipEl || !rowEl) return;
     const skills = Array.isArray(details?.skills) ? details.skills.slice(0, 5) : [];
@@ -1171,15 +1312,24 @@ class DpsApp {
     const stateText = details?.mode === "stagger"
       ? this.i18n?.t("details.stagger.none", "No stagger gauge was worn down in this fight.") ?? "No stagger gauge was worn down in this fight."
       : this.i18n?.t(`details.hoverTooltip.${tooltipState}`, stateFallback) ?? stateFallback;
+    // Two decimals with k or m, as Details gives them (details.js
+    // formatDamageCompact): 20.60k, 2.14m.
+    const compact = (v) => {
+      const n = Number(v) || 0;
+      const abs = Math.abs(n);
+      if (abs >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}m`;
+      if (abs >= 1_000) return `${(n / 1_000).toFixed(2)}k`;
+      return `${Math.round(n)}`;
+    };
     const dps = Number(row?.dps) || 0;
-    const dpsText = `${this.dpsFormatter.format(dps)}${this.i18n?.t("meter.dpsSuffix", "/s") ?? "/s"}`;
+    const dpsText = `${compact(dps)}${this.i18n?.t("meter.dpsSuffix", "/s") ?? "/s"}`;
     const totalDamage = Number(row?.totalDamage) || 0;
-    const totalDamageText = this.dpsFormatter.format(totalDamage);
+    const totalDamageText = compact(totalDamage);
 
     const skillsHtml = skills
       .map((skill, index) => {
         const name = String(skill?.name || "-").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        const dmg = this.dpsFormatter.format(Number(skill?.dmg) || 0);
+        const dmg = compact(skill?.dmg);
         const theostoneNameColor = window.skillIcons?.getTheostoneNameColor?.(skill) || "";
         const skillColor = theostoneNameColor || this.getJobColor(skill?.job || row?.job);
         const skillStyle = skillColor ? ` style="color:${skillColor}"` : "";
@@ -1199,8 +1349,10 @@ class DpsApp {
         <span>${this.i18n?.t("details.stats.totalDamage", "Total Damage") ?? "Total Damage"}: ${totalDamageText}</span>`
       : `<span>${this.i18n?.t("header.display.dps", "DPS") ?? "DPS"}: ${dpsText}</span>
         <span>${this.i18n?.t("details.stats.totalDamage", "Total Damage") ?? "Total Damage"}: ${totalDamageText}</span>`;
+    const parseHtml = this.hoverParseHtml(row);
     this.hoverTooltipEl.innerHTML = `
       <div class="hoverDetailsTooltipHeader">${tooltipClassIcon}${tooltipNameHtml}</div>
+      ${parseHtml}
       <div class="hoverDetailsTooltipStats">
         ${statsHtml}
       </div>
@@ -1737,18 +1889,18 @@ class DpsApp {
       }
       this.elBossName.classList.toggle("isAllTargets", targetMode === "allTargets");
     }
-    this.updateBossHpBar(targetMaxHp, targetTotalDamage, targetCurrentHp, targetStaggerPct);
+    this.guarded("boss HP bar", () => this.updateBossHpBar(targetMaxHp, targetTotalDamage, targetCurrentHp, targetStaggerPct));
     // Aion2DpsMeter : PV totaux du boss, pour la part des dégâts de chaque joueur (meter.js).
     window.A2dShare = { maxHp: targetIsBoss && Number(targetMaxHp) > 0 ? Number(targetMaxHp) : 0 };
-    this.updateTtk(targetIsBoss, targetId, battleTimeMs, targetMaxHp, targetTotalDamage, targetCurrentHp);
+    this.guarded("time to kill", () => this.updateTtk(targetIsBoss, targetId, battleTimeMs, targetMaxHp, targetTotalDamage, targetCurrentHp));
     // Aion2DpsMeter : minuteur d'enrage à côté du nom du boss.
-    window.A2dEnrage?.update?.(Number(targetMobCode) > 0 ? targetMobCode : 0, battleTimeMs, targetCurrentHp,
-      targetIsBoss ? this._a2dTtkTotal : null);
+    this.guarded("enrage", () => window.A2dEnrage?.update?.(Number(targetMobCode) > 0 ? targetMobCode : 0, battleTimeMs, targetCurrentHp,
+      targetIsBoss ? this._a2dTtkTotal : null));
     // Aion2DpsMeter : ton record sur ce boss, sous la barre de PV.
-    {
+    this.guarded("record", () => {
       const me = rowsToRender.find((r) => r.isUser);
       window.A2dRecord?.update?.({ code: targetMobCode, dungeonId, dps: me?.dps, me: me?.name || this.USER_NAME, isBoss: targetIsBoss });
-    }
+    });
     if (
       nextTargetLabel !== this._lastRenderedTargetLabel ||
       previousTargetName !== targetName ||
@@ -1782,9 +1934,61 @@ class DpsApp {
     }
     this.latestRowsById = new Map(rowsToRender.map((row) => [String(row.id), row]));
     this.hoverTooltipCacheByRowId.clear();
-    this.updateMeterTotalBar(rowsToRender);
-    this.meterUI.updateFromRows(rowsToRender);
-    if (targetChanged) this.refreshHoverTooltipForTarget(rowsToRender);
+    this.guarded("total bar", () => this.updateMeterTotalBar(rowsToRender));
+    this.guarded("rows", () => this.meterUI.updateFromRows(rowsToRender));
+    if (targetChanged) this.guarded("tooltip", () => this.refreshHoverTooltipForTarget(rowsToRender));
+    this.watchForBlank(rowsToRender.length);
+  }
+
+  // One part of a meter update: an error is logged (once) and the rest of
+  // the update still runs.
+  guarded(what, fn) {
+    try {
+      fn();
+    } catch (err) {
+      window.reportUiError?.(`Meter ${what} failed`, err?.stack?.split("\n").slice(0, 3).join(" | ") || err?.message || String(err));
+    }
+  }
+
+  // Rows sent but none on screen for 2 s: say what the list looks like in
+  // debug.log, and build the rows again (Kodo's meter showed its target and
+  // no rows until restarted, 2026-12-02, Linux Mint).
+  watchForBlank(sent) {
+    if (!(sent > 0)) {
+      this._blankSince = 0;
+      return;
+    }
+    // The meter's own list: the first ".list" in the page is Settings' bar
+    // preview, hidden while Appearance is closed, so every meter looked blank
+    // and was built again every 2 s, its bars growing back from nothing
+    // (2.1.10 to 2.1.12: MattTheHuman, 5FXAHQ; STUY27, WCXMXN).
+    const list = this.elList;
+    if (!list || typeof list.querySelectorAll !== "function" || this.isCollapse || this._windowHidden) return;
+    const shown = [...list.querySelectorAll(".item")].filter((el) => el.style.display !== "none" && el.offsetHeight > 0).length;
+    if (shown > 0) {
+      this._blankSince = 0;
+      return;
+    }
+    const now = Date.now();
+    if (!this._blankSince) {
+      this._blankSince = now;
+      return;
+    }
+    if (now - this._blankSince < 2000) return;
+    this._blankSince = 0;
+    const items = list.querySelectorAll(".item").length;
+    const style = getComputedStyle(list);
+    window.javaBridge?.logToDebug?.(
+      `Meter blank with ${sent} rows sent: ${items} row elements, list ${list.clientWidth}x${list.clientHeight}` +
+        ` (scroll ${list.scrollTop}/${list.scrollHeight}, display ${style.display}, visibility ${style.visibility},` +
+        ` hasRows ${list.classList.contains("hasRows")}); rows built again`
+    );
+    this.guarded("rebuild", () => {
+      const rows = this.lastSnapshot;
+      this.meterUI.onResetMeterUi?.();
+      list.scrollTop = 0;
+      if (rows?.length) this.meterUI.updateFromRows(rows);
+    });
   }
 
   buildRowsFromPayload(raw) {
@@ -1799,7 +2003,7 @@ class DpsApp {
       : null;
 
     const mapObj = payload?.map && typeof payload.map === "object" ? payload.map : {};
-    const rows = this.buildRowsFromMapObject(mapObj, localPlayerId);
+    const rows = this.buildRowsFromMapObject(mapObj, localPlayerId, targetId);
 
     const battleTimeMsRaw = payload?.battleTime;
     const battleTimeMs = Number.isFinite(Number(battleTimeMsRaw)) ? Number(battleTimeMsRaw) : null;
@@ -1845,7 +2049,7 @@ class DpsApp {
   // id even before it has a name: matching by name alone left an unnamed
   // "#id" row of yours unmarked, so it was neither pinned nor kept past the
   // player limit, and you dropped off a busy meter.
-  buildRowsFromMapObject(mapObj, localPlayerId = null) {
+  buildRowsFromMapObject(mapObj, localPlayerId = null, fightKey = 0) {
     const rows = [];
     const localId = Number(localPlayerId);
     const hasLocalId = Number.isFinite(localId) && localId > 0;
@@ -1932,7 +2136,28 @@ class DpsApp {
         // A party member who runs A2Tools too (party_presence.rs).
         usesA2tools: !!(isObj && value.usesA2tools),
         deaths: isObj ? Math.max(0, Number(value.deaths) || 0) : 0,
+        // Overall or by CP, as chosen in the metric menu (meter.js parsePick).
+        parse: !isObj ? null
+          : typeof parsePick === "function" ? parsePick(value.parse, value.parseCp, this.parseMode, value.fig) : value.parse || null,
       });
+    }
+    // Parses show on a boss with pools: a number or a dash on each row then,
+    // nothing on any other fight (meter.js).
+    const parseAny = !!this.showParse && !!window.a2Build?.parse && rows.some((r) => r.parse);
+    // Their entrance (meter.js): lowest percentile first, rising, the
+    // highest last and bigger; once per fight (its target).
+    const ranked = parseAny
+      ? rows.filter((r) => !r.isOthers && Number.isFinite(Number(r.parse?.pct)) && r.parse.pct !== null)
+        .sort((a, b) => a.parse.pct - b.parse.pct || (Number(a.dps) || 0) - (Number(b.dps) || 0))
+      : [];
+    const top = ranked.reduce((best, r) => (!best || r.parse.pct > best.parse.pct ? r : best), null);
+    for (const r of rows) {
+      r.parseAny = parseAny;
+      r.parseFight = String(fightKey || "");
+      r.parseOrder = Math.max(0, ranked.indexOf(r));
+      r.parseCount = ranked.length;
+      r.parseTop = r === top;
+      r.parseAnim = this.parseAnim !== false;
     }
 
     const dedupedByName = new Map();
@@ -2741,6 +2966,10 @@ class DpsApp {
     this.lockBtn?.addEventListener("click", () => {
       this._setOverlayLocked(!this._overlayLocked);
     });
+    // The plugin dock, opened or closed as by its own ×.
+    this.dockBtn?.addEventListener("click", () => {
+      window.__TAURI__?.core?.invoke?.("dock_toggle").catch((e) => console.warn("dock_toggle", e));
+    });
     this.bindTargetMenu();
     this.bindMetricMenu();
     this.bindFooterMenu();
@@ -2993,10 +3222,156 @@ class DpsApp {
     this.setAccountState(label);
   }
 
+  // Supporter backups (backup.rs). Everyone sees what a donation ($5 a year)
+  // gets; a supporter (or one lapsed, read-only) gets the controls, the
+  // account's snapshots and this PC's last backup.
+  paintBackup(signedIn) {
+    const t = (key, fallback, vars) =>
+      (vars ? window.i18n?.format?.(key, vars, fallback) : window.i18n?.t?.(key, fallback)) || fallback;
+    const status = document.querySelector(".backupStatus");
+    const nowBtn = document.querySelector(".backupNowBtn");
+    const supportBtn = document.querySelector(".backupSupportBtn");
+    const promo = document.querySelector(".backupPromo");
+    const restoreRow = document.querySelector(".backupRestoreRow");
+    const select = document.querySelector(".backupSnapshotSelect");
+    const show = (mode) => {
+      const supporter = mode === "active";
+      for (const el of document.querySelectorAll(".backupSupporterOnly")) el.style.display = supporter ? "" : "none";
+      if (nowBtn) nowBtn.style.display = supporter ? "" : "none";
+      if (supportBtn) supportBtn.style.display = supporter ? "none" : "";
+      if (promo) promo.style.display = supporter ? "none" : "";
+      if (restoreRow) restoreRow.style.display = mode === "active" || mode === "read_only" ? "" : "none";
+    };
+    if (status) status.textContent = "";
+    show("none");
+    if (!signedIn) return;
+    const seq = (this._backupSeq = (this._backupSeq || 0) + 1);
+    window.javaBridge?.backupStatus?.().then((b) => {
+      if (seq !== this._backupSeq || !b) return;
+      show(b.mode);
+      const mb = (n) => (Number(n || 0) / (1024 * 1024)).toFixed(Number(n || 0) > 100 * 1024 * 1024 ? 0 : 1);
+      const lines = [];
+      const last = b.local?.lastBackupMs;
+      if (b.mode === "active" || b.mode === "read_only") {
+        const when = last ? new Date(last).toLocaleString() : "";
+        const files = b.local?.lastFiles || 0;
+        lines.push(
+          last
+            ? t("settings.backup.last", `Last backup: ${when} (${files} files)`, { when, files })
+            : t("settings.backup.never", "Not backed up from this PC yet.")
+        );
+        const used = mb(b.used_bytes);
+        const quota = mb(b.quota_bytes);
+        lines.push(t("settings.backup.used", `${used} of ${quota} MB used`, { used, quota }));
+      }
+      if (b.mode === "read_only") {
+        lines.push(t("settings.backup.readOnly", "Your supporter status has ended: you can still restore, but no new backups are made."));
+      }
+      if (b.local?.lastError && b.mode === "active") lines.push(b.local.lastError);
+      if (status) status.textContent = lines.join(" · ");
+      if (select) {
+        select.replaceChildren(
+          ...(b.snapshots || []).map((s) => {
+            const o = document.createElement("option");
+            o.value = s.id;
+            o.textContent = `${new Date(s.created_at).toLocaleString()} · ${s.files} · ${mb(s.bytes)} MB`;
+            return o;
+          })
+        );
+        const none = !select.options.length;
+        document.querySelector(".backupRestoreBtn")?.toggleAttribute("disabled", none);
+        document.querySelector(".backupDeleteBtn")?.toggleAttribute("disabled", none);
+      }
+    }).catch((err) => {
+      if (seq !== this._backupSeq) return;
+      if (status) status.textContent = typeof err === "string" ? err : err?.message || "";
+    });
+  }
+
+  initBackup() {
+    const t = (key, fallback) => window.i18n?.t?.(key, fallback) || fallback;
+    const say = (text) => {
+      const status = document.querySelector(".backupStatus");
+      if (status) status.textContent = text;
+    };
+    const error = (err) => say(typeof err === "string" ? err : err?.message || String(err));
+    const autoBox = document.querySelector(".backupAutoCheckbox");
+    if (autoBox) {
+      autoBox.checked = this.safeGetSetting(this.storageKeys.backupAuto) === "true";
+      autoBox.addEventListener("change", (e) => this.safeSetSetting(this.storageKeys.backupAuto, String(!!e.target?.checked)));
+    }
+    const slicesBox = document.querySelector(".backupSlicesCheckbox");
+    if (slicesBox) {
+      slicesBox.checked = this.safeGetSetting(this.storageKeys.backupSlices) === "true";
+      slicesBox.addEventListener("change", (e) => this.safeSetSetting(this.storageKeys.backupSlices, String(!!e.target?.checked)));
+    }
+    // The site's Support page: the perks, $5 a year, the claim code, Ko-fi and Patreon.
+    document.querySelector(".backupSupportBtn")?.addEventListener("click", () => this.openExternalLink("https://a2tools.app/support"));
+    const nowBtn = document.querySelector(".backupNowBtn");
+    nowBtn?.addEventListener("click", () => {
+      nowBtn.disabled = true;
+      say(t("settings.backup.running", "Backing up…"));
+      window.javaBridge?.backupNow?.()
+        .then(() => this.paintBackup(true))
+        .catch(error)
+        .finally(() => {
+          nowBtn.disabled = false;
+        });
+    });
+    // Restore and delete ask twice: the first press arms the button for 4 s.
+    const armed = (btn, confirmKey, confirmText, run) => {
+      if (!btn) return;
+      let timer = null;
+      let label = "";
+      btn.addEventListener("click", () => {
+        if (!timer) {
+          label = btn.textContent;
+          btn.textContent = t(confirmKey, confirmText);
+          timer = setTimeout(() => {
+            btn.textContent = label;
+            timer = null;
+          }, 4000);
+          return;
+        }
+        clearTimeout(timer);
+        timer = null;
+        btn.textContent = label;
+        run();
+      });
+    };
+    armed(document.querySelector(".backupRestoreBtn"), "settings.backup.restoreConfirm", "Press again to restore", () => {
+      const id = document.querySelector(".backupSnapshotSelect")?.value;
+      if (!id) return;
+      say(t("settings.backup.restoring", "Downloading the backup… the meter restarts when it's done."));
+      window.javaBridge?.backupRestore?.(id).catch(error);
+    });
+    armed(document.querySelector(".backupDeleteBtn"), "settings.backup.deleteConfirm", "Press again to delete", () => {
+      window.javaBridge?.backupDelete?.().then(() => this.paintBackup(true)).catch(error);
+    });
+  }
+
+  // Party naming (a2tools.app): shown signed in, when the site says this
+  // account can use it; its state is the site's, asked each time.
+  paintPartyNames(signedIn) {
+    if (!this.partyNamesRow) return;
+    if (!signedIn) {
+      this.partyNamesRow.style.display = "none";
+      return;
+    }
+    window.javaBridge?.partyNames?.().then((enabled) => {
+      this.partyNamesRow.style.display = enabled === null || enabled === undefined ? "none" : "";
+      if (this.partyNamesCheckbox) this.partyNamesCheckbox.checked = !!enabled;
+    }).catch(() => {
+      this.partyNamesRow.style.display = "none";
+    });
+  }
+
   // Signed out: uploading without an account instead of to one, and, once
   // this PC has guest fights, how to claim them. Signed in: the account's.
   paintGuest(signedIn) {
     document.querySelector(".autoUploadRow")?.style.setProperty("display", signedIn ? "" : "none");
+    this.paintPartyNames(signedIn);
+    this.paintBackup(signedIn);
     for (const row of document.querySelectorAll(".guestUploadRow")) row.style.setProperty("display", signedIn ? "none" : "");
     document.querySelector(".privacySignedIn")?.style.setProperty("display", signedIn ? "" : "none");
     if (!this.guestClaimRow) return;
@@ -3025,6 +3400,7 @@ class DpsApp {
     this.barTextureDropdownMenu = document.querySelector(".barTextureDropdownMenu");
     this.barTextureHint = document.querySelector(".barTextureHint");
     this.textureOffsetCheckbox = document.querySelector(".textureOffsetCheckbox");
+    this.textureMineCheckbox = document.querySelector(".textureMineCheckbox");
     this.clearOnZoneDropdownBtn = document.querySelector(".clearOnZoneDropdownBtn");
     this.clearOnZoneDropdownMenu = document.querySelector(".clearOnZoneDropdownMenu");
     this.hideOutOfCombatDropdownBtn = document.querySelector(".hideOutOfCombatDropdownBtn");
@@ -3034,6 +3410,8 @@ class DpsApp {
     this.trainSelectionModeDropdownMenu = document.querySelector(".trainSelectionModeDropdownMenu");
     this.trainTimeLimitDropdownBtn = document.querySelector(".trainTimeLimitDropdownBtn");
     this.trainTimeLimitDropdownMenu = document.querySelector(".trainTimeLimitDropdownMenu");
+    this.trainAutoResetDropdownBtn = document.querySelector(".trainAutoResetDropdownBtn");
+    this.trainAutoResetDropdownMenu = document.querySelector(".trainAutoResetDropdownMenu");
     this.historyLimitDropdownBtn = document.querySelector(".historyLimitDropdownBtn");
     this.historyLimitDropdownMenu = document.querySelector(".historyLimitDropdownMenu");
     this.meterAnchorDropdownBtn = document.querySelector(".meterAnchorDropdownBtn");
@@ -3064,6 +3442,8 @@ class DpsApp {
     this.playerNamesBoldCheckbox = document.querySelector(".playerNamesBoldCheckbox");
     this.showSupporterColorsCheckbox = document.querySelector(".showSupporterColorsCheckbox");
     this.autoUploadCheckbox = document.querySelector(".autoUploadCheckbox");
+    this.partyNamesRow = document.querySelector(".partyNamesRow");
+    this.partyNamesCheckbox = document.querySelector(".partyNamesCheckbox");
     this.guestUploadCheckbox = document.querySelector(".guestUploadCheckbox");
     this.guestClaimRow = document.querySelector(".guestClaimRow");
     this.guestClaimText = document.querySelector(".guestClaimText");
@@ -3127,6 +3507,7 @@ class DpsApp {
       allTargetsWindowMs: "120000",
       trainSelectionMode: "all",
       trainTimeLimitMs: "0",
+      trainAutoResetMs: "0",
       historyLimit: "500",
       meterAnchor: "top",
       partyStat: "combatPower",
@@ -3302,6 +3683,7 @@ class DpsApp {
     this.settingsSelections.barTexture = this.barTexture;
     this.applyBarTexture(this.barTexture);
     this.setTextureOffset(this.safeGetSetting(this.storageKeys.barTextureOffset) === "true");
+    this.setTextureMine(this.safeGetSetting(this.storageKeys.barTextureMine) === "true");
     this.refreshSupporterStatus();
     const selectedMode = pickSettingChoice("trainSelectionMode", storedTrainSelectionMode);
     this.trainSelectionMode = selectedMode;
@@ -3367,6 +3749,17 @@ class DpsApp {
         this.setDebugLogging(isChecked, { persist: true, syncBackend: true });
       });
     }
+    // Freeze watchdog (Rust logging::watchdog): off unless turned on here;
+    // unset, on in a test build (a version with a suffix, 2.1.20-watch2).
+    const watchdogCheckbox = document.querySelector(".watchdogCheckbox");
+    if (watchdogCheckbox) {
+      const stored = this.safeGetSetting("dpsMeter.watchdogEnabled");
+      const testBuild = String(window.dpsData?.getVersion?.() || "").includes("-");
+      watchdogCheckbox.checked = stored === "true" || ((stored === null || stored === undefined || stored === "") && testBuild);
+      watchdogCheckbox.addEventListener("change", (event) => {
+        this.safeSetSetting("dpsMeter.watchdogEnabled", event.target?.checked ? "true" : "false");
+      });
+    }
     // Plugins only: the meter window hidden, the backend keeps it so (and
     // tells every window when it changes, from the hotkey or a plugin bar).
     const showMeterCheckbox = document.querySelector(".showMeterCheckbox");
@@ -3385,6 +3778,14 @@ class DpsApp {
         this.roundDps = !!event.target?.checked;
         this.safeSetSetting(this.storageKeys.roundDps, String(this.roundDps));
         this.renderCurrentRows();
+      });
+    }
+    this.parseAnimCheckbox = document.querySelector(".parseAnimCheckbox");
+    if (this.parseAnimCheckbox) {
+      this.parseAnimCheckbox.checked = this.parseAnim;
+      this.parseAnimCheckbox.addEventListener("change", (event) => {
+        this.parseAnim = !!event.target?.checked;
+        this.safeSetSetting(this.storageKeys.parseAnim, String(this.parseAnim));
       });
     }
     this.showDpsSuffixCheckbox = document.querySelector(".showDpsSuffixCheckbox");
@@ -3463,6 +3864,30 @@ class DpsApp {
         this.safeSetSetting(this.storageKeys.hideWhenGameClosed, String(!!event.target?.checked));
       });
     }
+    // Hide every overlay while a game menu is open (game_menus.rs: the
+    // game's cursor showing while it is in front).
+    this.hideForGameMenusCheckbox = document.querySelector(".hideForGameMenusCheckbox");
+    if (this.hideForGameMenusCheckbox) {
+      this.hideForGameMenusCheckbox.checked = this.safeGetSetting(this.storageKeys.hideForGameMenus) === "true";
+      this.hideForGameMenusCheckbox.addEventListener("change", (event) => {
+        this.safeSetSetting(this.storageKeys.hideForGameMenus, String(!!event.target?.checked));
+      });
+      // Holding Alt can't be seen when the game runs as administrator and
+      // the meter doesn't (game_menus.rs): say so, with what fixes it. Known
+      // once the game has been in front, so asked again on each look.
+      const altHint = document.querySelector(".gameMenusAltHint");
+      const altInvoke = window.__TAURI__?.core?.invoke;
+      if (altHint && altInvoke) {
+        const checkAlt = () => {
+          altInvoke("game_menus_alt_readable")
+            .then((readable) => { altHint.hidden = readable !== false; })
+            .catch(() => {});
+        };
+        checkAlt();
+        window.addEventListener("focus", checkAlt);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAlt(); });
+      }
+    }
     // Close the meter once AION2 has closed (the same loop).
     this.closeWithGameCheckbox = document.querySelector(".closeWithGameCheckbox");
     if (this.closeWithGameCheckbox) {
@@ -3481,6 +3906,15 @@ class DpsApp {
       });
     }
     // And while not in a party (the same loop).
+    // The game on another PC, its traffic mirrored to this one (#84): read
+    // by the capture at start, so it applies after a restart.
+    const mirroredCaptureCheckbox = document.querySelector(".mirroredCaptureCheckbox");
+    if (mirroredCaptureCheckbox) {
+      mirroredCaptureCheckbox.checked = this.safeGetSetting("dpsMeter.mirroredCapture") === "true";
+      mirroredCaptureCheckbox.addEventListener("change", (event) => {
+        this.safeSetSetting("dpsMeter.mirroredCapture", String(!!event.target?.checked));
+      });
+    }
     this.hideWhenSoloCheckbox = document.querySelector(".hideWhenSoloCheckbox");
     if (this.hideWhenSoloCheckbox) {
       this.hideWhenSoloCheckbox.checked = this.safeGetSetting(this.storageKeys.hideWhenSolo) === "true";
@@ -3503,7 +3937,21 @@ class DpsApp {
         }
       });
     }
+    // Plugin dock button setting
+    this.showDockBtnCheckbox = document.querySelector(".showDockBtnCheckbox");
+    if (this.showDockBtnCheckbox) {
+      const showDock = this.safeGetSetting(this.storageKeys.showDockBtn) === "true";
+      this.showDockBtnCheckbox.checked = showDock;
+      this._applyDockBtnVisibility(showDock);
+      this.showDockBtnCheckbox.addEventListener("change", (event) => {
+        const isChecked = !!event.target?.checked;
+        this.safeSetSetting(this.storageKeys.showDockBtn, String(isChecked));
+        this._applyDockBtnVisibility(isChecked);
+      });
+    }
     this.initOverlayLock();
+    this.initMeterShortcuts();
+    this.initLayoutEditor();
     // Restore suspend state from backend on load
     this._captureSuspended = !!window.javaBridge?.isCaptureSuspended?.();
     this._updateSuspendBtnIcon();
@@ -3528,6 +3976,7 @@ class DpsApp {
       this.syncLoggingLock();
     }
     this.initSendLogs();
+    this.initCrashDiagnostics();
     if (this.pinMeToTopCheckbox) {
       this.pinMeToTopCheckbox.checked = this.pinMeToTop;
       this.pinMeToTopCheckbox.addEventListener("change", (event) => {
@@ -3597,7 +4046,9 @@ class DpsApp {
         const hadAsked = this.safeGetSetting(this.storageKeys.sharingAsked) === "true";
         this.maybeShowSharing().then(async (shown) => {
           const news = await this.maybeShowWhatsNew({ existingInstall: hadAsked, quiet: shown });
-          if (!shown && !news && !(ok && this.maybeShowDiscordPromo())) this.maybeShowPartyPromo();
+          if (shown || news) return;
+          if (await this.maybeShowBackupPrompt()) return;
+          if (!(ok && this.maybeShowDiscordPromo())) this.maybeShowPartyPromo();
         });
       });
 
@@ -3643,6 +4094,27 @@ class DpsApp {
         this.safeGetSetting(this.storageKeys.autoUpload) === "true";
       this.autoUploadCheckbox.addEventListener("change", (event) => {
         this.safeSetSetting(this.storageKeys.autoUpload, String(!!event.target?.checked));
+      });
+    }
+
+    if (this.partyNamesCheckbox) {
+      this.partyNamesCheckbox.addEventListener("change", (event) => {
+        const box = event.target;
+        const wanted = !!box?.checked;
+        box.disabled = true;
+        window.javaBridge?.partyNames?.(wanted).then((enabled) => {
+          if (enabled === null || enabled === undefined) {
+            box.checked = !wanted;
+            this.partyNamesRow.style.display = "none";
+          } else {
+            box.checked = !!enabled;
+          }
+        }).catch(() => {
+          // Not changed on the site (offline, a hiccup): as it was.
+          box.checked = !wanted;
+        }).finally(() => {
+          box.disabled = false;
+        });
       });
     }
 
@@ -3882,6 +4354,7 @@ class DpsApp {
       this.openSupportModal();
     });
     this.supportModalClose?.addEventListener("click", () => this.closeSupportModal());
+    this.initBackup();
     this.supportModal?.addEventListener("click", (event) => {
       if (event.target === this.supportModal) {
         this.closeSupportModal();
@@ -4283,6 +4756,7 @@ class DpsApp {
       { value: "ko", label: "한국어" },
       { value: "pt", label: "Português" },
       { value: "ru", label: "Русский" },
+      { value: "tr", label: "Türkçe" },
       { value: "zh-Hant", label: "繁體中文" },
       { value: "zh-Hans", label: "简体中文" },
     ];
@@ -4367,6 +4841,14 @@ class DpsApp {
     const trainTimeLimitOptions = [
       { value: "0", label: this.i18n?.t("settings.trainTimeLimit.options.off", "No limit") },
       ...allTargetsWindowOptions,
+    ];
+    const seconds = (n) => (this.i18n?.t("target.timedSeconds", "{n}sec") ?? "{n}sec").replace("{n}", String(n));
+    const trainAutoResetOptions = [
+      { value: "0", label: this.i18n?.t("settings.trainAutoReset.options.off", "Off") },
+      { value: "10000", label: seconds(10) },
+      { value: "20000", label: seconds(20) },
+      { value: "30000", label: seconds(30) },
+      { value: "60000", label: (this.i18n?.t("target.timedMinutes", "{n}min") ?? "{n}min").replace("{n}", "1") },
     ];
     const historyLimitOptions = [
       ...["500", "1000", "2000", "5000"].map((value) => ({ value, label: Number(value).toLocaleString() })),
@@ -4611,6 +5093,13 @@ class DpsApp {
         this.safeSetSetting(this.storageKeys.barTextureOffset, String(this.textureOffset));
       });
     }
+    if (this.textureMineCheckbox) {
+      this.textureMineCheckbox.checked = this.textureMine;
+      this.textureMineCheckbox.addEventListener("change", (event) => {
+        this.setTextureMine(!!event.target?.checked);
+        this.safeSetSetting(this.storageKeys.barTextureMine, String(this.textureMine));
+      });
+    }
 
     setupDropdown(
       this.trainSelectionModeDropdownBtn,
@@ -4635,6 +5124,18 @@ class DpsApp {
         if (value == null) return;
         this.settingsSelections.trainTimeLimitMs = value;
         this.safeSetSetting(this.storageKeys.trainTimeLimitMs, value);
+      }
+    );
+    // Read by the backend (data_storage's train_auto_reset_ms).
+    setupDropdown(
+      this.trainAutoResetDropdownBtn,
+      this.trainAutoResetDropdownMenu,
+      trainAutoResetOptions,
+      pickSettingChoice("trainAutoResetMs", this.safeGetSetting(this.storageKeys.trainAutoResetMs)),
+      (value) => {
+        if (value == null) return;
+        this.settingsSelections.trainAutoResetMs = value;
+        this.safeSetSetting(this.storageKeys.trainAutoResetMs, value);
       }
     );
     // Read by the backend at each save (app.rs apply_history_limit).
@@ -5141,9 +5642,78 @@ class DpsApp {
     const toggleBtn = document.querySelector(".toggleKeybindBtn");
     const lockKeyBtn = document.querySelector(".lockKeybindBtn");
     const pluginsKeyBtn = document.querySelector(".pluginsKeybindBtn");
+    const layoutKeyBtn = document.querySelector(".layoutKeybindBtn");
     const notSet = () => this.i18n?.t?.("settings.keybind.notSet", "Not set") ?? "Not set";
 
+    // The plugins' hotkeys (permission "hotkeys"): a row each, "<plugin>:
+    // <label>", set like the meter's own and cleared with the x beside it.
+    // Listed from the backend, so a plugin's keys show with its page closed.
+    const pluginBox = document.querySelector?.(".pluginKeybinds");
+    const pluginList = pluginBox?.querySelector?.(".pluginKeybindRows");
+    let pluginRows = []; // [{ btn, key (status name), row }]
+    const renderPluginKeybinds = (rows) => {
+      if (!pluginBox || !pluginList || !document.createElement) return;
+      const list = Array.isArray(rows) ? rows : [];
+      pluginRows = [];
+      const els = list.map((row) => {
+        const name = `${row.pluginName}: ${row.label}`;
+        const line = document.createElement("div");
+        line.className = "settingsRow settingsRowKeybind pluginKeybindRow";
+        const info = document.createElement("div");
+        info.className = "settingsInfo";
+        const label = document.createElement("div");
+        label.className = "settingsLabel";
+        label.textContent = name;
+        info.append(label);
+        const controls = document.createElement("div");
+        controls.className = "pluginKeybindControls";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "keybindBtn";
+        btn.dataset.keybind = `plugin:${row.plugin}:${row.id}`;
+        const text = document.createElement("span");
+        text.className = "keybindText";
+        btn.append(text);
+        btn.addEventListener("click", () => handleKeybindClick(btn, "plugin", { plugin: row.plugin, id: row.id }));
+        const clearText = this.i18n?.t?.("settings.keybind.clear", "Clear") ?? "Clear";
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "settingsAction keybindClearBtn";
+        clear.title = clearText;
+        clear.setAttribute("aria-label", `${clearText}: ${name}`);
+        clear.innerHTML = '<i data-lucide="x" aria-hidden="true"></i>';
+        clear.hidden = !row.key;
+        clear.addEventListener("click", () => {
+          stopRecording();
+          Promise.resolve(window.javaBridge?.setPluginHotkey?.(row.plugin, row.id, ""))
+            .then(renderPluginKeybinds)
+            .catch(() => {});
+        });
+        controls.append(btn, clear);
+        line.append(info, controls);
+        pluginRows.push({ btn, key: btn.dataset.keybind, row });
+        return line;
+      });
+      pluginList.replaceChildren(...els);
+      pluginBox.hidden = els.length === 0;
+      window.lucide?.createIcons?.({ root: pluginList });
+      this.refreshKeybindLabels?.();
+    };
+    const loadPluginKeybinds = () => {
+      Promise.resolve(window.javaBridge?.getPluginHotkeys?.())
+        .then(renderPluginKeybinds)
+        .catch(() => {});
+    };
+    loadPluginKeybinds();
+    document.addEventListener?.("settingsSectionShown", (event) => {
+      if (event?.detail === "keybinds") loadPluginKeybinds();
+    });
+
     this.refreshKeybindLabels = () => {
+      for (const { btn, row } of pluginRows) {
+        btn.querySelector(".keybindText").textContent = row.key || notSet();
+        btn.classList.toggle("isUnset", !row.key);
+      }
       const reloadLabel = window.javaBridge?.getCurrentHotKey?.() || "";
       const toggleLabel = window.javaBridge?.getCurrentToggleWindowHotKey?.() || "";
       if (reloadBtn) {
@@ -5161,6 +5731,11 @@ class DpsApp {
         pluginsKeyBtn.querySelector(".keybindText").textContent = label || notSet();
         pluginsKeyBtn.classList.toggle("isUnset", !label);
       }
+      if (layoutKeyBtn) {
+        const label = window.javaBridge?.getCurrentLayoutHotKey?.() || "";
+        layoutKeyBtn.querySelector(".keybindText").textContent = label || notSet();
+        layoutKeyBtn.classList.toggle("isUnset", !label);
+      }
     };
     this.refreshKeybindLabels();
 
@@ -5171,12 +5746,20 @@ class DpsApp {
     let lastHotkeyStatus = {};
     this.applyHotkeyStatus = (status) => {
       lastHotkeyStatus = status && typeof status === "object" ? status : {};
-      const rows = [[reloadBtn, "reload"], [toggleBtn, "toggle"], [lockKeyBtn, "lock"], [pluginsKeyBtn, "plugins"]]
+      const meterRows = [[reloadBtn, "reload"], [toggleBtn, "toggle"], [lockKeyBtn, "lock"], [pluginsKeyBtn, "plugins"], [layoutKeyBtn, "layout"]]
         .filter(([btn]) => btn && btn.closest?.(".settingsRowKeybind")?.style?.display !== "none")
         .filter(([btn]) => !btn.classList?.contains?.("isUnset"));
+      // A plugin's key after the meter's: the meter's own wins a shared key,
+      // then the plugin listed first (the backend registers them so).
+      const plugins = pluginRows.map(({ btn, key }) => [btn, key])
+        .filter(([btn]) => !btn.classList?.contains?.("isUnset"));
+      const rows = [...meterRows, ...plugins];
       const labelOf = (btn) => (btn.querySelector?.(".keybindText")?.textContent || "").trim().toLowerCase();
       for (const [btn, key] of rows) {
-        const shared = rows.some(([other]) => other !== btn && labelOf(other) === labelOf(btn));
+        const before = meterRows.some(([b]) => b === btn)
+          ? meterRows
+          : [...meterRows, ...plugins.slice(0, plugins.findIndex(([b]) => b === btn))];
+        const shared = before.some(([other]) => other !== btn && labelOf(other) === labelOf(btn));
         const taken = lastHotkeyStatus[key] === "taken";
         const unset = !shared && lastHotkeyStatus[key] === "unset";
         // The key the desktop gave it, when that differs from ours (KDE
@@ -5245,33 +5828,37 @@ class DpsApp {
       this.refreshKeybindLabels();
     });
 
-    const startRecording = (btn, type) => {
+    const startRecording = (btn, type, extra = {}) => {
       stopRecording();
       btn.classList.add("recording");
       btn.querySelector(".keybindText").textContent =
         this.i18n?.t?.("settings.keybind.pressKeys", "Press keys...") ?? "Press keys...";
-      activeRecording = { btn, type };
+      activeRecording = { btn, type, ...extra };
     };
 
-    const handleKeybindClick = (btn, type) => {
+    const handleKeybindClick = (btn, type, extra) => {
       if (activeRecording?.btn === btn) {
         stopRecording();
         this.refreshKeybindLabels();
         return;
       }
-      startRecording(btn, type);
+      startRecording(btn, type, extra);
     };
 
     reloadBtn?.addEventListener("click", () => handleKeybindClick(reloadBtn, "reload"));
     toggleBtn?.addEventListener("click", () => handleKeybindClick(toggleBtn, "toggle"));
     lockKeyBtn?.addEventListener("click", () => handleKeybindClick(lockKeyBtn, "lock"));
     pluginsKeyBtn?.addEventListener("click", () => handleKeybindClick(pluginsKeyBtn, "plugins"));
+    layoutKeyBtn?.addEventListener("click", () => handleKeybindClick(layoutKeyBtn, "layout"));
     document.querySelector(".keybindDesktopBtn")?.addEventListener("click", () => {
       Promise.resolve(window.javaBridge?.openDesktopShortcuts?.()).catch(() => {});
     });
     document.querySelector(".keybindDefaultsBtn")?.addEventListener("click", () => {
       stopRecording();
       window.javaBridge?.restoreDefaultHotkeys?.();
+      Promise.resolve(window.javaBridge?.resetPluginHotkeys?.()).then((rows) => {
+        if (Array.isArray(rows)) renderPluginKeybinds(rows);
+      }).catch(() => {});
       this.refreshKeybindLabels();
     });
 
@@ -5322,8 +5909,22 @@ class DpsApp {
       }
 
       const vk = event.keyCode;
-      const label = formatBinding(mods, vk);
-      const { type } = activeRecording;
+      // A key the meter can't bind (Print Screen, Caps Lock, a media key):
+      // say so and keep listening, rather than save a keybind that binds
+      // another key or none.
+      if (window.javaBridge?.hotkeyKeyName && !window.javaBridge.hotkeyKeyName(vk)) {
+        activeRecording.btn.querySelector(".keybindText").textContent =
+          this.i18n?.t?.("settings.keybind.unsupportedKey", "Pick another key") ?? "Pick another key";
+        setTimeout(() => {
+          if (activeRecording) {
+            activeRecording.btn.querySelector(".keybindText").textContent =
+              this.i18n?.t?.("settings.keybind.pressKeys", "Press keys...") ?? "Press keys...";
+          }
+        }, 1200);
+        return;
+      }
+      const label = window.javaBridge?._buildHotkeyLabel?.(mods, vk) || formatBinding(mods, vk);
+      const { type, plugin, id } = activeRecording;
 
       stopRecording();
 
@@ -5338,6 +5939,17 @@ class DpsApp {
         if (lockKeyBtn) lockKeyBtn.querySelector(".keybindText").textContent = label;
       } else if (type === "plugins") {
         window.javaBridge?.setPluginWindowsHotkey?.(mods, vk);
+      } else if (type === "layout") {
+        window.javaBridge?.setLayoutHotkey?.(mods, vk);
+      } else if (type === "plugin") {
+        const row = pluginRows.find((r) => r.row.plugin === plugin && r.row.id === id);
+        if (row) {
+          row.row.key = label;
+          row.btn.querySelector(".keybindText").textContent = label;
+        }
+        Promise.resolve(window.javaBridge?.setPluginHotkey?.(plugin, id, label))
+          .then(renderPluginKeybinds)
+          .catch(() => loadPluginKeybinds());
       }
       this.refreshKeybindLabels();
     }, true);
@@ -5618,10 +6230,14 @@ class DpsApp {
       const value = this.safeGetSetting(key);
       if (isSet(value)) this.applyRemoteSettingChange(key, value);
     }
+    for (const key of Object.keys(METER_SHORTCUTS)) {
+      this.applyMeterShortcutVisibility(key, this.safeGetSetting(key));
+    }
     for (const [box, name, defaultOn] of [
       [this.bossLogsCheckbox, "bossLogs", false],
       [this.autoHideMeterCheckbox, "autoHideMeter", false],
       [this.hideWhenGameClosedCheckbox, "hideWhenGameClosed", false],
+      [this.hideForGameMenusCheckbox, "hideForGameMenus", false],
       [this.closeWithGameCheckbox, "closeWithGame", false],
       [this.pluginHidePinsCheckbox, "pluginWindowsHidePins", false],
       [this.hideWhenSoloCheckbox, "hideWhenSolo", false],
@@ -6025,7 +6641,7 @@ class DpsApp {
     const extras = new Set(this.extraMetrics || []);
     this.extraMetrics = modes.filter((m) => m !== this.displayMode && extras.has(m));
     // Aion2DpsMeter : en vues Subis et Morts, ni critique ni part de dégâts.
-    document.documentElement.dataset.a2dMetric = this.displayMode;
+    if (document.documentElement) document.documentElement.dataset.a2dMetric = this.displayMode;
     if (persist) {
       this.safeSetStorage(this.storageKeys.displayMode, this.displayMode);
       this.safeSetStorage(this.storageKeys.extraMetrics, JSON.stringify(this.extraMetrics));
@@ -6104,6 +6720,17 @@ class DpsApp {
       { passive: false },
     );
     menu.addEventListener("click", (event) => {
+      // The parse's Overall / By CP: what each row shows, here, in Details
+      // and on the stream overlay; each fight's own saved numbers.
+      const parseChoice = event.target.closest?.("[data-parse-mode]");
+      if (parseChoice) {
+        this.parseMode = parseChoice.dataset.parseMode === "overall" ? "overall" : "cp";
+        this.safeSetStorage(this.storageKeys.parseMode, this.parseMode);
+        this.renderMetricMenu();
+        this.renderCurrentRows();
+        this.detailsUI?.refreshParse?.();
+        return;
+      }
       const item = event.target.closest?.("[data-metric]");
       if (!item) return;
       const mode = item.dataset.metric;
@@ -6118,6 +6745,20 @@ class DpsApp {
         this.statColours = !this.statColours;
         this.safeSetStorage(this.storageKeys.statColours, String(this.statColours));
         document.body.classList.toggle("noStatColours", !this.statColours);
+        this.renderMetricMenu();
+        return;
+      }
+      if (mode === "parse") {
+        this.showParse = !this.showParse;
+        this.safeSetStorage(this.storageKeys.showParse, String(this.showParse));
+        this.renderMetricMenu();
+        this.renderCurrentRows();
+        return;
+      }
+      if (mode === "rank") {
+        this.showRank = !this.showRank;
+        this.safeSetStorage(this.storageKeys.showRank, String(this.showRank));
+        document.body.classList.toggle("noRank", !this.showRank);
         this.renderMetricMenu();
         return;
       }
@@ -6178,6 +6819,7 @@ class DpsApp {
       this.setFooterMenuOpen?.(false);
     }
     this.metricMenuOpen = open;
+    if (this._lockKeepButtons && this._overlayLocked) this._sendLockBtnRectSoon();
     this.metricMenuEl.hidden = !open;
     this.metricToggleBtn?.classList.toggle("isOpen", open);
     this.metricToggleBtn?.setAttribute("aria-expanded", String(open));
@@ -6270,6 +6912,7 @@ class DpsApp {
       this.setFooterMenuOpen?.(false);
     }
     this.targetMenuOpen = open;
+    if (this._lockKeepButtons && this._overlayLocked) this._sendLockBtnRectSoon();
     this.targetMenuEl.hidden = !open;
     this.targetModeBtn?.classList.toggle("isOpen", open);
     this.targetModeBtn?.setAttribute("aria-expanded", String(open));
@@ -6345,7 +6988,7 @@ class DpsApp {
       this.safeSetSetting(this.storageKeys[key], String(this[key]));
       if (key === "showTtk" && !this.showTtk) this.battleTime?.setTtk?.(null);
       if (key === "showOdyle") this.updateOdyle();
-      if (key === "showFpTimer") this.renderFpTimer();
+      if (key === "showFpTimer" || key === "fpDetailed") this.renderFpTimer();
       if (key === "showFpPin") {
         window.javaBridge?.setFpPin?.(this.showFpPin);
         this.renderFpTimer();
@@ -6372,6 +7015,7 @@ class DpsApp {
       this.setTargetMenuOpen(false);
     }
     this.footerMenuOpen = open;
+    if (this._lockKeepButtons && this._overlayLocked) this._sendLockBtnRectSoon();
     this.footerMenuEl.hidden = !open;
     document.querySelector(".meter .footerInfo")?.classList.toggle("isOpen", open);
     if (open) this.renderFooterMenu();
@@ -6484,7 +7128,42 @@ class DpsApp {
     const deaths = item("deaths", t("header.display.names.deaths", "Death count"), this.showDeaths !== false, {
       sortable: false,
     });
-    menu.append(cp, gs, deaths);
+    const rank = item("rank", t("header.display.names.rank", "Rank numbers"), this.showRank !== false, {
+      sortable: false,
+    });
+    rank.title = t("header.display.rankTip", "Each row's place in the current sort, before the class icon");
+    menu.append(rank, cp, gs, deaths);
+    // Parse: only in a build that ranks (build_features).
+    if (window.a2Build?.parse) {
+      const parse = item("parse", t("header.display.names.parse", "DPS percentile"), this.showParse === true, {
+        sortable: false,
+      });
+      parse.title = t("header.display.parseTip", "Where each player's DPS ranks, 0 to 100, among the logs on a2tools.app for this boss and class");
+      menu.appendChild(parse);
+      // Against whom: everyone, or players of like combat power.
+      const modes = cell("div", "metricMenuParseMode");
+      modes.classList.toggle("isShown", this.showParse === true);
+      modes.setAttribute("role", "group");
+      modes.setAttribute("aria-label", t("header.display.names.parse", "DPS percentile"));
+      modes.appendChild(cell("span", "metricMenuSortNone"));
+      const choices = cell("span", "metricMenuParseChoices");
+      for (const [mode, key, fallback, tipKey, tip] of [
+        ["cp", "header.display.parseByCp", "By CP", "header.display.parseByCpTip", "Against logs of players with about the same combat power"],
+        ["overall", "header.display.parseOverall", "Overall", "header.display.parseOverallTip", "Against every log on this boss with this class"],
+      ]) {
+        const on = this.parseMode === mode;
+        const choice = cell("button", "metricMenuParseChoice", t(key, fallback));
+        choice.type = "button";
+        choice.dataset.parseMode = mode;
+        choice.setAttribute("role", "menuitemradio");
+        choice.setAttribute("aria-checked", String(on));
+        choice.classList.toggle("isOn", on);
+        choice.title = t(tipKey, tip);
+        choices.appendChild(choice);
+      }
+      modes.appendChild(choices);
+      menu.appendChild(modes);
+    }
     const colours = item("statColours", t("header.display.names.statColours", "Stat colours"), this.statColours !== false, {
       sortable: false,
     });
@@ -6569,7 +7248,10 @@ class DpsApp {
     }
   }
 
-  formatAbbreviatedNumber(value) {
+  // `fixed`: always two decimals ("1.20m", "3.00m"), so a figure that keeps
+  // changing keeps its length (the meter's readout); otherwise trailing
+  // zeros go ("1.2m", "3m").
+  formatAbbreviatedNumber(value, { fixed = false } = {}) {
     const n = Number(value);
     if (!Number.isFinite(n)) return "-";
     const abs = Math.abs(n);
@@ -6582,8 +7264,7 @@ class DpsApp {
     for (const unit of units) {
       if (abs >= unit.value) {
         const scaled = (n / unit.value).toFixed(2);
-        const trimmed = scaled.replace(/\.?0+$/, "");
-        return `${trimmed}${unit.suffix}`;
+        return `${fixed ? scaled : scaled.replace(/\.?0+$/, "")}${unit.suffix}`;
       }
     }
     return this.dpsFormatter.format(n);
@@ -6689,10 +7370,21 @@ class DpsApp {
     else delete data.textureOffset;
   }
 
+  // "Only apply to my bar": the texture on your own row only; everyone
+  // else's bar, and the boss's HP, plain (styles.css data-texture-mine).
+  setTextureMine(on) {
+    this.textureMine = !!on;
+    const data = document.documentElement?.dataset;
+    if (!data) return;
+    if (this.textureMine) data.textureMine = "";
+    else delete data.textureMine;
+  }
+
   // Settings' texture row: open to a supporter, else greyed out with a note.
   syncBarTextureControl() {
     if (this.barTextureDropdownBtn) this.barTextureDropdownBtn.disabled = !this.isSupporter;
     if (this.textureOffsetCheckbox) this.textureOffsetCheckbox.disabled = !this.isSupporter;
+    if (this.textureMineCheckbox) this.textureMineCheckbox.disabled = !this.isSupporter;
     if (this.barTextureHint) this.barTextureHint.hidden = this.isSupporter;
   }
 
@@ -6745,6 +7437,10 @@ class DpsApp {
   }
 
   applyRemoteSettingChange(key, value) {
+    if (Object.hasOwn(METER_SHORTCUTS, key)) {
+      this.applyMeterShortcutVisibility(key, value);
+      return;
+    }
     // A name typed in the Settings window. That window already told the
     // backend; this one only has to stop believing the old name, or it would
     // push the old one straight back.
@@ -6833,6 +7529,7 @@ class DpsApp {
       defaultMeterMode: "defaultMeterMode",
       trainSelectionMode: "trainSelectionMode",
       trainTimeLimitMs: "trainTimeLimit",
+      trainAutoResetMs: "trainAutoReset",
       allTargetsWindowMs: "allTargetsWindow",
       updateRateMs: "updateRate",
       meterAnchor: "meterAnchor",
@@ -6935,12 +7632,12 @@ class DpsApp {
       const totalDamage = Number(row?.totalDamage) || 0;
       return {
         value: totalDamage,
-        text: this.formatAbbreviatedNumber(totalDamage),
+        text: this.formatAbbreviatedNumber(totalDamage, { fixed: true }),
       };
     }
     if (mode === "damageReceived") {
       const received = Number(row?.damageReceived) || 0;
-      return { value: received, text: this.formatAbbreviatedNumber(received) };
+      return { value: received, text: this.formatAbbreviatedNumber(received, { fixed: true }) };
     }
     if (mode === "hps") {
       const hps = Number(row?.hps) || 0;
@@ -6948,7 +7645,7 @@ class DpsApp {
     }
     if (mode === "totalHeal") {
       const healAmount = Number(row?.healAmount) || 0;
-      return { value: healAmount, text: this.formatAbbreviatedNumber(healAmount) };
+      return { value: healAmount, text: this.formatAbbreviatedNumber(healAmount, { fixed: true }) };
     }
     if (mode === "hits") {
       const hits = Number(row?.hits) || 0;
@@ -6995,6 +7692,53 @@ class DpsApp {
 
   // "Send logs to dev": the newest packet captures, for a bug report. Packet
   // logs are raw game traffic, names included, so it asks first, every time.
+  // Crash diagnostics (Windows): all a crash needs in one switch. Debug
+  // logging, packet logging, the freeze watchdog, and crash dumps kept by
+  // Windows (platform::crash_dumps), which Send Logs to Dev sends with the
+  // logs. On only once Windows' administrator prompt is accepted; it shows
+  // whether Windows keeps the dumps (Kenski, 2026-12-11: crashes that leave
+  // nothing in the log).
+  async initCrashDiagnostics() {
+    const box = document.querySelector(".crashDiagnosticsCheckbox");
+    const bridge = window.javaBridge;
+    if (!box || !bridge?.crashDumpsStatus) return;
+    let status;
+    try {
+      status = await bridge.crashDumpsStatus();
+    } catch {
+      return;
+    }
+    if (!status?.supported) return;
+    box.closest(".crashDiagnosticsRow")?.removeAttribute("hidden");
+    box.checked = !!status.on;
+    // Another switch set as if clicked, so its own handler does the rest.
+    const follow = (selector, on) => {
+      const other = document.querySelector(selector);
+      if (!other || other.checked === on) return;
+      other.checked = on;
+      other.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    box.addEventListener("change", async () => {
+      const on = box.checked;
+      box.disabled = true;
+      try {
+        if ((await bridge.setCrashDumps(on)) === false) {
+          box.checked = !on;
+          return;
+        }
+        // Debug logging follows packet logging on and off.
+        follow(".saveRawPacketsCheckbox", on);
+        follow(".debugLoggingCheckbox", on);
+        follow(".watchdogCheckbox", on);
+      } catch (e) {
+        box.checked = !on;
+        console.warn("[A2Tools] Crash diagnostics:", e);
+      } finally {
+        box.disabled = false;
+      }
+    });
+  }
+
   initSendLogs() {
     const btn = this.sendLogsBtn;
     const status = this.sendLogsStatus;
@@ -7193,10 +7937,13 @@ class DpsApp {
       (rawIp === "127.0.0.1" || rawIp === "::1"
         ? this.i18n?.t("connection.loopback", "Local Loopback") ?? "Local Loopback"
         : rawIp);
-    const hasPort = Number.isFinite(Number(info?.port));
+    // No port until game traffic is seen: the backend sends null, and
+    // Number(null) is 0, which passed as a port and showed "null".
+    const portNumber = info?.port == null ? NaN : Number(info.port);
+    const hasPort = Number.isInteger(portNumber) && portNumber > 0;
     this.isDetectingPort = this.aionRunning && !hasPort;
     const port = hasPort
-      ? String(info.port)
+      ? String(portNumber)
       : this.isDetectingPort
         ? this.i18n?.t("connection.detecting", "Connecting...")
         : this.i18n?.t("connection.auto", "Auto");
@@ -7420,8 +8167,25 @@ class DpsApp {
       .replace("{now}", String(Math.floor(left.now / 100)))
       .replace("{max}", String(Math.floor(max / 100)))
       .replace("{pct}", String(Math.floor((left.now / max) * 100)))
-      .replace("{time}", text);
+      .replace("{time}", text)
+      + this.fpDetailTip(left);
     el.classList.add("isVisible");
+  }
+
+  // The detailed flight timer in the footer's tip: the way of flying and what
+  // a full gauge lasts that way, then the other ways' times (fpTime.js).
+  fpDetailTip(left) {
+    if (!this.fpDetailed) return "";
+    const d = window.fpDetail?.(left, this.flightPower?.ratePerS);
+    if (!d) return "";
+    const t = (key, fallback) => this.i18n?.t?.(key, fallback) ?? fallback;
+    const seconds = (ms) => window.fpSecondsText(ms, t("fpPin.seconds", "{n} s"));
+    const word = (mode) => t(`fpPin.${mode}`, mode.charAt(0).toUpperCase() + mode.slice(1));
+    const head = d.fullMs > 0
+      ? `${word(d.mode)}: ${t("fpPin.of", "of {time}").replace("{time}", seconds(d.fullMs))}`
+      : word(d.mode);
+    const others = d.others.map((o) => `${word(o.mode)} ${seconds(o.ms)}`).join("  ");
+    return `\n${head}${others ? `\n${others}` : ""}`;
   }
 
   rememberedOdyle() {
@@ -7903,25 +8667,48 @@ class DpsApp {
     Promise.resolve(window.javaBridge?.overlayLockSupported?.())
       .then((supported) => {
         if (!supported) return;
+        this._lockSupported = true;
         document.querySelectorAll(".lockSetting").forEach((el) => { el.style.display = ""; });
         const show = this.safeGetSetting(this.storageKeys.showLockBtn) === "true";
+        this._showLockBtnSetting = show;
         if (this.showLockBtnCheckbox) {
           this.showLockBtnCheckbox.checked = show;
           this.showLockBtnCheckbox.addEventListener("change", (event) => {
             const isChecked = !!event.target?.checked;
             this.safeSetSetting(this.storageKeys.showLockBtn, String(isChecked));
+            this._showLockBtnSetting = isChecked;
             if (!isOverlay) return;
             this._applyLockBtnVisibility(isChecked);
             // Hiding the button must not leave a locked overlay behind.
             if (!isChecked) this._setOverlayLocked(false);
           });
         }
+        // Buttons stay clickable while locked (the lock button always is).
+        this._lockKeepButtons = this.safeGetSetting(this.storageKeys.lockKeepButtons) === "true";
+        const keepBox = document.querySelector(".lockKeepButtonsCheckbox");
+        if (keepBox) {
+          keepBox.checked = this._lockKeepButtons;
+          keepBox.addEventListener("change", (event) => {
+            this._lockKeepButtons = !!event.target?.checked;
+            this.safeSetSetting(this.storageKeys.lockKeepButtons, String(this._lockKeepButtons));
+            if (isOverlay) this._sendLockBtnRect();
+          });
+        }
         if (!isOverlay) return;
         this._applyLockBtnVisibility(show);
         window.addEventListener("resize", () => this._sendLockBtnRect());
+        // Showing or hiding another button can also move the lock button.
+        if (typeof MutationObserver === "function") {
+          const rows = document.querySelectorAll(".meter .headerBtns, .meter .footerBtns, .meter .footer");
+          const observer = new MutationObserver(() => {
+            if (this._overlayLocked) this._sendLockBtnRectSoon();
+          });
+          rows.forEach((row) => observer.observe(row, { attributes: true, childList: true, subtree: true, attributeFilter: ["style", "class", "hidden"] }));
+        }
         this._watchOverlayCards();
-        // Stay locked across restarts, as the player left it.
-        if (show && this.safeGetSetting(this.storageKeys.overlayLocked) === "true") {
+        // Stay locked across restarts, as the player left it (Lock all locks
+        // it with the button hidden too: it shows while locked).
+        if (this.safeGetSetting(this.storageKeys.overlayLocked) === "true") {
           requestAnimationFrame(() => this._setOverlayLocked(true));
         }
       })
@@ -7953,12 +8740,39 @@ class DpsApp {
     if (show) requestAnimationFrame(() => this._sendLockBtnRect());
   }
 
-  // Where the button is, so the backend keeps it clickable while locked.
+  // Where the button is, so the backend keeps it clickable while locked;
+  // with "Buttons stay clickable while locked", every button on the meter
+  // and a menu one opened, the rest letting clicks through to the game.
   _sendLockBtnRect() {
+    if (this._lockKeepButtons) {
+      const parts = [
+        ...document.querySelectorAll(".meter .headerBtn, .meter .footerBtn, .meter .footerInfo"),
+        this.metricMenuEl, this.targetMenuEl, this.footerMenuEl,
+      ];
+      const rects = parts
+        .filter((el) => el && !el.hidden && el.style.display !== "none")
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0)
+        .map((r) => [r.left, r.top, r.width, r.height]);
+      if (rects.length) {
+        window.javaBridge?.setLockButtonRects?.(rects, window.devicePixelRatio || 1);
+        return;
+      }
+    }
     if (!this.lockBtn || this.lockBtn.style.display === "none") return;
     const r = this.lockBtn.getBoundingClientRect();
     if (!r.width || !r.height) return;
     window.javaBridge?.setLockButtonRect?.(r.left, r.top, r.width, r.height, window.devicePixelRatio || 1);
+  }
+
+  // Once per frame at most (a menu opening changes several at once).
+  _sendLockBtnRectSoon() {
+    if (this._lockRectQueued) return;
+    this._lockRectQueued = true;
+    requestAnimationFrame(() => {
+      this._lockRectQueued = false;
+      this._sendLockBtnRect();
+    });
   }
 
   _setOverlayLocked(locked) {
@@ -7972,18 +8786,122 @@ class DpsApp {
     this._overlayLocked = !!locked;
     this.safeSetSetting(this.storageKeys.overlayLocked, String(this._overlayLocked));
     document.body.classList.toggle("overlayLocked", this._overlayLocked);
-    // Locked, clicks go through to the game: the menu could not be closed.
-    if (this._overlayLocked) {
+    // Locked, clicks go through to the game: the menu could not be closed
+    // (with the buttons kept clickable, it can, and stays clickable).
+    if (this._overlayLocked && !this._lockKeepButtons) {
       this.setMetricMenuOpen?.(false);
       this.setTargetMenuOpen?.(false);
       this.setFooterMenuOpen?.(false);
     }
     if (!this.lockBtn) return;
+    // Locked, the button shows even when Settings hides it: locked by the
+    // layout editor's Lock all, the meter had nothing left to unlock it with.
+    if (window.A2_VIEW === "main" && this._lockSupported) {
+      this._applyLockBtnVisibility(!!this._showLockBtnSetting || this._overlayLocked);
+    }
     this.lockBtn.classList.toggle("isLocked", this._overlayLocked);
     const icon = document.createElement("i");
     icon.setAttribute("data-lucide", this._overlayLocked ? "lock" : "lock-open");
     this.lockBtn.replaceChildren(icon);
     window.lucide?.createIcons?.({ root: this.lockBtn });
+  }
+
+  applyMeterShortcutVisibility(key, value) {
+    const [checkboxSelector, buttonSelector] = METER_SHORTCUTS[key];
+    const show = value === "true";
+    const checkbox = document.querySelector(checkboxSelector);
+    if (checkbox) checkbox.checked = show;
+    const button = document.querySelector(buttonSelector);
+    if (button) button.hidden = window.A2_VIEW !== "main" || !show;
+  }
+
+  initMeterShortcuts() {
+    for (const [key, [checkboxSelector]] of Object.entries(METER_SHORTCUTS)) {
+      this.applyMeterShortcutVisibility(key, this.safeGetSetting(key));
+      document.querySelector(checkboxSelector)?.addEventListener("change", (event) => {
+        const value = String(event.target.checked);
+        this.safeSetSetting(key, value);
+        this.applyMeterShortcutVisibility(key, value);
+      });
+    }
+    if (window.A2_VIEW === "main") {
+      this.bindMeterAction(document.querySelector(".refreshPluginsShortcut"), () => window.javaBridge?.refreshPlugins?.());
+    }
+  }
+
+  bindMeterAction(button, action) {
+    let running = false;
+    button?.addEventListener("click", async () => {
+      if (running) return;
+      button.title = button.getAttribute("aria-label") || button.textContent.trim();
+      running = true;
+      button.setAttribute("aria-disabled", "true");
+      try {
+        await action();
+      } catch (error) {
+        const message = String(error?.message ?? error);
+        const unsupported = "This desktop places the meter's windows itself, so the layout can't be edited here.";
+        button.title = message === "this desktop places the meter's windows itself"
+          ? this.i18n?.t("settings.editLayoutUnsupported", unsupported) ?? unsupported : message;
+        console.warn(message);
+      } finally {
+        running = false;
+        button.removeAttribute("aria-disabled");
+      }
+    });
+  }
+
+  // ===== Layout editor (layout.rs) =====
+  // Settings -> Meter Settings -> Edit layout: the meter, the FP pin and every
+  // plugin widget unlocked at once to drag into place, with a bar for Done
+  // and Cancel. The meter is outlined meanwhile, and its click-through lock
+  // lifted, then put back as it was.
+
+  initLayoutEditor() {
+    const edit = () => window.javaBridge?.editLayout?.();
+    this.bindMeterAction(document.querySelector(".editLayoutBtn"), edit);
+    if (window.A2_VIEW === "main") {
+      this.bindMeterAction(document.querySelector(".editLayoutShortcut"), edit);
+    }
+  }
+
+  setLayoutEditing(on) {
+    if (window.A2_VIEW !== "main") return;
+    document.body.classList.toggle("layoutEditing", on);
+    // Its lock shown on the outline while editing (CSS: locked only).
+    const meter = document.querySelector(".meter");
+    if (on && meter && !meter.querySelector(".layoutLockMark")) {
+      const mark = document.createElement("span");
+      mark.className = "layoutLockMark";
+      const icon = document.createElement("i");
+      icon.setAttribute("data-lucide", "lock");
+      mark.appendChild(icon);
+      meter.appendChild(mark);
+      window.lucide?.createIcons?.({ root: mark });
+    }
+    // The meter takes the mouse while editing, locked or not (the backend:
+    // sync_click_through); its lock stays as set, by Lock all or a
+    // double-click here, and holds again once editing ends.
+    if (on) {
+      this.setMetricMenuOpen?.(false);
+      this.setTargetMenuOpen?.(false);
+      this.setFooterMenuOpen?.(false);
+    } else {
+      this._sendLockBtnRect();
+    }
+  }
+
+  // A double-click on the meter while the layout is edited (tauriBridge.js):
+  // its lock on or off, as a plugin widget's outline does.
+  toggleLockFromLayout() {
+    if (window.A2_VIEW !== "main" || !this._lockSupported) return;
+    if (!document.body.classList.contains("layoutEditing")) return;
+    this._setOverlayLocked(!this._overlayLocked);
+  }
+
+  _applyDockBtnVisibility(show) {
+    if (this.dockBtn) this.dockBtn.style.display = show ? "" : "none";
+    this.headerBtns?.classList.toggle("hasDockBtn", !!show);
   }
 
   _applySuspendBtnVisibility(show) {
@@ -8038,6 +8956,8 @@ class DpsApp {
     const urlsEl = group.querySelector(".streamOverlayUrls");
     const statusEl = group.querySelector(".streamOverlayStatus");
     const nameInput = group.querySelector(".streamOverlayNameInput");
+    const sourcesEl = group.querySelector(".streamOverlaySources");
+    const sourcesBlock = group.querySelector(".streamOverlaySourcesBlock");
     if (!checkbox || !details || !portInput || !newKeyBtn || !urlsEl || !statusEl) return;
     const t = (key, fallback) => window.i18n?.t?.(key, fallback) ?? fallback;
     let lastPort = 18731;
@@ -8076,8 +8996,7 @@ class DpsApp {
       if (document.activeElement !== portInput) portInput.value = String(lastPort);
       portInput.classList.remove("isInvalid");
 
-      urlsEl.replaceChildren();
-      for (const url of urls) {
+      const urlRow = (url) => {
         const row = document.createElement("div");
         row.className = "streamOverlayUrlRow";
         const input = document.createElement("input");
@@ -8094,7 +9013,35 @@ class DpsApp {
         button.textContent = t("settings.streamOverlay.copy", "Copy");
         button.addEventListener("click", () => copy(input, button));
         row.append(input, button);
-        urlsEl.appendChild(row);
+        return row;
+      };
+      urlsEl.replaceChildren(...urls.map(urlRow));
+
+      // A Browser Source for each piece on screen: the whole layout, then
+      // the flight power pin, the damage numbers and each plugin widget.
+      if (sourcesEl) {
+        const sources = (Array.isArray(status.sources) ? status.sources : [])
+          .filter((source) => source && source.kind !== "meter" && typeof source.url === "string");
+        const kinds = {
+          layout: ["settings.streamOverlay.sourceLayout", "Whole layout (stretch it over the game)"],
+          fpPin: ["settings.streamOverlay.sourceFpPin", "Flight power pin"],
+          damageNumbers: ["settings.streamOverlay.sourceDamageNumbers", "Floating numbers"],
+          widget: ["settings.streamOverlay.sourceWidget", "Widget: {name}"],
+        };
+        sourcesEl.replaceChildren(...sources.map((source) => {
+          const [key, fallback] = kinds[source.kind] || ["", source.kind];
+          const item = document.createElement("div");
+          item.className = "streamOverlaySource";
+          const label = document.createElement("div");
+          label.className = "streamOverlaySourceName";
+          label.textContent = source.kind === "widget"
+            ? window.i18n?.format?.(key, { name: source.name || "" }, fallback.replace("{name}", source.name || ""))
+              ?? fallback.replace("{name}", source.name || "")
+            : key ? t(key, fallback) : fallback;
+          item.append(label, urlRow(source.url));
+          return item;
+        }));
+        if (sourcesBlock) sourcesBlock.style.display = enabled && sources.length ? "" : "none";
       }
 
       let message = "";
@@ -8186,6 +9133,69 @@ class DpsApp {
 
   refreshStreamOverlaySettings() {
     return this._streamOverlaySettings?.refresh();
+  }
+
+  // How the meter looks and what it shows, handed to the stream overlay so
+  // OBS draws the same (stream_overlay/snapshot.rs MeterLook): checked once a
+  // second while the overlay is on, sent only when something changed.
+  startStreamLookSync() {
+    if (window.A2_VIEW !== "main" || this._streamLookTimer) return;
+    if (typeof window.javaBridge?.streamOverlayLook !== "function") return;
+    let sent = "";
+    const number = (value) => {
+      const n = Number.parseFloat(value);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const tick = () => {
+      if (this.safeGetSetting("dpsMeter.streamOverlay") !== "true") {
+        sent = "";
+        return;
+      }
+      const root = document.documentElement;
+      const css = root.style;
+      const percent = (name) => {
+        const n = number(css.getPropertyValue(name));
+        return n === undefined ? undefined : Math.round(n * 100);
+      };
+      const look = {
+        theme: root.dataset.theme || "",
+        font: root.dataset.font || "",
+        texture: root.dataset.barTexture || "",
+        textureOffset: root.dataset.textureOffset !== undefined,
+        textureMine: root.dataset.textureMine !== undefined,
+        fillOpacity: percent("--meter-fill-opacity"),
+        fillSaturation: percent("--meter-fill-saturation"),
+        windowOpacity: percent("--window-opacity"),
+        titleOpacity: percent("--title-opacity") ?? null,
+        barGap: number(css.getPropertyValue("--meter-bar-gap")) ?? null,
+        bossNameSize: number(css.getPropertyValue("--boss-name-size")),
+        width: number(document.querySelector(".meter")?.offsetWidth) || undefined,
+        slim: !!this.slimMode,
+        namesBold: this.mainPlayerNamesBold !== false,
+        dpsBold: this.mainPlayerDpsBold !== false,
+        statColours: this.statColours !== false,
+        deaths: !!this.showDeaths,
+        rank: this.showRank !== false,
+        parse: !!this.showParse && !!window.a2Build?.parse,
+        parseCp: this.parseMode === "cp",
+        bossStagger: !!this.showBossStagger,
+        total: this.showTotalDps !== false,
+        roundDps: this.roundDps !== false,
+        dpsSuffix: this.showDpsSuffix !== false,
+        metric: this.displayMode || "dps",
+        extras: Array.isArray(this.extraMetrics) ? this.extraMetrics.slice() : [],
+        sortAsc: this.listSortDirection === "asc",
+        title: this.elBossName?.textContent || "",
+        lang: this.i18n?.getLanguage?.() || "",
+      };
+      for (const [key, value] of Object.entries(look)) if (value === undefined) delete look[key];
+      const json = JSON.stringify(look);
+      if (json === sent) return;
+      sent = json;
+      Promise.resolve(window.javaBridge.streamOverlayLook(look)).catch(() => { sent = ""; });
+    };
+    this._streamLookTimer = setInterval(tick, 1000);
+    tick();
   }
 
   invalidateStreamOverlaySettings() {
@@ -8479,6 +9489,56 @@ class DpsApp {
     return true;
   }
 
+  // Supporters who haven't chosen yet are asked once whether to back up
+  // automatically (backup.rs): off until they say yes, "false" remembers a
+  // no. Settings → A2 Tools Account changes it later.
+  async maybeShowBackupPrompt() {
+    if (this.safeGetSetting(this.storageKeys.backupAuto)) return false;
+    const notice = document.querySelector("#backupPrompt");
+    if (!notice || typeof window.javaBridge?.backupStatus !== "function") return false;
+    let status = null;
+    try {
+      const seen = await window.javaBridge?.accountStatusCached?.();
+      const who = seen?.who ?? (await window.javaBridge?.accountStatus?.());
+      if (!who?.supporter) return false;
+      status = await window.javaBridge.backupStatus();
+    } catch {
+      return false;
+    }
+    if (status?.mode !== "active") return false;
+    const choose = (on) => {
+      this.safeSetSetting(this.storageKeys.backupAuto, String(on));
+      const box = document.querySelector(".backupAutoCheckbox");
+      if (box) box.checked = on;
+      notice.classList.remove("isOpen");
+      notice.setAttribute("aria-hidden", "true");
+      if (on) window.javaBridge?.backupNow?.().catch(() => {});
+    };
+    notice.querySelector(".backupPromptLater")?.addEventListener("click", () => choose(false), { once: true });
+    notice.querySelector(".backupPromptOn")?.addEventListener("click", () => choose(true), { once: true });
+    notice.classList.add("isOpen");
+    notice.setAttribute("aria-hidden", "false");
+    return true;
+  }
+
+  // The meter couldn't reach cdn.a2tools.app, even after trying again
+  // (crate::cdn): what usually fixes it, with the troubleshooter's entry.
+  showNetNotice() {
+    const notice = document.querySelector("#netNotice");
+    if (!notice || notice.classList.contains("isOpen")) return;
+    const close = () => {
+      notice.classList.remove("isOpen");
+      notice.setAttribute("aria-hidden", "true");
+    };
+    notice.querySelector(".netNoticeOk")?.addEventListener("click", close, { once: true });
+    notice.querySelector(".netNoticeHelp")?.addEventListener("click", () => {
+      this.openExternalLink("https://a2tools.app/tweaks/troubleshoot#issue-a2tools-unreachable");
+      close();
+    }, { once: true });
+    notice.classList.add("isOpen");
+    notice.setAttribute("aria-hidden", "false");
+  }
+
   _updateSuspendStatusMessage() {
     const el = this.analysisStatusEl || document.querySelector(".battleTime .analysisStatus");
     if (!el) return;
@@ -8562,6 +9622,21 @@ const dpsApp = DpsApp.createInstance();
 window.dpsApp = dpsApp;
 const debug = globalThis.uiDebug || { log: () => {}, clear: () => {} };
 
+// Page errors also go to debug.log ("UI: ..."): they reached only the
+// webview's console, which a player can't see, so a meter that went blank
+// on Linux (Kodo, 2026-12-02) left nothing to read. Each error once, and at
+// most 20 a run.
+const reportUiError = (() => {
+  const seen = new Set();
+  return (kind, text) => {
+    const line = `${kind}: ${String(text || "").slice(0, 240)}`;
+    if (seen.has(line) || seen.size >= 20) return;
+    seen.add(line);
+    window.javaBridge?.logToDebug?.(line);
+  };
+})();
+window.reportUiError = reportUiError;
+
 window.addEventListener("error", (event) => {
   debug?.log?.("window.error", {
     message: event.message,
@@ -8569,10 +9644,14 @@ window.addEventListener("error", (event) => {
     line: event.lineno,
     column: event.colno,
   });
+  const where = event.filename ? ` (${String(event.filename).split("/").pop()}:${event.lineno}:${event.colno})` : "";
+  reportUiError("Page error", `${event.error?.stack?.split("\n").slice(0, 3).join(" | ") || event.message}${where}`);
 });
 
 window.addEventListener("unhandledrejection", (event) => {
   debug?.log?.("unhandledrejection", event.reason);
+  const r = event.reason;
+  reportUiError("Unhandled rejection", r?.stack?.split("\n").slice(0, 3).join(" | ") || r?.message || String(r));
 });
 
 

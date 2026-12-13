@@ -143,6 +143,103 @@ pub fn plugin_windows_rule_entries() -> Vec<(&'static str, &'static str)> {
     ]
 }
 
+/// The fifth rule's group: the meter's other pieces over the game, Floating
+/// Numbers and the flight power pin. No rule matched them, so on KDE a
+/// fullscreen game covered them (keep-above alone loses to fullscreen) and,
+/// GTK's skip-taskbar doing nothing on native Wayland, they sat in the
+/// taskbar instead: Floating Numbers drew its numbers behind the game
+/// (Catson, 2026-12-06).
+pub const PIECES_GROUP: &str = "a2tools-dps-meter-pieces";
+
+/// Floating Numbers' window title (damage_numbers).
+pub const FLOATING_NUMBERS_TITLE: &str = "A2Tools Floating Numbers";
+/// The flight power pin's window title (fp_pin).
+pub const FP_PIN_TITLE: &str = "A2Tools FP";
+
+/// The pieces' rule: those two titles exactly (`titlematch` 3, a regular
+/// expression), on the overlay layer and kept above like the overlay, never
+/// focused (they let clicks through), out of Alt+Tab and the taskbar.
+pub fn pieces_rule_entries() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("Description", "A2Tools DPS Meter Floating Numbers and FP pin above fullscreen games (added by the meter)"),
+        ("wmclass", WINDOW_CLASS_MATCH),
+        ("wmclassmatch", "3"),
+        ("wmclasscomplete", "false"),
+        ("title", "^A2Tools (Floating Numbers|FP)$"),
+        ("titlematch", "3"),
+        ("acceptfocus", "false"),
+        ("acceptfocusrule", "2"),
+        ("layer", "overlay"),
+        ("layerrule", "2"),
+        ("above", "true"),
+        ("aboverule", "2"),
+        ("skipswitcher", "true"),
+        ("skipswitcherrule", "2"),
+        ("skiptaskbar", "true"),
+        ("skiptaskbarrule", "2"),
+    ]
+}
+
+/// The sixth rule's group: a plugin window (or the dock) the meter shows on
+/// its own, for an alert, takes no focus as it appears. On KDE Wayland a
+/// hidden window is unmapped, so each show was a new window KWin activated:
+/// the game lost the keyboard until the KWin script handed it back, and a
+/// key let go meanwhile never reached it, the character walking on (Catson,
+/// CachyOS, Heal Alert, 2026-12-07). A focus-stealing level (`fsplevel` 4)
+/// did not stop it; only `acceptfocus` does, which also stops typing, so it
+/// holds only while the window is titled with `QUIET_MARK`: KWin reads the
+/// rule again when the title changes (tried on Plasma 6.8, 2026-12-07), and
+/// the plain title is back once the window is up (`window::show_on_top_without_focus`).
+pub const QUIET_GROUP: &str = "a2tools-dps-meter-quiet";
+
+/// Put before a plugin window's " (plugin)" while it appears without focus.
+pub const QUIET_MARK: &str = " (no focus)";
+
+/// The end of every plugin window's title, the dock's included.
+pub const PLUGIN_TITLE_END: &str = " (plugin)";
+
+/// `title` as shown without focus: "Heal Alert (no focus) (plugin)". None
+/// for a window that is not a plugin's, or already marked.
+pub fn quiet_title(title: &str) -> Option<String> {
+    let stem = title.strip_suffix(PLUGIN_TITLE_END)?;
+    (!stem.ends_with(QUIET_MARK)).then(|| format!("{stem}{QUIET_MARK}{PLUGIN_TITLE_END}"))
+}
+
+/// The window's own title, without `QUIET_MARK`: what its place and the
+/// meter's notes are kept under.
+pub fn plain_title(title: &str) -> String {
+    match title.strip_suffix(PLUGIN_TITLE_END).and_then(|stem| stem.strip_suffix(QUIET_MARK)) {
+        Some(stem) => format!("{stem}{PLUGIN_TITLE_END}"),
+        None => title.to_string(),
+    }
+}
+
+/// The quiet rule: the meter's windows titled with `QUIET_MARK` before
+/// " (plugin)", `acceptfocus` false, forced. The plugin windows' rule still
+/// matches them, and keeps them above the game.
+pub fn quiet_rule_entries() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("Description", "A2Tools DPS Meter plugin windows appear without taking the game's focus (added by the meter)"),
+        ("wmclass", WINDOW_CLASS_MATCH),
+        ("wmclassmatch", "3"),
+        ("wmclasscomplete", "false"),
+        ("title", " \\(no focus\\) \\(plugin\\)$"),
+        ("titlematch", "3"),
+        ("acceptfocus", "false"),
+        ("acceptfocusrule", "2"),
+    ]
+}
+
+/// A value as kreadconfig prints it, without the line end it adds. Only
+/// that: the icons' and plugin windows' titles start with a space (" · ",
+/// " \(plugin\)$"), and trimming it made both rules look changed at every
+/// start, so the meter wrote them again and had KWin reload every rule, twice,
+/// while the game ran fullscreen (Hirai, 2026-11-25).
+pub fn config_value(printed: &str) -> &str {
+    let value = printed.strip_suffix('\n').unwrap_or(printed);
+    value.strip_suffix('\r').unwrap_or(value)
+}
+
 /// The `[General]` entries that list the rules, with the meter's added.
 ///
 /// KWin loads the rules named in `rules` (with `count`), and deletes every
@@ -265,6 +362,28 @@ mod tests {
         assert_eq!(get(&e, "count"), "3");
     }
 
+    /// A plugin window appearing for an alert is titled so the quiet rule
+    /// matches it, and the icons' rule doesn't (it would keep it out of the
+    /// taskbar after); its plain title comes back whole.
+    #[test]
+    fn a_quiet_title_marks_plugin_windows_only_and_comes_back_plain() {
+        let quiet = quiet_title("Heal Alert (plugin)").unwrap();
+        assert_eq!(quiet, "Heal Alert (no focus) (plugin)");
+        assert!(!quiet.contains(ICON_TITLE_MARK));
+        assert!(quiet.ends_with(PLUGIN_TITLE_END), "the plugin windows' rule still keeps it above");
+        assert_eq!(plain_title(&quiet), "Heal Alert (plugin)");
+        assert_eq!(quiet_title(&quiet), None, "marked once");
+        assert_eq!(quiet_title("A2Tools Plugins (plugin)").as_deref(), Some("A2Tools Plugins (no focus) (plugin)"));
+        assert_eq!(quiet_title("A2Tools DPS Meter"), None);
+        assert_eq!(plain_title("A2Tools DPS Meter"), "A2Tools DPS Meter");
+        // The rule's regular expression is the mark and the end, escaped.
+        let rule = quiet_rule_entries();
+        let value = |k: &str| rule.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
+        let escaped = format!("{QUIET_MARK}{PLUGIN_TITLE_END}$").replace('(', "\\(").replace(')', "\\)");
+        assert_eq!(value("title"), Some(escaped.as_str()));
+        assert_eq!((value("acceptfocus"), value("acceptfocusrule")), (Some("false"), Some("2")));
+    }
+
     /// Icons only, by the mark in their title, and never focused.
     #[test]
     fn the_icons_rule_matches_titles_with_the_mark() {
@@ -273,6 +392,24 @@ mod tests {
         assert_eq!(value("title"), Some(" · "));
         assert_eq!(value("titlematch"), Some("2"));
         assert_eq!((value("acceptfocus"), value("acceptfocusrule")), (Some("false"), Some("2")));
+        assert_eq!(value("wmclass"), Some(WINDOW_CLASS_MATCH));
+    }
+
+    /// Floating Numbers and the FP pin, by their exact titles: above the
+    /// game, never focused, out of the taskbar.
+    #[test]
+    fn the_pieces_rule_names_floating_numbers_and_the_fp_pin() {
+        let rule = pieces_rule_entries();
+        let value = |k: &str| rule.iter().find(|(key, _)| *key == k).map(|(_, v)| *v);
+        let title = value("title").unwrap();
+        assert_eq!(value("titlematch"), Some("3"));
+        for name in [FLOATING_NUMBERS_TITLE, FP_PIN_TITLE] {
+            let rest = name.strip_prefix("A2Tools ").unwrap();
+            assert!(title.contains(rest) && title.starts_with("^A2Tools (") && title.ends_with(")$"), "{name}");
+        }
+        assert_eq!((value("layer"), value("layerrule")), (Some("overlay"), Some("2")));
+        assert_eq!((value("acceptfocus"), value("acceptfocusrule")), (Some("false"), Some("2")));
+        assert_eq!((value("skiptaskbar"), value("skiptaskbarrule")), (Some("true"), Some("2")));
         assert_eq!(value("wmclass"), Some(WINDOW_CLASS_MATCH));
     }
 
@@ -327,6 +464,20 @@ mod tests {
         assert_eq!(order_only_entries(ICONS_GROUP, "steam, mine"), format!("steam,mine,{ICONS_GROUP}"));
         let listed = format!("steam,{ICONS_GROUP}");
         assert_eq!(order_only_entries(ICONS_GROUP, &listed), listed);
+    }
+
+    #[test]
+    fn a_value_read_back_keeps_its_spaces() {
+        // As kreadconfig6 prints the two titles with spaces at their ends:
+        // only the line end goes, so the rules match and aren't rewritten.
+        assert_eq!(config_value(" · \n"), " · ");
+        let plugin = r" \(plugin\)$";
+        assert_eq!(config_value(&format!("{plugin}\n")), plugin);
+        assert_eq!(config_value("overlay\r\n"), "overlay");
+        assert_eq!(config_value(""), "");
+        for (_, value) in icons_rule_entries().into_iter().chain(plugin_windows_rule_entries()) {
+            assert_eq!(config_value(&format!("{value}\n")), value);
+        }
     }
 
     #[test]

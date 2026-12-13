@@ -110,9 +110,11 @@ pub struct AppState {
 #[derive(Default)]
 pub struct OverlayLock {
     locked: std::sync::atomic::AtomicBool,
-    /// The lock button in the main window's page: CSS-pixel x, y, width,
-    /// height, and the page's scale. Sent by the page when it lays out.
-    button: Mutex<Option<(f64, f64, f64, f64, f64)>>,
+    /// What stays clickable while locked, in the main window's page: the
+    /// lock button, or with Settings' "Buttons stay clickable while locked"
+    /// every button on the meter. CSS-pixel x, y, width, height each, and the
+    /// page's scale. Sent by the page when it lays out.
+    button: Mutex<Option<(Vec<(f64, f64, f64, f64)>, f64)>>,
     /// Whether the pointer watch is running.
     watching: std::sync::atomic::AtomicBool,
     /// A card is open in the page (a one-time popup, the update prompt): the
@@ -158,7 +160,12 @@ fn set_meter_wanted(app: &tauri::AppHandle, shown: bool) {
 /// `except` (a window about to go) gone: the meter, another plugin window,
 /// or an unlocked widget (double-clicked, it opens its plugin's window).
 pub(crate) fn way_back_without(app: &tauri::AppHandle, except: &str) -> bool {
-    meter_wanted(app)
+    // The tray icon always is one (a click shows the meter). Without this,
+    // a player who turned "Show the meter" off, with locked widgets and the
+    // dock closed, had it turned on again for good at every start and each
+    // time a plugin window closed (2026-11-22).
+    crate::tray::present(app)
+        || meter_wanted(app)
         || app.webview_windows().into_iter().any(|(label, w)| {
             label != except && crate::plugins::is_plugin_window(&label)
                 && w.is_visible().unwrap_or(false) && !platform::window::is_hidden_in_place(&w)
@@ -175,8 +182,30 @@ pub(crate) fn keep_something_on_screen(app: &tauri::AppHandle, except: &str) {
     }
 }
 
+/// The meter is wanted but out of sight: hidden, hidden in place, or
+/// minimised by auto-hide or the out-of-combat or solo rule (which Windows
+/// still calls visible).
+fn meter_out_of_sight(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
+    let window = app.get_webview_window("main")?;
+    (meter_wanted(app)
+        && (!window.is_visible().unwrap_or(true)
+            || window.is_minimized().unwrap_or(false)
+            || platform::window::is_hidden_in_place(&window)))
+    .then_some(window)
+}
+
+/// The dock's and the plugin bar's meter button. Its pressed state follows
+/// the setting, so with the meter minimised by auto-hide the first click hid
+/// it for good and the second brought it back (Hirai, 2026-11-18): as the
+/// keybind (`toggle_meter`), a hide asked by a button (`toggle`) of a meter
+/// out of sight shows it. Settings' checkbox asks plainly: unticked, hidden.
 #[tauri::command]
-fn set_meter_shown(app: tauri::AppHandle, shown: bool) {
+fn set_meter_shown(app: tauri::AppHandle, shown: bool, toggle: Option<bool>) {
+    if !shown && toggle == Some(true) && let Some(window) = meter_out_of_sight(&app) {
+        show_meter_again(&app, &window);
+        let _ = app.emit("meter-shown", true);
+        return;
+    }
     set_meter_wanted(&app, shown);
 }
 
@@ -212,6 +241,24 @@ fn hides_with_meter(app: &tauri::AppHandle, label: &str, meter: bool) -> bool {
     (meter && (TOOL_WINDOWS.contains(&label) || label.starts_with("details-"))) || crate::plugins::hides_unfocused(app, label)
 }
 
+/// Widgets can be held before the next focus tick. The focus loop takes
+/// their labels into its usual restore set.
+fn newly_focus_hidden_widgets() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+    static PENDING: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
+    PENDING.get_or_init(Default::default)
+}
+
+pub(crate) fn widget_needs_focus_hold(app: &tauri::AppHandle, label: &str) -> bool {
+    !crate::layout::editing() && crate::plugins::hides_unfocused(app, label) && !platform::window::front_is_ours_or_game()
+}
+
+pub(crate) fn hold_widget_for_focus(window: &tauri::WebviewWindow) {
+    if window.is_visible().unwrap_or(false) && !platform::window::is_hidden_in_place(window) {
+        platform::window::hide_in_place(window);
+    }
+    newly_focus_hidden_widgets().lock().unwrap_or_else(|p| p.into_inner()).insert(window.label().to_string());
+}
+
 /// Hide those of `hides_with_meter` that are up, noting each.
 fn hide_with_meter(app: &tauri::AppHandle, meter: bool, hidden: &mut std::collections::HashSet<String>) {
     for (label, window) in app.webview_windows() {
@@ -234,6 +281,15 @@ fn show_with_meter(app: &tauri::AppHandle, hidden: &mut std::collections::HashSe
         // A widget its plugin closed meanwhile stays hidden.
         if crate::plugins::widgets::is_closed(&label) {
             continue;
+        }
+        if let Some((id, _)) = crate::plugins::widgets::parse_label(&label) {
+            if crate::plugins::game_hides(app, &id) {
+                crate::plugins::hold_for_game(&window);
+                continue;
+            }
+            if crate::plugins::hold_for_hotkey(&window) {
+                continue;
+            }
         }
         if !platform::window::reveal_in_place(&window) {
             platform::window::show_on_top_without_focus(&window);
@@ -269,6 +325,45 @@ pub(crate) fn note_window_title(title: &str, label: &str) {
 fn save_window_place(app: &tauri::AppHandle, title: &str, (x, y, w, h): (i32, i32, i32, i32)) {
     let (Some(label), Some(state)) = (window_titled(app, title), app.try_state::<AppState>()) else { return };
     state.settings.set(&format!("window.{label}.placed"), &format!("{x},{y},{w},{h}"));
+    // Editing the layout: a piece dropped snaps into place.
+    crate::layout::note_dropped(app, &label);
+}
+
+/// Where window `label` goes when the meter places its own windows (X11, or
+/// a Wayland session through XWayland), given the place it saved itself.
+/// On KDE's native Wayland no app can read where its windows are (GTK says
+/// 0,0), so the places the meter saved there are 0,0, and KWin kept the real
+/// ones (`window.<label>.placed`, #76). Run through XWayland (2.1.1 on KWin
+/// 6.8.3, or `A2TOOLS_XWAYLAND=1`), every window came up at 0,0, the plugin
+/// widgets over the overlay taking its clicks (Hirai, MattTheHuman,
+/// 2026-11-21): a place of its own that is 0,0 or missing gives way to KWin's.
+/// Elsewhere the place given is kept as it is.
+pub(crate) fn own_place_or_kwins(app: &tauri::AppHandle, label: &str, own: Option<(i32, i32)>) -> Option<(i32, i32)> {
+    if !platform::window::places_own_windows() {
+        return own;
+    }
+    match own {
+        Some(at) if at != (0, 0) => Some(at),
+        _ => {
+            let kept = kwin_kept_place(app, label).filter(|&at| at != (0, 0));
+            match kept {
+                Some((x, y)) => tracing::debug!(target: "windows", "{label}: KWin's kept place {x},{y} instead of {own:?}"),
+                // No real place anywhere: KWin places it, as a new window,
+                // rather than at 0,0 with all the others, over the overlay
+                // (an invisible widget there took the overlay's clicks
+                // until its page said which parts it draws).
+                None => tracing::debug!(target: "windows", "{label}: no place kept ({own:?}): left to KWin"),
+            }
+            kept
+        }
+    }
+}
+
+/// The place KWin kept for window `label` (`save_window_place`), if any.
+fn kwin_kept_place(app: &tauri::AppHandle, label: &str) -> Option<(i32, i32)> {
+    let value = app.try_state::<AppState>()?.settings.get(&format!("window.{label}.placed"))?;
+    let mut n = value.split(',').filter_map(|v| v.trim().parse::<i32>().ok());
+    Some((n.next()?, n.next()?))
 }
 
 /// Where a window belongs, for the window manager to put it (#76). The
@@ -282,7 +377,8 @@ fn load_window_place(app: &tauri::AppHandle, title: &str) -> Option<(i32, i32, i
     // (platform::linux::focus, X11_IN_WAYLAND).
     if platform::window::places_own_windows() {
         let (id, name) = crate::plugins::widgets::parse_label(&label)?;
-        return crate::plugins::widgets::saved_place(app, &id, &name).map(|(x, y)| (x, y, 0, 0));
+        let own = crate::plugins::widgets::saved_place(app, &id, &name);
+        return own_place_or_kwins(app, &label, own).map(|(x, y)| (x, y, 0, 0));
     }
     let state = app.try_state::<AppState>()?;
     let placed = |label: &str| {
@@ -318,6 +414,10 @@ fn auto_hide_now(app: &tauri::AppHandle) {
     let hidden = !window.is_visible().unwrap_or(true)
         || window.is_minimized().unwrap_or(false)
         || platform::window::is_hidden_in_place(&window);
+    // Hidden for an open game menu: it comes back when the menu closes.
+    if front && hidden && crate::game_menus::hiding(app) {
+        return;
+    }
     if front && hidden {
         show_meter_again(app, &window);
     } else if !front && !hidden {
@@ -398,11 +498,16 @@ fn screenshot_tool(app: &tauri::AppHandle, in_front: bool) {
 fn sync_click_through(app: &tauri::AppHandle, lock: &OverlayLock, over_button: bool) {
     use std::sync::atomic::Ordering;
     let mut applied = lock.applied.lock();
+    // While the layout is edited the meter takes the mouse, locked or not,
+    // to be dragged (and double-clicked to lock): its lock stays as set, by
+    // its button, the hotkey or Lock all, and holds again once editing ends.
     let ignore = screenshot_tool_in_front()
-        || click_through(lock.locked.load(Ordering::SeqCst), over_button, lock.card_open.load(Ordering::SeqCst));
+        || (click_through(lock.locked.load(Ordering::SeqCst), over_button, lock.card_open.load(Ordering::SeqCst))
+            && !crate::layout::editing());
     // The region follows the button, so it is set again even unchanged.
     if let Some(main) = app.get_webview_window("main") {
-        if platform::window::click_through_except(&main, ignore, *lock.button.lock()) {
+        let keep = lock.button.lock().clone();
+        if platform::window::click_through_except(&main, ignore, keep.as_ref().map(|(rects, scale)| (rects.as_slice(), *scale))) {
             *applied = Some(ignore);
             return;
         }
@@ -422,19 +527,31 @@ fn sync_click_through(app: &tauri::AppHandle, lock: &OverlayLock, over_button: b
     }
 }
 
+/// The meter's click-through set again from its lock (the layout editor
+/// starting or ending changes what it should be).
+pub(crate) fn resync_overlay_click_through(app: &tauri::AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        let lock = state.overlay_lock.clone();
+        *lock.applied.lock() = None;
+        sync_click_through(app, &lock, false);
+    }
+}
+
 fn click_through(locked: bool, over_button: bool, card_open: bool) -> bool {
     locked && !over_button && !card_open
 }
 
 fn pointer_over_lock_button(app: &tauri::AppHandle, lock: &OverlayLock) -> bool {
     let Some((px, py)) = platform::window::cursor_position() else { return false };
-    let Some((x, y, w, h, scale)) = *lock.button.lock() else { return false };
+    let Some((rects, scale)) = lock.button.lock().clone() else { return false };
     let Some(origin) = app.get_webview_window("main").and_then(|m| m.inner_position().ok()) else {
         return false;
     };
-    let (left, top) = (origin.x as f64 + x * scale, origin.y as f64 + y * scale);
     let (px, py) = (px as f64, py as f64);
-    px >= left && px < left + w * scale && py >= top && py < top + h * scale
+    rects.iter().any(|&(x, y, w, h)| {
+        let (left, top) = (origin.x as f64 + x * scale, origin.y as f64 + y * scale);
+        px >= left && px < left + w * scale && py >= top && py < top + h * scale
+    })
 }
 
 /// Lock or unlock the overlay. Locking starts the pointer watch, which ends
@@ -569,6 +686,18 @@ async fn load_fight(app: tauri::AppHandle, id: String) -> Result<FightRecord, St
         // on each actor precisely so a dbid-keyed roster resolves everyone — see
         // `crate::supporters::KeyKind`.
         crate::supporters::apply_to_record(&mut record, &state.data_storage.supporters());
+        // Party members' names masked the older way, in today's form.
+        for actor in &mut record.actors {
+            if let Some(name) = crate::entity::fight_record::remask(&actor.nickname) {
+                actor.nickname = name;
+            }
+        }
+        // Each player's parse against today's pools, beside the one saved at
+        // the fight's end (Warcraft Logs shows both); by CP the same.
+        let (ranks, cp_ranks) = (crate::ranks::current(record.server_id), crate::ranks::current_cp(record.server_id));
+        if ranks.is_some() || cp_ranks.is_some() {
+            crate::ranks::stamp_record(&mut record, ranks.as_deref(), cp_ranks.as_deref(), true);
+        }
         Ok(record)
     }).await?
 }
@@ -636,6 +765,11 @@ fn auto_upload(app: tauri::AppHandle, record: FightRecord) {
 /// finished ones when that is on.
 #[cfg_attr(not(feature = "online"), allow(unused_variables))]
 fn save_fight_records(app: &tauri::AppHandle, state: &AppState, records: Vec<FightRecord>, names: &share::SliceNames) {
+    // A development replay's fights: not saved, sliced or uploaded.
+    #[cfg(debug_assertions)]
+    if crate::clock::replay_now().is_some() {
+        return;
+    }
     apply_history_limit(state);
     for record in &records {
         let _ = state.fight_history.save_fight(record);
@@ -653,6 +787,9 @@ fn save_fight_records(app: &tauri::AppHandle, state: &AppState, records: Vec<Fig
     }
     if !records.is_empty() {
         share::prune_slices(&state.app_data_dir);
+        // Supporters: back up, at most hourly.
+        #[cfg(feature = "online")]
+        crate::backup::maybe_auto(app);
     }
     // Aion2DpsMeter : les combats terminés partent sur le site de La Chevrerie.
     #[cfg(feature = "online")]
@@ -660,10 +797,37 @@ fn save_fight_records(app: &tauri::AppHandle, state: &AppState, records: Vec<Fig
     #[cfg(feature = "online")]
     if share::auto_uploads(&state.settings) {
         let now = crate::clock::now_ms();
-        for record in records.into_iter()
-            .filter(|r| share::wants_auto_upload(&state.app_data_dir, r, now))
-        {
+        for record in records {
+            if share::wants_auto_upload(&state.app_data_dir, &record, now) {
+                share::note_awaits_wipe(&state.app_data_dir, &record.id, false);
+                auto_upload(app.clone(), record);
+            } else if record.killed == Some(false) && !record.is_train && share::is_instanced(&record) {
+                // Waiting to count as a wipe: on disk, so a meter closed in
+                // the wait still sends it when it next runs.
+                share::note_awaits_wipe(&state.app_data_dir, &record.id, true);
+            }
+        }
+    }
+}
+
+#[cfg(feature = "online")]
+/// Upload the fights waiting to count as wipes (`share::wipes_waiting`, on
+/// disk) whose wait is over, and drop the ones that cannot go (uploaded, not
+/// a log, gone). A fight still being fought stays: its next save re-checks it.
+fn upload_waiting_fights(app: &tauri::AppHandle, state: &AppState) {
+    let now = crate::clock::now_ms();
+    for id in share::wipes_waiting(&state.app_data_dir) {
+        let Ok(record) = state.fight_history.load_fight(&id) else {
+            share::note_awaits_wipe(&state.app_data_dir, &id, false);
+            continue;
+        };
+        let ended_at = record.start_time_ms + record.duration_ms;
+        if share::wants_auto_upload(&state.app_data_dir, &record, now) {
+            share::note_awaits_wipe(&state.app_data_dir, &id, false);
             auto_upload(app.clone(), record);
+        } else if now - ended_at >= share::WIPE_AFTER_MS {
+            // Past the wait and still not wanted: uploaded, or not a log.
+            share::note_awaits_wipe(&state.app_data_dir, &id, false);
         }
     }
 }
@@ -839,6 +1003,9 @@ async fn preview_share(
     tokio::task::spawn_blocking(move || {
         let captures = share::find_captures(&app_data_dir);
         let out_dir = app_data_dir.join("share-preview");
+        // Only the latest preview is kept: each wrote three files there and
+        // none was ever removed.
+        let _ = std::fs::remove_dir_all(&out_dir);
         share::preview(&record, &captures, &out_dir)
     })
     .await
@@ -867,6 +1034,64 @@ async fn account_status(
     }
     *state.account_seen.lock() = Some(who.clone());
     Ok(who)
+}
+
+#[cfg(feature = "online")]
+/// Party naming on a2tools.app: named in full, and ranked, in the logs party
+/// members upload. `enabled` sets it; without, only asks. None when this
+/// account can't use it (shown only signed in).
+#[tauri::command]
+async fn account_party_names(state: tauri::State<'_, AppState>, enabled: Option<bool>) -> Result<Option<bool>, String> {
+    crate::account::party_names(&state.http, &state.app_data_dir, enabled).await
+}
+
+/// The supporter backup on a2tools.app, with this PC's last one (Settings →
+/// A2 Tools Account).
+#[cfg(feature = "online")]
+#[tauri::command]
+async fn backup_status(state: tauri::State<'_, AppState>) -> Result<serde_json::Value, String> {
+    crate::backup::status(&state.http, &state.app_data_dir).await
+}
+
+/// Back up now: how many files the snapshot lists.
+#[cfg(feature = "online")]
+#[tauri::command]
+async fn backup_now(state: tauri::State<'_, AppState>) -> Result<usize, String> {
+    let slices = state.settings.get(crate::backup::SLICES_KEY).as_deref() == Some("true");
+    crate::backup::back_up(&state.http, &state.app_data_dir, slices).await
+}
+
+/// Download snapshot `id` and restart: it is put in place as the meter starts.
+#[cfg(feature = "online")]
+#[tauri::command]
+async fn backup_restore(app: tauri::AppHandle, state: tauri::State<'_, AppState>, id: String) -> Result<usize, String> {
+    let files = crate::backup::download(&state.http, &state.app_data_dir, &id).await?;
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // Long enough for Settings to say what happens.
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        handle.restart();
+    });
+    Ok(files)
+}
+
+/// Delete the account's whole backup on a2tools.app.
+#[cfg(feature = "online")]
+#[tauri::command]
+async fn backup_delete(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    crate::backup::delete_all(&state.http, &state.app_data_dir).await
+}
+
+#[cfg(feature = "online")]
+/// Settings → Feedback: the player's message (and contact, if given) to
+/// a2tools.app, with the meter's version and system. Nothing else.
+#[tauri::command]
+async fn send_feedback(
+    state: tauri::State<'_, AppState>,
+    message: String,
+    contact: Option<String>,
+) -> Result<crate::feedback::Outcome, String> {
+    Ok(crate::feedback::send(&state.http, &message, contact.as_deref().unwrap_or("")).await)
 }
 
 #[cfg(feature = "online")]
@@ -995,10 +1220,29 @@ fn account_sign_out(state: tauri::State<'_, AppState>) {
 }
 
 #[cfg(feature = "online")]
-/// The stream overlay as Settings shows it: on or off, the port, the URLs.
+/// The stream overlay as Settings shows it: on or off, the port, the URLs,
+/// and a Browser Source for each piece on screen.
 #[tauri::command]
-fn stream_overlay_status(state: tauri::State<'_, AppState>) -> crate::stream_overlay::Status {
-    state.stream_overlay.status(&state.settings)
+fn stream_overlay_status(app: tauri::AppHandle) -> crate::stream_overlay::Status {
+    crate::stream_overlay::status(&app)
+}
+
+#[cfg(feature = "online")]
+/// How the meter window looks now (theme, font, bar texture, metrics, its
+/// title), for the stream overlay to draw the same. Sent by the meter window
+/// when it changes; kept in memory only.
+#[tauri::command]
+fn stream_overlay_look(state: tauri::State<'_, AppState>, look: serde_json::Value) {
+    // Parsed here, not by the command's arguments, so a look that does not
+    // fit (a field of another type) says why in the log instead of failing
+    // the call unseen, and the overlay kept drawing the defaults.
+    match serde_json::from_value::<crate::stream_overlay::snapshot::MeterLook>(look) {
+        Ok(look) => {
+            tracing::debug!("Stream overlay: the meter's look ({} {}, {} + {:?})", look.theme, look.texture, look.metric, look.extras);
+            state.stream_overlay.set_look(look);
+        }
+        Err(e) => tracing::warn!("Stream overlay: the meter's look did not read: {e}"),
+    }
 }
 
 #[cfg(feature = "online")]
@@ -1062,6 +1306,9 @@ const ALL_TARGETS_WINDOW_KEY: &str = "dpsMeter.allTargetsWindowMs";
 /// Train time limit (Settings → Advanced), in ms: hits on training dummies
 /// count for this long after the player's first one, until the refresh. 0: none.
 const TRAIN_TIME_LIMIT_KEY: &str = "dpsMeter.trainTimeLimitMs";
+/// Train mode auto-reset (Settings → Advanced), in ms: your hit on a training
+/// dummy this long after your last one starts a new fight. 0: off.
+const TRAIN_AUTO_RESET_KEY: &str = "dpsMeter.trainAutoResetMs";
 const METER_ANCHOR_KEY: &str = "dpsMeter.meterAnchor";
 const WINDOW_HEIGHT_KEY: &str = "window.h";
 
@@ -1083,11 +1330,19 @@ const GLOBAL_HOTKEYS_KEY: &str = "dpsMeter.globalHotkeys";
 struct Hotkeys {
     manager: platform::hotkeys::HotkeyManager,
     status: Arc<Mutex<HashMap<String, String>>>,
+    /// The plugins' keys last registered (name, modifiers, key), so a plugin
+    /// change that leaves them as they were registers nothing again.
+    plugin_keys: Mutex<Vec<(String, u32, u32)>>,
 }
 
 /// The keybind settings: changing one registers the keys again.
-const HOTKEY_KEYS: [&str; 4] =
-    ["dpsMeter.hotkey", "dpsMeter.toggleWindowHotkey", "dpsMeter.lockHotkey", "dpsMeter.pluginWindowsHotkey"];
+const HOTKEY_KEYS: [&str; 5] = [
+    "dpsMeter.hotkey",
+    "dpsMeter.toggleWindowHotkey",
+    "dpsMeter.lockHotkey",
+    "dpsMeter.pluginWindowsHotkey",
+    "dpsMeter.layoutHotkey",
+];
 
 /// Open the desktop's own shortcut settings, where the keys are set on
 /// Linux (KDE keeps its own; see platform::hotkeys).
@@ -1128,6 +1383,22 @@ fn apply_global_hotkeys(app: &tauri::AppHandle) {
     }
 }
 
+/// The plugins' hotkeys (crate::plugins::hotkeys) as they should be now:
+/// registered again with the meter's when a plugin brought, took or changed
+/// one (installed, updated, turned on or off, uninstalled, a key set or
+/// cleared), and not otherwise. Nothing while keybinds are off.
+pub(crate) fn sync_plugin_hotkeys(app: &tauri::AppHandle) {
+    let Some(hotkeys) = app.try_state::<Hotkeys>() else { return };
+    let wanted: Vec<(String, u32, u32)> = crate::plugins::hotkeys::active(app)
+        .into_iter()
+        .map(|k| (platform::hotkeys::plugin_binding_name(&k.plugin, &k.id), k.mods, k.vk))
+        .collect();
+    if *hotkeys.plugin_keys.lock() == wanted {
+        return;
+    }
+    restart_global_hotkeys(app);
+}
+
 /// A key changed: register them again with it, if they are on.
 fn restart_global_hotkeys(app: &tauri::AppHandle) {
     if let Some(hotkeys) = app.try_state::<Hotkeys>() {
@@ -1138,12 +1409,13 @@ fn restart_global_hotkeys(app: &tauri::AppHandle) {
 }
 
 /// The keybind settings and their defaults, as Settings shows them: the
-/// plugin windows key has none (`""`), so it is off until one is set.
-pub const HOTKEY_DEFAULTS: [(&str, &str); 4] = [
+/// plugin windows and layout keys have none (`""`), so they are off until set.
+pub const HOTKEY_DEFAULTS: [(&str, &str); 5] = [
     ("dpsMeter.hotkey", "Ctrl+Alt+R"),
     ("dpsMeter.toggleWindowHotkey", "Ctrl+Alt+Up"),
     ("dpsMeter.lockHotkey", "Ctrl+Alt+L"),
     ("dpsMeter.pluginWindowsHotkey", ""),
+    ("dpsMeter.layoutHotkey", ""),
 ];
 
 /// A keybind setting's key: what is saved, else (unset or unreadable) its
@@ -1164,12 +1436,7 @@ fn hotkey_of(settings: &Settings, key: &str) -> (u32, u32) {
 /// visible: the first press took it for shown and hid it for good, so the
 /// keybind needed two presses to bring it back (2026-11-09).
 pub(crate) fn toggle_meter(app: &tauri::AppHandle) {
-    if meter_wanted(app)
-        && let Some(window) = app.get_webview_window("main")
-        && (!window.is_visible().unwrap_or(true)
-            || window.is_minimized().unwrap_or(false)
-            || platform::window::is_hidden_in_place(&window))
-    {
+    if let Some(window) = meter_out_of_sight(app) {
         show_meter_again(app, &window);
         return;
     }
@@ -1178,6 +1445,23 @@ pub(crate) fn toggle_meter(app: &tauri::AppHandle) {
 
 /// Toggle the click-through lock, and tell the page so its button and saved
 /// setting follow: its keybind and the tray's.
+/// Whether the meter is locked (click-through).
+pub(crate) fn overlay_locked(app: &tauri::AppHandle) -> bool {
+    app.try_state::<AppState>().is_some_and(|s| s.overlay_lock.locked.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+/// Lock or unlock the meter, as its lock button would (its page keeps the
+/// setting); not where the lock isn't offered.
+pub(crate) fn lock_overlay(app: &tauri::AppHandle, locked: bool) {
+    if locked && !lock_offered() {
+        return;
+    }
+    if overlay_locked(app) != locked {
+        apply_overlay_lock(app, locked);
+        let _ = app.emit("overlay-lock-changed", locked);
+    }
+}
+
 pub(crate) fn toggle_overlay_lock(app: &tauri::AppHandle) {
     let locked = app
         .try_state::<AppState>()
@@ -1193,9 +1477,9 @@ fn start_hotkeys(app: &tauri::AppHandle, settings: &Settings) {
     use platform::hotkeys::Binding;
     let Some(hotkeys) = app.try_state::<Hotkeys>() else { return };
     let status_handle = app.clone();
-    let binding = |name: &'static str, key: &str, on_fire: Box<dyn Fn() + Send>| {
+    let binding = |name: &str, key: &str, on_fire: Box<dyn Fn() + Send>| {
         let (mods, vk) = hotkey_of(settings, key);
-        Binding { name, mods, vk, on_fire }
+        Binding { name: name.to_string(), description: None, mods, vk, on_fire }
     };
 
     let h = app.clone();
@@ -1233,8 +1517,53 @@ fn start_hotkeys(app: &tauri::AppHandle, settings: &Settings) {
         });
     }));
 
+    let h = app.clone();
+    let layout = binding("layout", "dpsMeter.layoutHotkey", Box::new(move || {
+        tracing::info!("Hotkey: the layout editor");
+        crate::layout::toggle(&h);
+    }));
+
+    // The plugins' keys after the meter's own: one the meter or an earlier
+    // plugin already uses is left out and shows as taken.
+    let mut bindings = vec![reload, toggle, lock, plugins, layout];
+    let meter_keys: Vec<(u32, u32)> = bindings.iter().map(|b| (b.mods, b.vk)).collect();
+    let plugin_keys = crate::plugins::hotkeys::active(app);
+    let admitted = crate::plugins::hotkeys::admitted(
+        &meter_keys,
+        &plugin_keys.iter().map(|k| (k.mods, k.vk)).collect::<Vec<_>>(),
+    );
+    let mut registered = Vec::new();
+    let mut taken = Vec::new();
+    for (k, ok) in plugin_keys.into_iter().zip(admitted) {
+        let name = platform::hotkeys::plugin_binding_name(&k.plugin, &k.id);
+        registered.push((name.clone(), k.mods, k.vk));
+        if !ok {
+            tracing::info!("Hotkey {name}: its keys are the meter's or another plugin's; left out");
+            taken.push(name);
+            continue;
+        }
+        let h = app.clone();
+        let (plugin, id) = (k.plugin, k.id);
+        bindings.push(Binding {
+            name,
+            description: Some(k.description),
+            mods: k.mods,
+            vk: k.vk,
+            on_fire: Box::new(move || crate::plugins::hotkeys::fire(&h, &plugin, &id)),
+        });
+    }
+    *hotkeys.plugin_keys.lock() = registered;
+    if !taken.is_empty() {
+        set_hotkey_status(app, |s| {
+            for name in taken {
+                s.remove(&format!("{name}.assigned"));
+                s.insert(name, "taken".to_string());
+            }
+        });
+    }
+
     hotkeys.manager.start(
-        vec![reload, toggle, lock, plugins],
+        bindings,
         move |key, state, assigned| {
             set_hotkey_status(&status_handle, |s| {
                 s.insert(key.to_string(), state.to_string());
@@ -1260,15 +1589,31 @@ fn update_settings(
         return;
     }
     if state.settings.set(&key, &value) {
+        if key == crate::logging::watchdog::SETTING {
+            crate::logging::watchdog::set_enabled(&app, &state.app_data_dir, value == "true");
+        }
         if key == ALL_TARGETS_WINDOW_KEY {
             apply_all_targets_window(&state, &value);
         }
         if key == TRAIN_TIME_LIMIT_KEY {
             state.data_storage.set_train_limit_ms(value.trim().parse().unwrap_or(0));
         }
+        if key == TRAIN_AUTO_RESET_KEY {
+            state.data_storage.set_train_auto_reset_ms(value.trim().parse().unwrap_or(0));
+        }
         if key == crate::fp_pin::LOCKED_KEY {
             crate::fp_pin::apply_lock(&app);
             crate::a2d_panes::apply_lock(&app);
+            crate::damage_numbers::apply_lock(&app);
+        }
+        if key == crate::damage_numbers::ENABLED_KEY {
+            crate::damage_numbers::sync(&app);
+        }
+        if key == crate::game_menus::ENABLED_KEY {
+            crate::game_menus::apply(&app);
+        }
+        if key == crate::fp_pin::DETAILED_KEY {
+            crate::fp_pin::apply_size(&app);
         }
         if key == METER_ANCHOR_KEY {
             platform::window::set_main_anchor(platform::meter_anchor::Anchor::from_setting(Some(&value)));
@@ -1278,6 +1623,9 @@ fn update_settings(
         }
         if HOTKEY_KEYS.contains(&key.as_str()) {
             restart_global_hotkeys(&app);
+        }
+        if key == crate::plugins::hotkeys::BINDINGS_KEY {
+            sync_plugin_hotkeys(&app);
         }
         let _ = app.emit("setting-changed", serde_json::json!({ "key": key, "value": value }));
         #[cfg(feature = "online")]
@@ -1333,11 +1681,15 @@ fn set_character_name(state: tauri::State<'_, AppState>, name: String, manual: O
     // last session is at best the same and at worst another character. A name
     // the player typed (`manual`) is taken anyway: it is their call, and the
     // game's next self record replaces it if it was wrong.
-    if state.data_storage.local_identity_from_self_record() && !manual.unwrap_or(false) {
+    if (state.data_storage.local_identity_from_self_record() || state.data_storage.name_awaits_game()) && !manual.unwrap_or(false) {
         return;
     }
     let trimmed = name.trim().to_string();
-    state.data_storage.set_local_character_name(Some(name));
+    if manual.unwrap_or(false) {
+        state.data_storage.set_typed_character_name(Some(name));
+    } else {
+        state.data_storage.set_local_character_name(Some(name));
+    }
     // If an actor ID was already bound, propagate the new character name
     // into nickname_storage immediately so the main meter window updates.
     // Not onto an id only read from party-scope records unless typed: nothing
@@ -1459,9 +1811,14 @@ fn set_language(app: tauri::AppHandle, state: tauri::State<'_, AppState>, langua
 }
 
 #[tauri::command]
-fn set_debug_logging(state: tauri::State<'_, AppState>, enabled: bool) {
+fn set_debug_logging(app: tauri::AppHandle, state: tauri::State<'_, AppState>, enabled: bool) {
     logging::logger::set_debug_enabled(enabled, &state.app_data_dir);
     state.settings.set("dpsMeter.debugLoggingEnabled", if enabled { "true" } else { "false" });
+    // The windows as they are now, so a log started to catch a window
+    // problem has their state from the start.
+    if enabled {
+        crate::window_diagnostics::log_snapshot(&app, "debug logging turned on");
+    }
 }
 
 /// Settings' "Run as administrator": on restarts the meter elevated (false
@@ -1475,6 +1832,29 @@ async fn set_run_as_admin(app: tauri::AppHandle, enabled: bool) -> Result<bool, 
         return Ok(true);
     }
     tokio::task::spawn_blocking(move || restart_as_admin(&app)).await.map_err(|e| e.to_string())?
+}
+
+/// Settings → Advanced → Crash diagnostics: whether Windows can keep crash
+/// dumps here (the switch is hidden where not), and whether it does.
+#[tauri::command]
+fn crash_dumps_status() -> serde_json::Value {
+    serde_json::json!({
+        "supported": platform::crash_dumps::supported(),
+        "on": platform::crash_dumps::enabled(),
+    })
+}
+
+/// Crash dumps on or off. Windows asks for administrator first: false when
+/// that prompt was refused. The page turns the logs on and off with it.
+#[tauri::command]
+async fn set_crash_dumps(on: bool) -> Result<bool, String> {
+    let done = tokio::task::spawn_blocking(move || platform::crash_dumps::set(on)).await.map_err(|e| e.to_string())?;
+    match &done {
+        Ok(true) => tracing::info!("Crash dumps turned {}", if on { "on" } else { "off" }),
+        Ok(false) => tracing::info!("Crash dumps not turned {}: the administrator prompt was refused", if on { "on" } else { "off" }),
+        Err(e) => tracing::warn!("Crash dumps not turned {}: {e}", if on { "on" } else { "off" }),
+    }
+    done
 }
 
 #[tauri::command]
@@ -1503,8 +1883,11 @@ fn dev_logs_preview(state: tauri::State<'_, AppState>) -> Vec<serde_json::Value>
 /// logging). Returns the report code the player passes on.
 #[tauri::command]
 async fn send_logs_to_dev(
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<share::dev_logs::SendResult, String> {
+    // The windows as they are while the player sends, in the log it sends.
+    crate::window_diagnostics::log_snapshot(&app, "Send Logs to Dev");
     share::dev_logs::send(&state.http, &state.app_data_dir).await
 }
 
@@ -1648,8 +2031,27 @@ fn is_overlay_locked(state: tauri::State<'_, AppState>) -> bool {
 #[tauri::command]
 fn set_lock_button_rect(app: tauri::AppHandle, state: tauri::State<'_, AppState>, x: f64, y: f64, width: f64, height: f64, scale: f64) {
     let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
-    *state.overlay_lock.button.lock() = Some((x, y, width, height, scale));
+    *state.overlay_lock.button.lock() = Some((vec![(x, y, width, height)], scale));
     // On Linux the button's input region moves with it.
+    if cfg!(target_os = "linux") {
+        let lock = state.overlay_lock.clone();
+        sync_click_through(&app, &lock, false);
+    }
+}
+
+/// What stays clickable while locked, all at once: with Settings' "Buttons
+/// stay clickable while locked", every button on the meter (the lock button
+/// among them); x, y, width, height each in CSS px.
+#[tauri::command]
+fn set_lock_button_rects(app: tauri::AppHandle, state: tauri::State<'_, AppState>, rects: Vec<[f64; 4]>, scale: f64) {
+    let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
+    let rects: Vec<(f64, f64, f64, f64)> = rects
+        .into_iter()
+        .filter(|r| r.iter().all(|v| v.is_finite()) && r[2] > 0.0 && r[3] > 0.0)
+        .take(64)
+        .map(|[x, y, w, h]| (x, y, w, h))
+        .collect();
+    *state.overlay_lock.button.lock() = (!rects.is_empty()).then_some((rects, scale));
     if cfg!(target_os = "linux") {
         let lock = state.overlay_lock.clone();
         sync_click_through(&app, &lock, false);
@@ -1845,6 +2247,34 @@ fn version_shaped(v: &str) -> bool {
 /// could carry a backslash path on Windows, audit L9), random so it can't be
 /// guessed beforehand, with the package's own extension, which the installer
 /// and package managers go by.
+/// Update packages downloaded by earlier runs: each gets a random name
+/// (`update_download_path`) and the installer leaves it behind, so every
+/// update left ~20 MB in the temp folder. At start, any older than a day go.
+#[cfg(feature = "online")]
+fn clean_old_update_downloads() {
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    let day = std::time::Duration::from_secs(24 * 60 * 60);
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if !name.starts_with("a2tools-update-") {
+            continue;
+        }
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > day);
+        if old && entry.file_type().is_ok_and(|t| t.is_file()) {
+            match std::fs::remove_file(entry.path()) {
+                Ok(()) => tracing::info!("Removed an old update download: {name}"),
+                Err(e) => tracing::debug!("Could not remove {name}: {e}"),
+            }
+        }
+    }
+}
+
 #[cfg(feature = "online")]
 fn update_download_path(url: &str) -> Result<std::path::PathBuf, String> {
     let ext = [".msi", ".pkg.tar.zst", ".deb", ".rpm"]
@@ -1881,55 +2311,85 @@ async fn download_and_install_update(app: &tauri::AppHandle, url: &str, expected
     let app_clone = app.clone();
     let url_owned = url.to_string();
 
-    let response = app
-        .state::<AppState>()
-        .http
-        .get(&url_owned)
-        .timeout(Duration::from_secs(600))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !response.status().is_success() {
-        return Err(format!("HTTP {}", response.status()));
-    }
     // At most MAX_PACKAGE (packages are under 24 MB), counted as it comes,
     // since a server may give no length; and a download that fails leaves no
     // partial file (talyaseen, #140).
     const MAX_PACKAGE: u64 = 256 * 1024 * 1024;
+    // A connection that drops partway is picked up where it stopped (a range
+    // request), this many times: on a poor line a 20 MB package rarely comes
+    // in one go (a player in Egypt, 2026-11-15).
+    const RESUMES: u32 = 4;
     let too_big = || format!("the update package is larger than {MAX_PACKAGE} bytes");
-    let total_size = response.content_length().unwrap_or(0);
-    if total_size > MAX_PACKAGE {
-        return Err(too_big());
-    }
     let msi_path = update_download_path(&url_owned)?;
+    let http = app.state::<AppState>().http.clone();
 
     let mut file = tokio::fs::File::create(&msi_path).await.map_err(|e| e.to_string())?;
     let mut downloaded: u64 = 0;
-    let mut stream = response.bytes_stream();
+    let mut total_size: u64 = 0;
     let mut last_pct: u64 = 0;
     let mut hasher = Sha256::new();
 
     let saved: Result<(), String> = async {
-        while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| e.to_string())?;
-            if downloaded + chunk.len() as u64 > MAX_PACKAGE {
-                return Err(too_big());
+        let mut resumes = 0;
+        loop {
+            // One go: from the start, or from `downloaded` on.
+            let attempt: Result<(), String> = async {
+                let mut request = http.get(&url_owned).timeout(Duration::from_secs(600));
+                if downloaded > 0 {
+                    request = request.header(reqwest::header::RANGE, format!("bytes={downloaded}-"));
+                }
+                let response = request.send().await.map_err(|e| e.to_string())?;
+                let status = response.status();
+                if downloaded > 0 && status == reqwest::StatusCode::OK {
+                    // The whole file again, not the rest: start over.
+                    use tokio::io::AsyncSeekExt;
+                    file.set_len(0).await.map_err(|e| e.to_string())?;
+                    file.seek(std::io::SeekFrom::Start(0)).await.map_err(|e| e.to_string())?;
+                    downloaded = 0;
+                    hasher = Sha256::new();
+                } else if !status.is_success() {
+                    return Err(format!("HTTP {status}"));
+                }
+                if total_size == 0 {
+                    total_size = downloaded + response.content_length().unwrap_or(0);
+                    if total_size > MAX_PACKAGE {
+                        return Err(too_big());
+                    }
+                }
+                let mut stream = response.bytes_stream();
+                while let Some(chunk) = stream.next().await {
+                    let chunk = chunk.map_err(|e| e.to_string())?;
+                    if downloaded + chunk.len() as u64 > MAX_PACKAGE {
+                        return Err(too_big());
+                    }
+                    hasher.update(&chunk);
+                    file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+                    downloaded += chunk.len() as u64;
+                    if total_size > 0 {
+                        let pct = (downloaded * 100 / total_size).min(100);
+                        if pct != last_pct {
+                            last_pct = pct;
+                            let _ = app_clone.emit("download-progress", pct);
+                            tracing::info!("Download: {}%", pct);
+                        }
+                    }
+                }
+                Ok(())
             }
-            hasher.update(&chunk);
-            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
-            downloaded += chunk.len() as u64;
-            if total_size > 0 {
-                let pct = (downloaded * 100 / total_size).min(100);
-                if pct != last_pct {
-                    last_pct = pct;
-                    let _ = app_clone.emit("download-progress", pct);
-                    tracing::info!("Download: {}%", pct);
+            .await;
+            match attempt {
+                Ok(()) => return file.flush().await.map_err(|e| e.to_string()),
+                Err(e) if e == too_big() || resumes >= RESUMES => return Err(e),
+                Err(e) => {
+                    resumes += 1;
+                    tracing::info!("Download: {e} at {downloaded} bytes; resuming ({resumes} of {RESUMES})");
+                    tokio::time::sleep(Duration::from_secs(2 * u64::from(resumes))).await;
                 }
             }
         }
-        file.flush().await.map_err(|e| e.to_string())
     }
     .await;
+    crate::cdn::note(saved.is_ok());
     drop(file);
     if let Err(e) = saved {
         let _ = tokio::fs::remove_file(&msi_path).await;
@@ -2043,32 +2503,38 @@ enum RosterFetch {
 /// deliberate: this is a cosmetic, and there is no version of "the CDN is
 /// down" that should produce a visible error, a retry storm, or a wrong answer.
 async fn fetch_supporter_roster(client: &reqwest::Client, etag: Option<&str>) -> RosterFetch {
-    let mut request = client.get(SUPPORTER_ROSTER_URL).timeout(Duration::from_secs(30));
-    if let Some(tag) = etag {
-        request = request.header(reqwest::header::IF_NONE_MATCH, tag);
-    }
-    let Ok(response) = request.send().await else {
-        return RosterFetch::Failed;
-    };
-    if response.status() == reqwest::StatusCode::NOT_MODIFIED {
-        return RosterFetch::Unchanged;
-    }
-    if !response.status().is_success() {
-        return RosterFetch::Failed;
-    }
-    let tag = response
-        .headers()
-        .get(reqwest::header::ETAG)
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_string);
-    // A roster for ten thousand supporters is about 80 KB; anything far past
-    // that is not one of ours.
-    let Ok(bytes) = crate::update_check::read_capped(response, 8 * 1024 * 1024).await else {
-        return RosterFetch::Failed;
-    };
-    match crate::supporters::Roster::parse(&bytes) {
-        Some(roster) => RosterFetch::Fresh(roster, tag),
-        None => RosterFetch::Failed,
+    // Tried again on a poor connection (`crate::cdn`); "not modified" is an
+    // answer, not a failure.
+    let fetched = crate::cdn::retry(|| async {
+        let mut request = client.get(SUPPORTER_ROSTER_URL).timeout(Duration::from_secs(30));
+        if let Some(tag) = etag {
+            request = request.header(reqwest::header::IF_NONE_MATCH, tag);
+        }
+        let response = request.send().await.map_err(|e| e.to_string())?;
+        if response.status() == reqwest::StatusCode::NOT_MODIFIED {
+            return Ok(None);
+        }
+        if !response.status().is_success() {
+            return Err(format!("HTTP {}", response.status()));
+        }
+        let tag = response
+            .headers()
+            .get(reqwest::header::ETAG)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        // A roster for ten thousand supporters is about 80 KB; anything far past
+        // that is not one of ours.
+        let bytes = crate::update_check::read_capped(response, 8 * 1024 * 1024).await?;
+        Ok(Some((bytes, tag)))
+    })
+    .await;
+    match fetched {
+        Err(_) => RosterFetch::Failed,
+        Ok(None) => RosterFetch::Unchanged,
+        Ok(Some((bytes, tag))) => match crate::supporters::Roster::parse(&bytes) {
+            Some(roster) => RosterFetch::Fresh(roster, tag),
+            None => RosterFetch::Failed,
+        },
     }
 }
 
@@ -2082,6 +2548,31 @@ async fn fetch_supporter_roster(client: &reqwest::Client, etag: Option<&str>) ->
 
 #[cfg(not(feature = "online"))]
 const NOT_IN_THIS_BUILD: &str = "not in this build: it was built without online features";
+
+#[cfg(not(feature = "online"))]
+#[tauri::command]
+async fn backup_status() -> Result<serde_json::Value, String> {
+    Err(NOT_IN_THIS_BUILD.into())
+}
+
+#[cfg(not(feature = "online"))]
+#[tauri::command]
+async fn backup_now() -> Result<usize, String> {
+    Err(NOT_IN_THIS_BUILD.into())
+}
+
+#[cfg(not(feature = "online"))]
+#[tauri::command]
+async fn backup_restore(id: String) -> Result<usize, String> {
+    let _ = id;
+    Err(NOT_IN_THIS_BUILD.into())
+}
+
+#[cfg(not(feature = "online"))]
+#[tauri::command]
+async fn backup_delete() -> Result<(), String> {
+    Err(NOT_IN_THIS_BUILD.into())
+}
 
 #[cfg(not(feature = "online"))]
 #[tauri::command]
@@ -2104,6 +2595,13 @@ fn account_status_cached() -> Option<Option<serde_json::Value>> {
 
 #[cfg(not(feature = "online"))]
 #[tauri::command]
+async fn account_party_names(enabled: Option<bool>) -> Result<Option<bool>, String> {
+    let _ = enabled;
+    Err(NOT_IN_THIS_BUILD.into())
+}
+
+#[cfg(not(feature = "online"))]
+#[tauri::command]
 fn discord_activity_available() -> bool {
     false
 }
@@ -2117,6 +2615,13 @@ async fn account_begin_link() -> Result<serde_json::Value, String> {
 #[cfg(not(feature = "online"))]
 #[tauri::command]
 fn account_sign_out() {}
+
+#[cfg(not(feature = "online"))]
+#[tauri::command]
+async fn send_feedback(message: String, contact: Option<String>) -> Result<serde_json::Value, String> {
+    let _ = (message, contact);
+    Err(NOT_IN_THIS_BUILD.into())
+}
 
 #[cfg(not(feature = "online"))]
 #[tauri::command]
@@ -2147,6 +2652,12 @@ async fn stream_overlay_configure(enabled: bool, port: u16) -> Result<serde_json
 #[tauri::command]
 async fn stream_overlay_new_key() -> Result<serde_json::Value, String> {
     Err(NOT_IN_THIS_BUILD.into())
+}
+
+#[cfg(not(feature = "online"))]
+#[tauri::command]
+fn stream_overlay_look(look: serde_json::Value) {
+    let _ = look;
 }
 
 #[cfg(not(feature = "online"))]
@@ -2190,6 +2701,8 @@ fn build_features() -> serde_json::Value {
     serde_json::json!({
         "online": cfg!(feature = "online"),
         "devSupporter": dev_supporter,
+        // Parse percentiles (crate::ranks): off in releases for now.
+        "parse": crate::ranks::enabled(),
         "meterAnchor": platform::window::meter_anchor_available(),
         "meterAnchorDefault": platform::meter_anchor::Anchor::platform_default().name(),
     })
@@ -2556,8 +3069,18 @@ fn keep_on_top_while_ours(app: &tauri::AppHandle, label: &str, focused: bool) {
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
             let Some(window) = handle.get_webview_window(&label) else { return };
-            if !window.is_focused().unwrap_or(false) && !platform::window::front_is_ours_or_game() {
+            if window.is_focused().unwrap_or(false) {
+                return;
+            }
+            if !platform::window::front_is_ours_or_game() {
                 let _ = window.set_always_on_top(false);
+            } else {
+                // The focus went to another of ours (Battle History opening a
+                // fight in Details, a click on the meter) or the game: on top
+                // still, and unpinned once another app takes the front. Asked
+                // only here, it never was: History floated over every app
+                // after a fight was opened from it (2026-12-08).
+                unpin_when_left(&handle, &label);
             }
         });
     });
@@ -2569,10 +3092,26 @@ fn keep_on_top_while_ours(app: &tauri::AppHandle, label: &str, focused: bool) {
 /// raised without it never does, so it floated over the app clicked next.
 /// Watched until another app takes the front (unpinned then), the window
 /// takes focus (its own handler from then), it closes, or 30 minutes pass.
+/// One watcher per window: each click on a player while Details was open
+/// started another, each living its 30 minutes behind a game in front.
 fn unpin_when_left(app: &tauri::AppHandle, label: &str) {
+    static WATCHED: std::sync::LazyLock<std::sync::Mutex<HashSet<String>>> =
+        std::sync::LazyLock::new(|| std::sync::Mutex::new(HashSet::new()));
+    /// The window's watch, ended however the watcher returns.
+    struct Watch(String);
+    impl Drop for Watch {
+        fn drop(&mut self) {
+            WATCHED.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.0);
+        }
+    }
+    if !WATCHED.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string()) {
+        return;
+    }
+    let watch = Watch(label.to_string());
     let app = app.clone();
     let label = label.to_string();
     std::thread::spawn(move || {
+        let _watch = watch;
         let mut ours = platform::window::front_is_ours_or_game();
         for _ in 0..(30 * 60 * 4) {
             std::thread::sleep(std::time::Duration::from_millis(250));
@@ -2743,7 +3282,8 @@ fn restore_window_geometry(app: &tauri::AppHandle, window: &tauri::WebviewWindow
     let Some(state) = app.try_state::<AppState>() else { return false };
     let get = |k: &str| state.settings.get(&format!("window.{}.{}", label, k))
         .and_then(|v| v.trim().parse::<i32>().ok());
-    let (Some(x), Some(y)) = (get("x"), get("y")) else { return false };
+    let own = get("x").zip(get("y"));
+    let Some((x, y)) = own_place_or_kwins(app, window.label(), own) else { return false };
     if x <= -10000 || y <= -10000 {
         return false;
     }
@@ -2936,15 +3476,24 @@ fn tool_window_ready(app: tauri::AppHandle, label: String) -> bool {
     let Some(window) = app.get_webview_window(&label) else { return false };
     let _ = window.show();
     let _ = window.set_focus();
-    // Resizable from the outer edge too (Linux), from the first time it shows.
+    resizable_from_edges(&window);
+    true
+}
+
+/// A tool window resizable from its outer edge too (Linux), from the first
+/// time it shows. The Details windows, live and each fight's, show through
+/// `details_window_ready` and were never hooked: a fight window kept its size
+/// pinned, the edge offered a resize KWin refused (Catson, 2026-12-06; the
+/// KDE VM, while Battle History resized).
+fn resizable_from_edges(window: &tauri::WebviewWindow) {
     static EDGES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let label = window.label().to_string();
     let mut hooked = EDGES.lock().unwrap_or_else(|p| p.into_inner());
     if !hooked.contains(&label) {
         hooked.push(label.clone());
         let min = if label == "settings" { (520.0, 420.0) } else if label == "history" { (480.0, 360.0) } else { (520.0, 360.0) };
-        platform::window::resizable_edges(&window, tauri::LogicalSize::new(min.0, min.1));
+        platform::window::resizable_edges(window, tauri::LogicalSize::new(min.0, min.1));
     }
-    true
 }
 
 /// Tell the Details window which screen it just landed on, so it can confirm
@@ -2991,6 +3540,9 @@ fn announce_details_placement(app: &tauri::AppHandle, monitor_index: usize) {
 fn details_window_ready(app: tauri::AppHandle, window: tauri::Window) {
     let _ = window.show();
     tracing::info!("{} window revealed (frontend ready)", window.label());
+    if let Some(webview) = app.get_webview_window(window.label()) {
+        resizable_from_edges(&webview);
+    }
     // Only the monitor-pinned singleton has a placement to confirm; a fight
     // window is placed by cascade and the History window by its own geometry.
     if window.label() == "details" {
@@ -3738,9 +4290,18 @@ pub(crate) fn restart_as_admin(app: &tauri::AppHandle) -> Result<bool, String> {
 }
 
 pub fn run() {
+    // Started as administrator only to turn crash dumps on or off: that, and
+    // nothing else (no window, no lock, no log).
+    if let Some(code) = platform::crash_dumps::elevated_request() {
+        std::process::exit(code);
+    }
     // Before anything starts a thread: it may set environment variables.
     let process_note = platform::process::prepare();
     logging::logger::init_logging();
+    logging::logger::log_panics();
+    if platform::crash_dumps::complete_at_start() {
+        tracing::info!("Crash diagnostics: page heap added beside the dumps; it counts from the next start");
+    }
     if let Some(note) = process_note {
         tracing::info!("{note}");
     }
@@ -3754,6 +4315,13 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        // Every window but the meter itself asks its browser to keep its
+        // memory low: they draw a widget, a pin or the plugins' pages.
+        .on_page_load(|webview, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Finished && webview.label() != "main" {
+                platform::window::lean_memory(webview);
+            }
+        })
         .append_invoke_initialization_script(format!(
             "window.__A2_WINDOW_STARTUP__ = {{loadsHidden:{},reusesSettings:{}}};",
             platform::window_startup::loads_hidden(),
@@ -3777,9 +4345,14 @@ pub fn run() {
             })
             .build())
         .plugin(tauri_plugin_process::init())
-        // Plugin files, each plugin's own origin (crate::plugins::serve).
-        .register_uri_scheme_protocol(crate::plugins::SCHEME, |ctx, request| {
-            crate::plugins::serve(ctx.app_handle(), request.uri().path())
+        // Plugin files, each plugin's own origin (crate::plugins::serve), read
+        // off the main thread: served on it, every plugin's files at start
+        // queued one by one behind the windows being made, ~200 ms each
+        // however small (measured 2026-12-08), and held the UI meanwhile.
+        .register_asynchronous_uri_scheme_protocol(crate::plugins::SCHEME, |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            let path = request.uri().path().to_string();
+            tauri::async_runtime::spawn_blocking(move || responder.respond(crate::plugins::serve(&app, &path)));
         })
         // Closing the meter quits, even with Details, History or a kept
         // Settings window still open.
@@ -3823,11 +4396,29 @@ pub fn run() {
             {
                 crate::a2d_panes::note_geometry(window);
             }
+            // The layout editor: a piece let go snaps into place.
+            if let tauri::WindowEvent::Moved(_) = event {
+                crate::layout::note_moved(window.app_handle(), window.label());
+            }
+            // The layout bar closed some other way (Alt+F4): editing ends,
+            // the new places kept.
+            if let tauri::WindowEvent::Destroyed = event
+                && window.label() == crate::layout::BAR_LABEL
+            {
+                tracing::debug!("Layout: its bar closed");
+                crate::layout::stop(window.app_handle(), true);
+            }
             // The flight power pin opens where it was left.
             if let tauri::WindowEvent::Moved(at) = event
                 && window.label() == crate::fp_pin::LABEL
             {
                 crate::fp_pin::note_moved(window.app_handle(), *at);
+            }
+            // So do Damage Numbers.
+            if let tauri::WindowEvent::Moved(at) = event
+                && window.label() == crate::damage_numbers::LABEL
+            {
+                crate::damage_numbers::note_moved(window.app_handle(), *at);
             }
             // Plugin widgets (#77) open where they were left, and close with
             // their plugin's window.
@@ -3860,11 +4451,12 @@ pub fn run() {
                     crate::plugins::fps::forget_plugin(id);
                 }
                 // The meter hidden and its last plugin window closed: nothing
-                // would be left on screen, so the meter comes back.
+                // would be left on screen, so the meter comes back. Not with
+                // the tray icon there: it shows the meter (way_back_without).
                 let app = window.app_handle();
                 let label = window.label().to_string();
                 let others = app.webview_windows().into_keys().any(|l| l != label && crate::plugins::is_plugin_window(&l));
-                if !others && !meter_wanted(app) {
+                if !others && !meter_wanted(app) && !crate::tray::present(app) {
                     set_meter_wanted(app, true);
                 }
             }
@@ -3876,6 +4468,8 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            // Native message boxes open over Settings or the meter (Windows).
+            platform::dialog::set_app(app.handle());
             if let Some(main) = app.get_webview_window("main") {
                 platform::window::joined(&main, platform::ProcessGroup::Meter);
             }
@@ -3883,6 +4477,10 @@ pub fn run() {
             let app_data_dir = app.path().app_data_dir()
                 .unwrap_or_else(|_| std::path::PathBuf::from("."));
             let _ = std::fs::create_dir_all(&app_data_dir);
+            // A restore downloaded from the supporter backup goes into place
+            // before anything below reads the files.
+            #[cfg(feature = "online")]
+            crate::backup::apply_pending(&app_data_dir);
             // Aion2DpsMeter : familiers gardés de la dernière fois (radar).
             crate::a2d_radar::init(&app_data_dir);
             crate::a2d_capture::init(&app_data_dir);
@@ -3934,6 +4532,11 @@ pub fn run() {
                 });
             }
 
+            // The translations ship built into the app, not beside it
+            // (crate::data_files): read them from its pages.
+            let resolver = app.asset_resolver();
+            crate::data_files::set_embedded(move |path| resolver.get(path.to_string()).map(|asset| asset.bytes().to_vec()));
+
             // Load resources — try multiple paths (dev vs production)
             let skill_lookup = SkillLookup::new();
             let npc_lookup = NpcLookup::new();
@@ -3952,7 +4555,9 @@ pub fn run() {
             // Find the data directory
             let mut found_data_dir: Option<std::path::PathBuf> = None;
             for data_dir in &candidate_dirs {
-                if data_dir.exists() && data_dir.join("i18n").join("skills").exists() {
+                // A data file every data folder has: the translations may be
+                // built into the app instead (crate::data_files).
+                if data_dir.join("dot_skill_ids.json").exists() {
                     found_data_dir = Some(data_dir.clone());
                     break;
                 }
@@ -3996,6 +4601,22 @@ pub fn run() {
                     })
                     .ok();
             }
+            // Each character's stats and Genus, kept across restarts and
+            // logins (see character_sheets): Genus comes only when its window
+            // opens, so a fight and a plugin get it from here.
+            {
+                let path = crate::character_sheets::path_in(&app_data_dir);
+                crate::character_sheets::load(&path);
+                let storage = data_storage.clone();
+                std::thread::Builder::new()
+                    .name("character-sheets".into())
+                    .spawn(move || loop {
+                        std::thread::sleep(Duration::from_secs(5));
+                        crate::character_sheets::refresh(&storage, crate::clock::now_ms());
+                        crate::character_sheets::save(&path);
+                    })
+                    .ok();
+            }
             if let Some(ref data_dir) = found_data_dir
                 && let Ok(text) = std::fs::read_to_string(data_dir.join("abnormals.json"))
             {
@@ -4035,14 +4656,39 @@ pub fn run() {
             if let Some(ms) = settings.get(TRAIN_TIME_LIMIT_KEY).and_then(|v| v.trim().parse::<i64>().ok()) {
                 data_storage.set_train_limit_ms(ms);
             }
+            if let Some(ms) = settings.get(TRAIN_AUTO_RESET_KEY).and_then(|v| v.trim().parse::<i64>().ok()) {
+                data_storage.set_train_auto_reset_ms(ms);
+            }
 
-            // Load logging settings from saved state
-            if settings.get("dpsMeter.debugLoggingEnabled").as_deref() == Some("true") {
+            // Load logging settings from saved state. A2TOOLS_DEBUG_LOG=1 turns
+            // debug logging on from the start without Settings, for a meter
+            // that takes no clicks (it can't be ticked there then), and
+            // writes the window snapshot every two minutes as well, so the
+            // log has the windows as they were when it went wrong.
+            let debug_by_env = crate::window_diagnostics::debug_log_requested();
+            if debug_by_env || settings.get("dpsMeter.debugLoggingEnabled").as_deref() == Some("true") {
                 logging::logger::set_debug_enabled(true, &app_data_dir);
+                // The windows once they are up and placed.
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                    crate::window_diagnostics::log_snapshot(&handle, "5 s after start");
+                    while debug_by_env {
+                        tokio::time::sleep(std::time::Duration::from_secs(120)).await;
+                        crate::window_diagnostics::log_snapshot(&handle, "every 2 min (A2TOOLS_DEBUG_LOG=1)");
+                    }
+                });
             }
             if settings.get("dpsMeter.saveRawPackets").as_deref() == Some("true") {
                 logging::logger::set_packet_log_enabled(true, &app_data_dir);
             }
+            // Says which part of the meter stopped, should one (#205): off
+            // unless turned on in Advanced (on in test builds).
+            if logging::watchdog::wanted(settings.get(logging::watchdog::SETTING).as_deref()) {
+                logging::watchdog::start(app.handle().clone(), app_data_dir.clone());
+            }
+            // The game on another PC, its traffic mirrored here (#84).
+            crate::capture::pcap_capturer::set_mirrored(settings.get("dpsMeter.mirroredCapture").as_deref() == Some("true"));
             // A capture device the player picked by hand (Settings, Auto-detect
             // off) is kept across restarts: it was held in memory only, so a
             // VPN adapter chosen over auto-detection was lost (#39).
@@ -4083,6 +4729,36 @@ pub fn run() {
             let capture_suspended = state.capture_suspended.clone();
 
             app.manage(state);
+            // Damage Numbers, when on, from the start.
+            crate::damage_numbers::sync(&app.handle().clone());
+            // Update packages earlier runs left in the temp folder.
+            #[cfg(feature = "online")]
+            std::thread::spawn(clean_old_update_downloads);
+            // Supporters' backup, if one is due, a minute after start.
+            #[cfg(feature = "online")]
+            {
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(Duration::from_secs(60)).await;
+                    crate::backup::maybe_auto(&handle);
+                });
+            }
+            // Game menus (the cursor while the game is in front): the
+            // overlays hide while one is open, when Settings says so.
+            // Shown and hidden on the UI thread: from the polling thread each
+            // ShowWindow reached tao as a message sent across threads, run
+            // wherever the UI thread next waited, inside tao's own work too
+            // (a player's meter quit silently on a menu hide, WCXMXN, and
+            // tao's event queue was found overwritten, 2026-12-04).
+            let menus_app = app.handle().clone();
+            let plugins_app = app.handle().clone();
+            crate::game_menus::start(
+                move |_| {
+                    let on_ui = menus_app.clone();
+                    let _ = menus_app.run_on_main_thread(move || crate::game_menus::apply(&on_ui));
+                },
+                move |open| crate::plugins::tell_game_menu(&plugins_app, open),
+            );
 
             // On KDE, a KWin rule keeps the meter above a borderless game
             // (see platform::kwin_rules). Checked at every start and put back
@@ -4113,12 +4789,16 @@ pub fn run() {
                     // taking the focus (a CachyOS player, 2026-10-19). The
                     // overlay takes no focus, so a click on it leaves the game
                     // focused (#71); nor do plugins' icons. Plugin windows
-                    // stay above the game, so their alerts are seen.
-                    let rules: [(&str, fn(bool) -> Result<bool, String>); 4] = [
+                    // stay above the game, so their alerts are seen; so do
+                    // Floating Numbers and the FP pin. One shown for an alert
+                    // takes no focus as it appears.
+                    let rules: [(&str, fn(bool) -> Result<bool, String>); 6] = [
                         ("above", platform::window_rules::keep_above_fullscreen),
                         ("no-focus", platform::window_rules::click_without_focus),
                         ("icons", platform::window_rules::icons_without_focus),
                         ("plugin windows", platform::window_rules::plugin_windows_above),
+                        ("pieces", platform::window_rules::pieces_above),
+                        ("quiet", platform::window_rules::plugin_windows_quiet),
                     ];
                     for (name, ensure) in rules {
                         if let Err(e) = ensure(false) {
@@ -4140,6 +4820,10 @@ pub fn run() {
             crate::boss_report::spawn(app.handle().clone());
             #[cfg(feature = "online")]
             crate::supply_report::spawn(app.handle().clone());
+            #[cfg(feature = "online")]
+            crate::gather_report::spawn(app.handle().clone());
+            #[cfg(feature = "online")]
+            crate::power_report::spawn(app.handle().clone());
             #[cfg(feature = "online")]
             crate::ranking_report::spawn(app.handle().clone());
             #[cfg(feature = "online")]
@@ -4177,12 +4861,12 @@ pub fn run() {
             // Restore saved window position and ensure always-on-top
             if let Some(window) = app.get_webview_window("main") {
                 let state_ref = app.state::<AppState>();
-                if let (Some(x), Some(y)) = (state_ref.settings.get("window.x"), state_ref.settings.get("window.y")) {
-                    if let (Ok(x), Ok(y)) = (x.parse::<i32>(), y.parse::<i32>()) {
-                        // Don't restore minimized positions (Windows uses -32000,-32000)
-                        if x > -10000 && y > -10000 {
-                            let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
-                        }
+                let own = state_ref.settings.get("window.x").zip(state_ref.settings.get("window.y"))
+                    .and_then(|(x, y)| Some((x.parse::<i32>().ok()?, y.parse::<i32>().ok()?)));
+                if let Some((x, y)) = own_place_or_kwins(app.handle(), "main", own) {
+                    // Don't restore minimized positions (Windows uses -32000,-32000)
+                    if x > -10000 && y > -10000 {
+                        let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
                     }
                 }
                 let _ = window.set_always_on_top(true);
@@ -4216,7 +4900,19 @@ pub fn run() {
             let (tx, rx) = mpsc::channel::<CapturedPayload>(4096);
 
             let capturer = PcapCapturer::new(tx, port_detector.clone());
-            if npcap_available {
+            // A development replay (crate::dev_replay) instead of the game.
+            #[cfg(debug_assertions)]
+            let replaying = crate::dev_replay::start_from_env(
+                data_storage.clone(),
+                skill_lookup.clone(),
+                npc_lookup.clone(),
+                dot_ids.clone(),
+            );
+            #[cfg(not(debug_assertions))]
+            let replaying = false;
+            if replaying {
+                tracing::info!("Development replay: live capture not started");
+            } else if npcap_available {
                 capturer.start();
             } else {
                 // Offer to install it, and start capturing once it is in.
@@ -4242,14 +4938,31 @@ pub fn run() {
             // Plugins: the installed ones, and developer-mode folders (crate::plugins).
             let plugin_host = std::sync::Arc::new(crate::plugins::PluginHost::default());
             app.manage(std::sync::Arc::clone(&plugin_host));
-            plugin_host.reload(app.handle());
-            crate::plugins::restore_windows(app.handle());
-            #[cfg(feature = "online")]
-            crate::plugins::find_updates_at_start(app.handle());
+            // Off the main thread: loading checks every installed plugin's
+            // files against its signed catalog (some 20 MB hashed): 88 ms in
+            // a release build, but 7-11 s in a dev build, and the main thread
+            // held that long froze the meter's window (Windows put up its
+            // stand-in with a title bar and buttons until it answered,
+            // 2026-12). Reloads after an install already run off it. Only the
+            // windows are opened back on the main thread.
+            {
+                let host = std::sync::Arc::clone(&plugin_host);
+                let handle = app.handle().clone();
+                let _ = std::thread::Builder::new().name("plugins-start".into()).spawn(move || {
+                    let started = std::time::Instant::now();
+                    host.reload(&handle);
+                    tracing::info!("Plugins: checked and loaded in {} ms", started.elapsed().as_millis());
+                    let h = handle.clone();
+                    let _ = handle.run_on_main_thread(move || crate::plugins::restore_windows(&h));
+                    #[cfg(feature = "online")]
+                    crate::plugins::find_updates_at_start(&handle);
+                });
+            }
 
             app.manage(Hotkeys {
                 manager: platform::hotkeys::HotkeyManager::new(),
                 status: Arc::new(Mutex::new(HashMap::new())),
+                plugin_keys: Mutex::new(Vec::new()),
             });
             apply_global_hotkeys(app.handle());
             crate::tray::spawn(app.handle());
@@ -4353,6 +5066,14 @@ pub fn run() {
                     tick_count += 1;
 
                     if let Some(state) = handle.try_state::<AppState>() {
+                        // Downloads from cdn.a2tools.app failing even after
+                        // their tries (crate::cdn): once a run, the meter shows
+                        // what usually fixes it.
+                        #[cfg(feature = "online")]
+                        if crate::cdn::hint_due() {
+                            tracing::info!("CDN: downloads keep failing; showing the connection hint");
+                            let _ = handle.emit("cdn-unreachable", ());
+                        }
                         // The ping changes about every 10 s; sent when it does,
                         // and every 2 s for a window opened since.
                         if let Some(ping) = state.ping_tracker.current_ping_ms() {
@@ -4450,6 +5171,7 @@ pub fn run() {
                                 if want {
                                     platform::window::minimize_off_top(window);
                                 } else if wanted
+                                    && !crate::game_menus::hiding(&handle)
                                     && !(on("dpsMeter.autoHideMeter")
                                         && !platform::window_detector::is_aion2_foreground()
                                         && !window.is_focused().unwrap_or(false)
@@ -4475,6 +5197,8 @@ pub fn run() {
                         let meter_auto_hide = tick_count > 20
                             && state.settings.get("dpsMeter.autoHideMeter")
                                 .unwrap_or_default() == "true";
+                        let pending = std::mem::take(&mut *newly_focus_hidden_widgets().lock().unwrap_or_else(|p| p.into_inner()));
+                        hidden_with_meter.extend(pending);
                         // Plugins set to hide go too, with or without the meter.
                         let others_auto_hide = meter_auto_hide
                             || (tick_count > 20 && crate::plugins::any_hide_unfocused(&handle));
@@ -4500,7 +5224,7 @@ pub fn run() {
                                     // restored by Windows itself, it can be visible but
                                     // below the game: raised again then too (talyaseen,
                                     // #148). Not after a quick switch that never hid it.
-                                    if hidden || hide_delay >= 3 {
+                                    if (hidden || hide_delay >= 3) && !crate::game_menus::hiding(&handle) {
                                         show_meter_again(&handle, &window);
                                     }
                                     hide_delay = 0;
@@ -4532,8 +5256,11 @@ pub fn run() {
                                 others_delay += 1;
                                 hide_with_meter(&handle, meter_auto_hide && others_delay >= 3, &mut hidden_with_meter);
                             }
-                        } else if !hidden_with_meter.is_empty() {
-                            // Auto-hide turned off meanwhile: back.
+                        } else if !hidden_with_meter.is_empty()
+                            && (tick_count > 20 || platform::window::front_is_ours_or_game() || !crate::plugins::any_hide_unfocused(&handle))
+                        {
+                            // Auto-hide turned off, or a widget can show before
+                            // the startup grace period finishes.
                             show_with_meter(&handle, &mut hidden_with_meter);
                         }
 
@@ -4639,6 +5366,7 @@ pub fn run() {
                         // connection came back catches up on its own.
                         #[cfg(feature = "online")]
                         if share::auto_uploads(&state.settings) {
+                            upload_waiting_fights(&handle, &state);
                             let now = crate::clock::now_ms();
                             for id in share::auto_upload_retries_due(&state.app_data_dir, now) {
                                 if let Ok(record) = state.fight_history.load_fight(&id) {
@@ -4651,6 +5379,20 @@ pub fn run() {
                     }
                 }
             });
+
+            // Each server's Abyss and Spacetime Rift opponents (a2tools.app).
+            #[cfg(feature = "online")]
+            crate::pairings::spawn(app.state::<AppState>().http.clone());
+
+            // The parse pools (crate::ranks): the copy on disk at once, then
+            // the CDN's at start and every 6 hours.
+            crate::ranks::load_cached(&app.state::<AppState>().app_data_dir);
+            #[cfg(feature = "online")]
+            crate::ranks::spawn(app.state::<AppState>().http.clone(), app.state::<AppState>().app_data_dir.clone());
+
+            // The PC's clock being changed under the meter: the offset to
+            // real time (crate::server_clock) follows at once.
+            crate::server_clock::spawn(app.handle().clone());
 
             // Supporter roster: fetched, never queried. See `crate::supporters`
             // — asking the server "is this player a supporter?" would hand it a
@@ -4742,6 +5484,7 @@ pub fn run() {
             crate::plugins::plugin_add_folder,
             crate::plugins::plugin_remove_folder,
             crate::plugins::plugin_check_updates,
+            crate::plugins::plugin_refresh,
             crate::plugins::plugin_pending_updates,
             crate::plugins::plugin_offer_updates,
             crate::plugins::plugin_catalog,
@@ -4754,11 +5497,15 @@ pub fn run() {
             crate::plugins::plugin_open,
             crate::plugins::plugin_set_enabled,
             crate::plugins::plugin_set_hide,
+            crate::plugins::hotkeys::plugin_hotkeys,
+            crate::plugins::hotkeys::plugin_hotkey_set,
+            crate::plugins::hotkeys::plugin_hotkeys_reset,
             crate::plugins::plugin_hello,
             open_settings_at,
             take_settings_section,
             crate::plugins::dock::dock_hello,
             crate::plugins::dock::dock_close,
+            crate::plugins::dock::dock_toggle,
             crate::plugins::dock::dock_fold,
             crate::plugins::dock::plugin_set_docked,
             crate::plugins::set_plugin_theme,
@@ -4777,9 +5524,25 @@ pub fn run() {
             crate::a2d_hub::a2d_hub_open,
             crate::a2d_hub::a2d_black_market,
             crate::a2d_hub::a2d_hub_where,
+            crate::fp_pin::fp_pin_shown,
+            crate::damage_numbers::damage_numbers_drag,
+            crate::damage_numbers::damage_numbers_fit,
+            crate::damage_numbers::damage_numbers_class,
+            crate::damage_numbers::damage_numbers_preview,
+            crate::layout::layout_edit_start,
+            crate::game_menus::game_menus_alt_readable,
+            crate::layout::layout_edit_stop,
+            crate::layout::layout_options,
+            crate::layout::layout_set_options,
+            crate::layout::layout_bar_drag,
+            crate::layout::layout_all_locked,
+            crate::layout::layout_lock_all,
+            crate::plugins::widgets::layout_toggle_widget_lock,
             crate::plugins::boss_live::plugin_boss_follow,
             crate::plugins::fps::plugin_fps_watch,
             set_run_as_admin,
+            crash_dumps_status,
+            set_crash_dumps,
             crate::plugins::fps::plugin_fps_admin,
             crate::plugins::plugin_screenshot,
             crate::plugins::widgets::plugin_widget_area,
@@ -4809,8 +5572,11 @@ pub fn run() {
             crate::chevrerie::a2d_site,
             crate::chevrerie::a2d_fight_names,
             crate::chevrerie::a2d_farm_upload,
+            crate::plugins::plugin_character_sheets,
             crate::plugins::plugin_abyss_siege,
             crate::plugins::plugin_storage_set,
+            crate::plugins::plugin_log,
+            crate::plugins::plugin_alive,
             get_dps_snapshot,
             get_skill_details,
             get_details_context,
@@ -4826,12 +5592,19 @@ pub fn run() {
             share_status,
             account_status,
             account_status_cached,
+            account_party_names,
+            backup_status,
+            backup_now,
+            backup_restore,
+            backup_delete,
             discord_activity_available,
             stream_overlay_status,
             stream_overlay_configure,
             stream_overlay_new_key,
+            stream_overlay_look,
             account_begin_link,
             account_sign_out,
+            send_feedback,
             guest_status,
             guest_claim_code,
             get_settings,
@@ -4863,6 +5636,7 @@ pub fn run() {
             set_overlay_card_open,
             is_overlay_locked,
             set_lock_button_rect,
+            set_lock_button_rects,
             is_capture_suspended,
             resize_window,
             main_window_ready,
