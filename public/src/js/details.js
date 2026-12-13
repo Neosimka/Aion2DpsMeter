@@ -1508,8 +1508,89 @@ const createDetailsUI = ({
         .replace("{n}", String(hidden));
     }
   };
+  // Aion2DpsMeter : le Pugiliste (Brawler) en forme normale et en Rampage, sa
+  // forme berserk. Ses compétences de Rampage ont leurs propres codes
+  // (window.A2D_RAMPAGE, tools/fighter-forms.py) : on sépare leurs dégâts.
+  // Les dégâts seulement pour l'instant : le temps passé en Rampage viendra de
+  // son buff (1913xxx) une fois vu sur de vrais combats, après le 16/12.
+  let formsEl = null;
+  const showFighterForms = (skills) => {
+    const rampage = window.A2D_RAMPAGE;
+    let normal = 0, rage = 0, rageHits = 0;
+    if (detailsMode !== "heal" && rampage instanceof Set) {
+      for (const s of skills) {
+        if (!s) continue;
+        const code = Number(s.code);
+        if (!(code >= 19_000_000 && code < 20_000_000)) continue;
+        const dmg = Number(s.dmg) || 0;
+        if (rampage.has(code)) { rage += dmg; rageHits += Number(s.time) || 0; } else normal += dmg;
+      }
+    }
+    const total = normal + rage;
+    if (!formsEl && rage > 0 && skillsListEl?.parentElement) {
+      formsEl = document.createElement("div");
+      formsEl.className = "a2dForms";
+      skillsListEl.before(formsEl);
+    }
+    if (!formsEl) return;
+    formsEl.hidden = !(rage > 0 && total > 0);
+    if (formsEl.hidden) return;
+    const pctRage = Math.round((rage / total) * 100);
+    const fmt = (v) => (typeof formatNum === "function" ? formatNum(v) : Math.round(v).toLocaleString("fr-FR"));
+    formsEl.innerHTML =
+      `<span class="a2dFormsLbl">Pugiliste</span>` +
+      `<span class="a2dFormsBar" role="img" aria-label="Forme normale ${100 - pctRage} %, Rampage ${pctRage} %">` +
+      `<i class="isNormal" style="width:${100 - pctRage}%"></i><i class="isRage" style="width:${pctRage}%"></i></span>` +
+      `<span class="a2dFormsTxt">Forme normale <b>${100 - pctRage} %</b> · Rampage <b>${pctRage} %</b></span>`;
+    formsEl.title = `Dégâts en forme normale : ${fmt(normal)}\nDégâts en Rampage : ${fmt(rage)} (${rageHits} coups)`;
+  };
+
+  // Aion2DpsMeter : les compétences de joueur que le meter ne sait pas nommer
+  // (nouvelle classe, nouveau patch). Gardées dans ce navigateur pour les
+  // relever après la maintenance : A2dUnknownSkills.list() ou .copy() dans la
+  // console des Détails. Codes de joueur seulement (8 chiffres, 10–19 millions).
+  const UNKNOWN_KEY = "a2d.unknownSkills";
+  const noteUnknownSkills = (skills) => {
+    if (!i18n?.getSkillName) return;
+    let seen;
+    try { seen = JSON.parse(localStorage.getItem(UNKNOWN_KEY) || "{}") || {}; } catch { seen = {}; }
+    let changed = false;
+    for (const s of skills) {
+      const code = Number(s?.code);
+      if (!(code >= 10_000_000 && code < 20_000_000)) continue;
+      if (i18n.getSkillName(code, "")) continue;
+      // Le panneau se redessine plusieurs fois par combat : on garde le plus
+      // grand nombre de coups vu dans un combat, sans additionner.
+      const hits = Number(s.time) || 0;
+      const e = seen[code];
+      if (!e) {
+        seen[code] = { first: new Date().toISOString().slice(0, 10), hits, job: s.job || "", raw: s.name || "" };
+        changed = true;
+      } else if (hits > e.hits) {
+        e.hits = hits;
+        changed = true;
+      }
+    }
+    if (changed) try { localStorage.setItem(UNKNOWN_KEY, JSON.stringify(seen)); } catch {}
+  };
+  window.A2dUnknownSkills = {
+    list() { try { return JSON.parse(localStorage.getItem(UNKNOWN_KEY) || "{}"); } catch { return {}; } },
+    copy() {
+      const text = Object.entries(this.list()).map(([code, e]) => `${code}\t${e.job}\t${e.hits}\t${e.first}\t${e.raw}`).join("\n");
+      navigator.clipboard?.writeText(`code\tclasse\tcoups\tvu le\tnom brut\n${text}`).catch(() => {});
+      return text.split("\n").filter(Boolean).length;
+    },
+    clear() { try { localStorage.removeItem(UNKNOWN_KEY); } catch {} },
+  };
+
   const renderSkills = (details, { compact = false, limit = 0 } = {}) => {
     if (sectionsHeld) return;
+    if (detailsMode !== "heal" && Array.isArray(details?.skills)) {
+      showFighterForms(details.skills);
+      noteUnknownSkills(details.skills);
+    } else {
+      showFighterForms([]);
+    }
     const skills =
       detailsMode === "heal"
         ? (Array.isArray(details?.healSkills) ? details.healSkills : [])

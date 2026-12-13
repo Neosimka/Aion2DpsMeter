@@ -269,6 +269,29 @@ const createI18n = ({
     listeners.forEach((listener) => listener(currentLanguage));
   };
 
+  // Aion2DpsMeter : les compétences que le jeu n'a pas encore traduites valent
+  // « ??? » dans sa table (824 du Pugiliste en français, avant la Saison 2
+  // Global). On les remplace par leur nom anglais plutôt que d'afficher « ??? ».
+  // Seules ces entrées sont gardées : le dictionnaire anglais n'est pas conservé.
+  const UNTRANSLATED = "???";
+  const patchUntranslatedSkills = async (lang, request) => {
+    if (lang === "en") return;
+    const missing = Object.keys(skillStrings).filter((code) => String(skillStrings[code]).trim() === UNTRANSLATED);
+    if (!missing.length) return;
+    let en = {};
+    try { en = await loadJson("./i18n/skills/en.json"); } catch { return; }
+    if (request !== languageRequest || loadedLanguage !== lang) return;
+    let patched = 0;
+    for (const code of missing) {
+      const name = en[code];
+      if (typeof name === "string" && name.trim() && name.trim() !== UNTRANSLATED) {
+        skillStrings[code] = name;
+        patched += 1;
+      }
+    }
+    if (patched) applyLanguage();
+  };
+
   // getLanguage() reports the requested language at once; the latest request
   // wins when an older dictionary load finishes after it.
   const setLanguage = async (lang, { persist = true } = {}) => {
@@ -310,6 +333,7 @@ const createI18n = ({
       multiTierDungeons = null;
       dungeonStrings = dungeons || {};
       applyLanguage();
+      if (!uiOnly) patchUntranslatedSkills(next, request);
     }, (error) => {
       if (request === languageRequest) pendingLoad = null;
       throw error;

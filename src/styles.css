@@ -12107,3 +12107,44 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
   top: 1.5px;
   line-height: 1;
 }
+
+/* Aion2DpsMeter : Pugiliste, part des dégâts en forme normale et en Rampage (details.js). */
+.detailsPanel .a2dForms {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: 0.82em;
+  color: var(--hud-sub);
+}
+.detailsPanel .a2dForms[hidden] {
+  display: none;
+}
+.detailsPanel .a2dFormsLbl {
+  font-weight: 600;
+  color: #e85d5d;
+}
+.detailsPanel .a2dFormsBar {
+  flex: 0 0 120px;
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+.detailsPanel .a2dFormsBar .isNormal {
+  background: rgba(232, 93, 93, 0.45);
+}
+.detailsPanel .a2dFormsBar .isRage {
+  background: #e85d5d;
+}
+.detailsPanel .a2dFormsTxt b {
+  color: var(--hud-num);
+  font-weight: 600;
+}
+
+/* Aion2DpsMeter : « Nouveau record ! » sous la barre de PV (a2dRecord.js). */
+.a2dRecord .a2dRecNew b { color: #ffe08a; }
+.a2dRecord .a2dRecNew { animation: a2dRecGlow 1.6s ease-in-out 3; }
+@keyframes a2dRecGlow { 50% { text-shadow: 0 0 8px rgba(255, 214, 110, 0.9); } }
+@media (prefers-reduced-motion: reduce) { .a2dRecord .a2dRecNew { animation: none; } }
