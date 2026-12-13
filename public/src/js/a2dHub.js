@@ -732,7 +732,8 @@
     mine.sort((a, b) => last(b) - last(a));
     const fresh = mine.filter((e) => now - last(e) < REC_NEW_MS).length;
     const rows = mine.slice(0, 40).map((e) => {
-      const dn = dungeonNames?.[String(e.dungeonId)];
+      // La Forge abyssale (raid Ludra, 600081–600083) n'a pas de nom dans les données du jeu.
+      const dn = dungeonNames?.[String(e.dungeonId)] || ({ 600081: { name: "Forge abyssale" }, 600082: { name: "Forge abyssale" }, 600083: { name: "Forge abyssale", difficulty: "hard" } })[e.dungeonId];
       const where = [dn?.name, DIFF_FR[dn?.difficulty] || "", e.dungeonTier ? `niveau ${e.dungeonTier}` : ""].filter(Boolean).join(" · ");
       const isNew = now - last(e) < REC_NEW_MS;
       const fightId = e.myDps?.fightId || e.fastest?.fightId || "";
