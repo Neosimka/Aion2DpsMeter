@@ -12158,7 +12158,7 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .detailsPanel .a2dTakenRow {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px 72px 56px 72px 48px;
+  grid-template-columns: minmax(110px, 1fr) 44px 64px 52px 64px 42px;
   gap: 8px;
   align-items: center;
   padding: 5px 8px;
@@ -12216,3 +12216,121 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .a2dPvpAsHead { margin-top: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.55); }
 .a2dPvpAs { display: flex; justify-content: space-between; gap: 8px; padding: 1px 5px; }
 .a2dPvpAs small { color: rgba(255,255,255,.5); }
+
+
+/* ===== Aion2DpsMeter : Détails, refonte (thèmes a2d-*) =====
+   Plus d'habillage : panneau doré, joueurs à la couleur de leur classe avec leur
+   rang, statistiques en tuiles, tableau des compétences alterné, titres en
+   capitales à empattement. Les thèmes d'A2Tools ne changent pas. */
+:root[data-theme^="a2d-"] .detailsPanel {
+  --a2d-gold: #e6c578;
+  --a2d-gold-soft: rgba(214, 178, 98, 0.28);
+  --a2d-serif: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  background:
+    radial-gradient(110% 70% at 0% 0%, rgba(214, 178, 98, 0.11), transparent 55%),
+    radial-gradient(90% 70% at 100% 100%, rgba(140, 110, 220, 0.08), transparent 60%),
+    linear-gradient(180deg, rgba(26, 22, 17, 0.97), rgba(13, 11, 9, 0.97));
+  border: 1px solid rgba(214, 178, 98, 0.38);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 175, 0.09);
+}
+/* En-tête : le boss en grand, en or */
+:root[data-theme^="a2d-"] .detailsPanel .detailsHeader {
+  background: linear-gradient(180deg, rgba(214, 178, 98, 0.14), rgba(214, 178, 98, 0.02));
+  border-bottom: 1px solid var(--a2d-gold-soft);
+}
+:root[data-theme^="a2d-"] .detailsPanel .fightTitleBossName {
+  font-family: var(--a2d-serif);
+  font-size: 1.3em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--a2d-gold);
+  text-shadow: 0 0 14px rgba(240, 200, 110, 0.35), 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+:root[data-theme^="a2d-"] .detailsPanel .fightTitleDungeon { color: rgba(255, 240, 210, 0.75); font-style: italic; }
+/* Joueurs : couleur de classe, rang, toi souligné en or */
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar {
+  margin: 1px 6px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 3px 0 0 var(--class-fill, var(--a2d-gold));
+  transition: background 0.15s, box-shadow 0.15s;
+}
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar[data-party-all] { counter-reset: a2drank; box-shadow: inset 3px 0 0 var(--a2d-gold); }
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar:not([data-party-all]) { counter-increment: a2drank; }
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar:not([data-party-all]) .detailsPartyBarContent::before {
+  content: counter(a2drank);
+  flex: 0 0 auto;
+  width: 18px;
+  margin-right: 4px;
+  text-align: center;
+  font-family: var(--a2d-serif);
+  font-weight: 700;
+  font-size: 0.9em;
+  color: rgba(255, 236, 190, 0.7);
+}
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar:not([data-party-all]):nth-of-type(2) .detailsPartyBarContent::before { color: #ffd76a; text-shadow: 0 0 8px rgba(255, 210, 100, 0.6); }
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBarFill {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--class-fill, #c9a24a) 52%, transparent),
+    color-mix(in srgb, var(--class-fill, #c9a24a) 14%, transparent)) !important;
+  border-radius: 5px;
+}
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar:hover { background: rgba(255, 255, 255, 0.07); }
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar.isSelected:not([data-party-all]) {
+  box-shadow: inset 3px 0 0 var(--class-fill, var(--a2d-gold)), inset 0 0 0 1px color-mix(in srgb, var(--class-fill, #c9a24a) 70%, white);
+}
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar.isUser {
+  box-shadow: inset 3px 0 0 var(--class-fill, var(--a2d-gold)), inset 0 0 0 1px rgba(240, 212, 138, 0.75), 0 0 12px rgba(240, 200, 110, 0.18);
+}
+:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBarName { font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); overflow: visible; text-overflow: clip; }
+/* Statistiques : des tuiles */
+:root[data-theme^="a2d-"] .detailsPanel .detailsStats .stat {
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+  border: 1px solid rgba(214, 178, 98, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.06);
+}
+:root[data-theme^="a2d-"] .detailsPanel .detailsStats .stat .value { color: var(--a2d-gold); font-weight: 800; font-size: 1.12em; }
+:root[data-theme^="a2d-"] .detailsPanel .detailsStats .stat .label { font-size: 0.68em; letter-spacing: 0.09em; text-transform: uppercase; color: rgba(255, 240, 210, 0.55); }
+/* Compétences : en-tête doré, lignes alternées, icônes encadrées */
+:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillHeader {
+  background: linear-gradient(180deg, rgba(214, 178, 98, 0.13), rgba(214, 178, 98, 0.04));
+  border-bottom: 1px solid var(--a2d-gold-soft);
+  color: #dcc386;
+}
+:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillRow:nth-child(even) { background: rgba(255, 255, 255, 0.028); }
+:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillRow:hover { background: rgba(214, 178, 98, 0.09); }
+:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillRow .rowFill {
+  background: linear-gradient(90deg, rgba(214, 178, 98, 0.42), rgba(214, 178, 98, 0.06)) !important;
+}
+:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillIcon {
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px rgba(214, 178, 98, 0.55), 0 2px 6px rgba(0, 0, 0, 0.55);
+  background: radial-gradient(circle at 30% 25%, rgba(255, 240, 200, 0.12), rgba(0, 0, 0, 0.35));
+}
+:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .cell.dmg { color: #fff3d6; }
+/* Titres de section */
+:root[data-theme^="a2d-"] .detailsPanel .fightTimelineTitle,
+:root[data-theme^="a2d-"] .detailsPanel .a2dTakenHead b {
+  font-family: var(--a2d-serif);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--a2d-gold);
+}
+:root[data-theme^="a2d-"] .detailsPanel .a2dTakenHead b { color: #ff9a8a; }
+:root[data-theme^="a2d-"] .detailsPanel .a2dTaken {
+  margin: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 110, 100, 0.25);
+  background: linear-gradient(180deg, rgba(255, 90, 80, 0.07), rgba(255, 90, 80, 0.015));
+}
+
+/* Dégâts subis étroite : sans « Plus gros » ni « Crit » plutôt que de déborder. */
+.detailsPanel .a2dTaken { container-type: inline-size; }
+@container (max-width: 420px) {
+  .detailsPanel .a2dTakenRow { grid-template-columns: minmax(90px, 1fr) 40px 60px 50px; }
+  .detailsPanel .a2dTakenRow > span:nth-child(5), .detailsPanel .a2dTakenRow > span:nth-child(6) { display: none; }
+}
