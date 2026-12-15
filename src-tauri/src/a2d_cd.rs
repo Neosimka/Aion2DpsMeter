@@ -26,10 +26,7 @@ const MAX_BARS: usize = 8;
 
 const DECODERS: &str = r#"[
  {"name":"used","opcode":"01 38","fields":[{"type":"skip:3"},{"name":"skill","type":"u32"}]},
- {"name":"cooldowns","opcode":"47 38","fields":[{"name":"skills","type":"list","count":"u8","fields":[{"name":"group","type":"u32"},{"name":"ms","type":"varint"}]}]},
- {"name":"buff-added","opcode":"2A 38","self":"entity","fields":[{"name":"entity","type":"varint"},{"type":"skip:1"},{"name":"flags","type":"u8"},{"name":"instance","type":"varint"},{"name":"abnormal","type":"u32"},{"name":"length","type":"u64"},{"name":"end","type":"u64"},{"name":"caster","type":"varint"}]},
- {"name":"buff-changed","opcode":"2B 38","self":"entity","fields":[{"name":"entity","type":"varint"},{"name":"flags","type":"u8"},{"name":"instance","type":"varint"},{"name":"abnormal","type":"u32"},{"name":"length","type":"u64"},{"name":"end","type":"u64"}]},
- {"name":"buff-removed","opcode":"2C 38","self":"entity","fields":[{"name":"entity","type":"varint"},{"name":"count","type":"u8"},{"name":"kind","type":"u8"},{"name":"instance","type":"varint"}]}
+ {"name":"cooldowns","opcode":"47 38","fields":[{"name":"skills","type":"list","count":"u8","fields":[{"name":"group","type":"u32"},{"name":"ms","type":"varint"}]}]}
 ]"#;
 
 struct Cd {
@@ -77,7 +74,13 @@ pub fn frame(packet: &[u8]) {
     }
     let at = len as usize;
     let Some(op) = packet.get(at..at + 2) else { return };
-    if op[1] != 0x38 || !matches!(op[0], 0x01 | 0x47 | 0x2A | 0x2B | 0x2C) {
+    // Les buffs : lus par le parseur du meter (abnormal.rs), qui connaît les
+    // retraits en liste et la liste complète au chargement d'une carte.
+    if matches!((op[0], op[1]), (0x2A | 0x2B | 0x2C, 0x38) | (0x33, 0x36)) {
+        buffs(packet);
+        return;
+    }
+    if op[1] != 0x38 || !matches!(op[0], 0x01 | 0x47) {
         return;
     }
     let body = &packet[at + 2..];
@@ -88,13 +91,38 @@ pub fn frame(packet: &[u8]) {
         (d, app)
     };
     let Some(data) = decoder.decode(body) else { return };
-    if let Some(field) = &decoder.self_field {
-        let me = app.try_state::<AppState>().and_then(|s| s.data_storage.local_player_id());
-        if me.is_none() || me != data.get(field).and_then(Value::as_i64) {
-            return;
+    emit(&app, &decoder.name, data);
+}
+
+fn applied(a: &crate::capture::abnormal::Applied) -> Value {
+    serde_json::json!({
+        "entity": a.entity, "instance": a.instance, "abnormal": a.abnormal,
+        "length": a.length_ms.unwrap_or(0), "end": a.end_ms.unwrap_or(0), "caster": a.caster,
+    })
+}
+
+/// Les buffs posés, changés, retirés sur soi, et la liste entière de ceux qu'on
+/// a au chargement d'une carte (elle remplace tout : rien ne reste coincé).
+fn buffs(packet: &[u8]) {
+    use crate::capture::abnormal::{parse, Record};
+    let Some(record) = parse(packet) else { return };
+    let Some(app) = cd().lock().ok().and_then(|c| c.app.clone()) else { return };
+    let me = app.try_state::<AppState>().and_then(|s| s.data_storage.local_player_id());
+    let mine = |entity: i32| me.is_some() && me == Some(i64::from(entity));
+    let (name, data) = match record {
+        Record::Added(a) if mine(a.entity) => ("buff-added", applied(&a)),
+        Record::Changed(a) if mine(a.entity) => ("buff-changed", applied(&a)),
+        Record::Removed { entity, list } if mine(entity) => {
+            ("buff-removed", serde_json::json!({ "instances": list.iter().map(|r| r.instance).collect::<Vec<_>>() }))
         }
-    }
-    let event = serde_json::json!({ "e": decoder.name, "d": data, "at": now_ms() });
+        Record::Listed { own: true, list, .. } => ("buff-list", serde_json::json!({ "list": list.iter().map(applied).collect::<Vec<_>>() })),
+        _ => return,
+    };
+    emit(&app, name, data);
+}
+
+fn emit(app: &tauri::AppHandle, name: &str, data: Value) {
+    let event = serde_json::json!({ "e": name, "d": data, "at": now_ms() });
     for (label, _) in app.webview_windows() {
         if label.starts_with(PREFIX) {
             let _ = app.emit_to(label.as_str(), "a2d-cd", &event);

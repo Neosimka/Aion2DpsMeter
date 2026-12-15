@@ -67,3 +67,31 @@ test("nourriture et parchemins cachés par défaut, au choix", () => {
   assert.equal(C.hides({ hide: { food: false } }, "food"), false);
   assert.equal(C.hides({}, null), false);
 });
+
+test("un retrait en liste et la liste du chargement de carte nettoient la barre", () => {
+  const t = C.Tracker(mem());
+  for (const i of [1, 2, 3]) t.on("buff-added", { instance: i, abnormal: 500 + i, length: 0, end: 0 }, 1000);
+  t.on("buff-removed", { instances: [1, 2] }, 2000);
+  assert.equal(JSON.stringify(t.activeBuffs(2500).map((b) => b.a)), JSON.stringify([503]));
+  t.on("buff-list", { list: [{ instance: 9, abnormal: 900, length: 5000, end: 8000 }] }, 3000);
+  assert.equal(JSON.stringify(t.activeBuffs(3500).map((b) => b.a)), JSON.stringify([900]));
+  assert.equal(JSON.stringify(t.activeBuffs(8100).map((b) => b.a)), JSON.stringify([]));
+});
+
+test("un buff dont l'heure de fin est mal lue s'en va quand même à la fin de sa durée", () => {
+  const t = C.Tracker(mem());
+  t.on("buff-added", { instance: 1, abnormal: 500, length: 10000, end: 0 }, 1000);
+  assert.equal(t.activeBuffs(5000).length, 1);
+  assert.equal(t.activeBuffs(13500).length, 0);
+});
+
+test("l'horloge du serveur en avance de 50 s ne garde pas le buff 50 s de trop", () => {
+  const t = C.Tracker(mem());
+  const skew = 50_000; // le serveur a 50 s d'avance sur le PC
+  t.on("buff-added", { instance: 1, abnormal: 118000071, length: 8000, end: 1000 + skew + 8000 }, 1000);
+  assert.equal(t.activeBuffs(8500).length, 1);
+  assert.equal(t.activeBuffs(9100).length, 0);
+  // un second, après coup, se cale sur le même écart
+  t.on("buff-added", { instance: 2, abnormal: 500, length: 10000, end: 20000 + skew + 10000 }, 20000);
+  assert.equal(t.activeBuffs(30100).length, 0);
+});
