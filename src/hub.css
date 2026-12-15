@@ -394,3 +394,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cdPick:hover { border-color: var(--line2); }
 .cdPick.isOn { border-color: var(--gold); background: var(--goldBg); }
 .cdPick.isOn .cdI { box-shadow: 0 0 0 2px var(--gold); }
+.cdFrom { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.cdFrom button { display: flex; flex-direction: column; align-items: flex-start; padding: 6px 12px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); color: var(--tx); cursor: pointer; }
+.cdFrom button small { color: var(--mute); font-size: 11px; }
+.cdFrom button.isOn { border-color: var(--teal); background: var(--tealBg); }
+.cdLegend { color: var(--mute); margin-left: 6px; }
+.cdLegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--teal); vertical-align: middle; }
+.cdClsHead { font-family: var(--serif); color: var(--gold2); font-size: 15px; margin: 12px 0 6px; }

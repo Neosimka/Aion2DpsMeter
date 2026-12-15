@@ -30,7 +30,10 @@
     if (bar.kind === "buffs") {
       const max = Math.max(1, Math.min(24, Number(bar.max) || 12));
       const want = new Set((bar.items || []).map(Number));
-      let list = track.activeBuffs(now).filter((b) => (bar.all ? C.buff(b.a) : want.has(b.a)));
+      const from = bar.from || "tous";
+      let list = track.activeBuffs(now)
+        .filter((b) => from === "tous" || (from === "moi" ? b.mine : !b.mine))
+        .filter((b) => (bar.all ? C.buff(b.a) : want.has(b.a)));
       list.sort((x, y) => (x.end || Infinity) - (y.end || Infinity));
       const shown = list.slice(0, max).map((b) => ({ key: `a${b.a}`, img: C.icon(C.buff(b.a)?.icon), b }));
       // Les buffs choisis absents : grisés, à leur place (ou en mode placer).
@@ -89,6 +92,7 @@
           sec.textContent = left >= 60 ? `${Math.ceil(left / 60)}m` : left >= 10 ? Math.ceil(left) : left.toFixed(1);
         } else sec.textContent = "";
         stk.textContent = b && b.stacks > 1 ? b.stacks : "";
+        el.classList.toggle("given", !!b && !b.mine);
       }
     }
   }

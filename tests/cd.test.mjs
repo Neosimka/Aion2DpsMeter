@@ -46,3 +46,13 @@ test("les buffs : charges, fin, retrait", () => {
 test("les classes du meter (coréen) ont leurs sorts", () => {
   for (const k of ["검성", "치유성", "호법성", "권성"]) assert.ok(C.DATA.classes[C.CLASS_ID[k]].skills.length > 10, k);
 });
+
+test("un buff donné par un membre du groupe est marqué comme tel", () => {
+  const t = C.Tracker(mem());
+  t.on("buff-added", { entity: 7, caster: 7, instance: 1, abnormal: 500, length: 10000, end: 11000 }, 1000);
+  t.on("buff-added", { entity: 7, caster: 42, instance: 2, abnormal: 700, length: 10000, end: 11000 }, 1000);
+  const a = t.activeBuffs(2000);
+  assert.equal(a.find((b) => b.a === 500).mine, true);
+  assert.equal(a.find((b) => b.a === 700).mine, false);
+  assert.ok(C.classBuffs().length >= 8);
+});

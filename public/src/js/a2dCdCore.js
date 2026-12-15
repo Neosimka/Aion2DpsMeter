@@ -27,6 +27,11 @@
     return out;
   }
 
+  // Les buffs que chaque classe pose (sur soi ou sur le groupe), classe par classe.
+  function classBuffs() {
+    return Object.keys(DATA.self).map((cls) => ({ cls, list: selfBuffs(cls) })).filter((x) => x.list.length);
+  }
+
   function readBars(settings) {
     try {
       const v = JSON.parse(settings?.[KEY] || "[]");
@@ -36,7 +41,7 @@
   function newBar(kind, bars) {
     let n = 1;
     while (bars.some((b) => b.id === `b${n}`)) n++;
-    return { id: `b${n}`, name: kind === "buffs" ? "Buffs" : n === 1 ? "Burst" : `Barre ${n}`, on: true, kind, size: kind === "buffs" ? 40 : 64, shape: "carre", dir: "h", items: [], all: kind === "buffs", hideReady: false, max: 12 };
+    return { id: `b${n}`, name: kind === "buffs" ? "Buffs" : n === 1 ? "Burst" : `Barre ${n}`, on: true, kind, size: kind === "buffs" ? 40 : 64, shape: "carre", dir: "h", items: [], all: kind === "buffs", from: "tous", hideReady: false, max: 12 };
   }
 
   // ---- le suivi, pour une barre ----
@@ -88,7 +93,9 @@
         let until = null;
         if (timed) until = end > at - 60_000 && end < at + len + 60_000 ? end : at + len;
         const was = buffs.get(inst);
-        buffs.set(inst, { a: Number(d.abnormal), start: was && e === "buff-changed" ? was.start : at, end: until, len: timed ? len : 0 });
+        // Posé par soi, ou par un autre (le groupe, une zone, un objet).
+        const mine = e === "buff-added" ? d.caster == null || Number(d.caster) === Number(d.entity) : was ? was.mine : true;
+        buffs.set(inst, { a: Number(d.abnormal), start: was && e === "buff-changed" ? was.start : at, end: until, len: timed ? len : 0, mine });
       } else if (e === "buff-removed") {
         buffs.delete(Number(d.instance));
       }
@@ -105,7 +112,7 @@
           if (b.end && b.end <= now) { buffs.delete(k); continue; }
           const was = by.get(b.a);
           if (!was) by.set(b.a, { ...b, stacks: 1 });
-          else { was.stacks++; if ((b.end || Infinity) > (was.end || Infinity)) { was.end = b.end; was.len = b.len; } }
+          else { was.stacks++; if (!b.mine) was.mine = false; if ((b.end || Infinity) > (was.end || Infinity)) { was.end = b.end; was.len = b.len; } }
         }
         return [...by.values()];
       },
@@ -113,5 +120,5 @@
     };
   }
 
-  root.A2D_CD_CORE = { DATA, KEY, CLASS_ID, CLASS_FR, icon, groupOf, skill, buff, selfBuffs, readBars, newBar, Tracker };
+  root.A2D_CD_CORE = { DATA, KEY, CLASS_ID, CLASS_FR, icon, groupOf, skill, buff, selfBuffs, classBuffs, readBars, newBar, Tracker };
 })(typeof window !== "undefined" ? window : globalThis);

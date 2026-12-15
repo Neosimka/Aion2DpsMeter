@@ -21,3 +21,5 @@ body.editing .cdTag { display: block; }
 .cdIcon .stk { position: absolute; right: 3px; top: 1px; font-weight: 800; font-size: calc(var(--s, 56px) * .26); color: #e3bd62; text-shadow: 0 0 3px #000; }
 .cdIcon.buff .sec { place-items: end center; padding-bottom: 6px; font-size: calc(var(--s, 56px) * .28); }
 .cdIcon.ghost { filter: grayscale(1) brightness(.45); }
+/* Un buff donné par un autre (le groupe) : un anneau émeraude. */
+.cdIcon.given { box-shadow: 0 0 0 2px #46c29b, 0 0 8px rgba(70, 194, 155, .5); }

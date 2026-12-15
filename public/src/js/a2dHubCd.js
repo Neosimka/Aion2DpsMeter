@@ -45,10 +45,18 @@
     const cls = myClass();
     const q = st.q.trim().toLowerCase();
     if (b.kind === "buffs") {
-      const all = `<label class="cdChk"><input type="checkbox" data-cd-all="${b.id}" ${b.all ? "checked" : ""}> Tous mes buffs (jusqu'à <input type="number" min="1" max="24" value="${b.max || 12}" data-cd-max="${b.id}">), les plus courts d'abord</label>`;
+      const from = b.from || "tous";
+      const src = `<div class="cdFrom">${[["tous", "Tous", "les miens et ceux du groupe"], ["moi", "Les miens", "posés par mes sorts"], ["groupe", "Du groupe", "donnés par les autres"]].map(([k, n, s]) => `<button type="button" class="${from === k ? "isOn" : ""}" data-cd-from="${k}" data-cd-bar="${b.id}"><b>${n}</b><small>${s}</small></button>`).join("")}</div>`;
+      const all = `${src}<label class="cdChk"><input type="checkbox" data-cd-all="${b.id}" ${b.all ? "checked" : ""}> Tous les buffs sur moi (jusqu'à <input type="number" min="1" max="24" value="${b.max || 12}" data-cd-max="${b.id}">), les plus courts d'abord. <span class="cdLegend"><i></i> anneau vert : donné par un autre</span></label>`;
       if (b.all) return all;
-      const list = C.selfBuffs(cls).filter((x) => !q || x.n.toLowerCase().includes(q));
-      return `${all}<div class="cdGrid">${list.map((x) => `<button type="button" class="cdPick ${(b.items || []).includes(x.id) ? "isOn" : ""}" data-cd-item="${x.id}" data-cd-bar="${b.id}" title="${esc(x.n)}">${iconImg(C.icon(x.icon), 38)}<small>${esc(x.n)}</small></button>`).join("") || `<div class="cdEmpty">Aucun buff connu pour cette classe.</div>`}</div>`;
+      // Ma classe d'abord, puis les autres : ce que le groupe peut me donner.
+      const groups = C.classBuffs().sort((x, y) => (x.cls === cls ? -1 : y.cls === cls ? 1 : 0));
+      const pick = (x) => `<button type="button" class="cdPick ${(b.items || []).includes(x.id) ? "isOn" : ""}" data-cd-item="${x.id}" data-cd-bar="${b.id}" title="${esc(x.n)}">${iconImg(C.icon(x.icon), 38)}<small>${esc(x.n)}</small></button>`;
+      const html = groups.map((g) => {
+        const list = g.list.filter((x) => !q || x.n.toLowerCase().includes(q));
+        return list.length ? `<div class="cdClsHead">${g.cls === cls ? "Ma classe · " : ""}${esc(C.CLASS_FR[g.cls] || g.cls)}</div><div class="cdGrid">${list.map(pick).join("")}</div>` : "";
+      }).join("");
+      return `${all}${html || `<div class="cdEmpty">Aucun buff ne correspond.</div>`}`;
     }
     const skills = (C.DATA.classes[cls]?.skills || []).filter((s) => s.cd >= 1000 && (!q || s.n.toLowerCase().includes(q)));
     skills.sort((x, y) => y.cd - x.cd);
@@ -58,7 +66,7 @@
   function barCard(b) {
     const open = st.open === b.id;
     const kind = b.kind === "buffs" ? `<span class="pill teal">buffs</span>` : `<span class="pill gold">sorts</span>`;
-    const head = `<div class="cdHead" data-cd-open="${b.id}"><span class="cdName">${esc(b.name)}</span>${kind}<span class="cdMeta">${b.kind === "buffs" && b.all ? "tous mes buffs" : `${(b.items || []).length} icône${(b.items || []).length > 1 ? "s" : ""}`} · ${b.size}px</span><label class="cdSwitch" title="Afficher par-dessus le jeu"><input type="checkbox" data-cd-on="${b.id}" ${b.on ? "checked" : ""}><span></span></label></div>`;
+    const head = `<div class="cdHead" data-cd-open="${b.id}"><span class="cdName">${esc(b.name)}</span>${kind}<span class="cdMeta">${b.kind === "buffs" && b.all ? ({ moi: "mes buffs", groupe: "buffs du groupe" }[b.from] || "tous les buffs sur moi") : `${(b.items || []).length} icône${(b.items || []).length > 1 ? "s" : ""}`} · ${b.size}px</span><label class="cdSwitch" title="Afficher par-dessus le jeu"><input type="checkbox" data-cd-on="${b.id}" ${b.on ? "checked" : ""}><span></span></label></div>`;
     if (!open) return `<div class="card cdCard">${head}</div>`;
     const ctl = `<div class="cdCtl">
       <label>Nom <input type="text" maxlength="24" value="${esc(b.name)}" data-cd-name="${b.id}"></label>
@@ -89,7 +97,7 @@
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-cd-add],[data-cd-edit],[data-cd-item],[data-cd-del],[data-cd-open]");
+    const t = e.target.closest("[data-cd-add],[data-cd-edit],[data-cd-item],[data-cd-from],[data-cd-del],[data-cd-open]");
     if (!t || e.target.closest(".cdSwitch")) return;
     const d = t.dataset;
     if (d.cdAdd) {
@@ -107,6 +115,7 @@
       b.items = (b.items || []).includes(v) ? b.items.filter((x) => x !== v) : [...(b.items || []), v];
       save(); return;
     }
+    if (d.cdFrom) { const b = bar(d.cdBar); if (b) { b.from = d.cdFrom; save(); } return; }
     if (d.cdDel) { st.bars = st.bars.filter((b) => b.id !== d.cdDel); st.open = st.bars[0]?.id || null; save(); return; }
     if (d.cdOpen) { st.open = st.open === d.cdOpen ? null : d.cdOpen; st.q = ""; rerender(); }
   });

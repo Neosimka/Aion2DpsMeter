@@ -27,7 +27,7 @@ const MAX_BARS: usize = 8;
 const DECODERS: &str = r#"[
  {"name":"used","opcode":"01 38","fields":[{"type":"skip:3"},{"name":"skill","type":"u32"}]},
  {"name":"cooldowns","opcode":"47 38","fields":[{"name":"skills","type":"list","count":"u8","fields":[{"name":"group","type":"u32"},{"name":"ms","type":"varint"}]}]},
- {"name":"buff-added","opcode":"2A 38","self":"entity","fields":[{"name":"entity","type":"varint"},{"type":"skip:1"},{"name":"flags","type":"u8"},{"name":"instance","type":"varint"},{"name":"abnormal","type":"u32"},{"name":"length","type":"u64"},{"name":"end","type":"u64"}]},
+ {"name":"buff-added","opcode":"2A 38","self":"entity","fields":[{"name":"entity","type":"varint"},{"type":"skip:1"},{"name":"flags","type":"u8"},{"name":"instance","type":"varint"},{"name":"abnormal","type":"u32"},{"name":"length","type":"u64"},{"name":"end","type":"u64"},{"name":"caster","type":"varint"}]},
  {"name":"buff-changed","opcode":"2B 38","self":"entity","fields":[{"name":"entity","type":"varint"},{"name":"flags","type":"u8"},{"name":"instance","type":"varint"},{"name":"abnormal","type":"u32"},{"name":"length","type":"u64"},{"name":"end","type":"u64"}]},
  {"name":"buff-removed","opcode":"2C 38","self":"entity","fields":[{"name":"entity","type":"varint"},{"name":"count","type":"u8"},{"name":"kind","type":"u8"},{"name":"instance","type":"varint"}]}
 ]"#;
