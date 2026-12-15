@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.68",
+      "date": "2026-12-15",
+      "notes": {
+        "fr": "**Barre de buffs plus propre**\n- Nourriture, boissons et parchemins masqués par défaut dans la barre de buffs ; une ligne « Masquer » permet de les remettre (et de cacher les potions).\n- Les buffs finis quittent bien la barre : l'heure de fin du serveur est recalée sur celle du PC (Rupture meurtrière restait 50 s de trop), les retraits de plusieurs buffs d'un coup sont tous lus, et la liste repart à zéro à chaque changement de carte.",
+        "en": "**Cleaner buff bar**\n- Food, drinks and scrolls hidden by default (option to show them, or hide potions).\n- Ended buffs leave the bar: server end times matched to the PC clock, multi-removals read, list reset on map load."
+      }
+    },
+    {
       "version": "2.1.67",
       "date": "2026-12-15",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Détails : les dégâts subis, attaque par attaque**\n- Sous les compétences, la section « Dégâts subis » : chaque attaque de monstre reçue, le monstre qui l'a lancée, les coups, les dégâts, leur part, le plus gros coup et les critiques.\n- Pour le joueur sélectionné, ou tout le groupe.\n- Gardé avec chaque combat : visible aussi dans l'historique (combats de cette version et après).",
         "en": "**Détails : les dégâts subis, attaque par attaque**\n- Sous les compétences, la section « Dégâts subis » : chaque attaque de monstre reçue, le monstre qui l'a lancée, les coups, les dégâts, leur part, le plus gros coup et les critiques.\n- Pour le joueur sélectionné, ou tout le groupe.\n- Gardé avec chaque combat : visible aussi dans l'historique (combats de cette version et après)."
-      }
-    },
-    {
-      "version": "2.1.62",
-      "date": "2026-12-13",
-      "notes": {
-        "fr": "**La Chevrerie : tes favoris à l'Horloge et au Campement**\n- Les événements et boss de terrain dont tu as allumé la cloche dans le meter apparaissent en tête de l'Horloge (carte « Tes favoris », frise des 24 h) et du Campement.\n- Boss en vie : ses PV ; sinon le temps avant sa réapparition.\n- Une cloche allumée ou éteinte dans le meter se voit tout de suite dans La Chevrerie.",
-        "en": "**La Chevrerie : tes favoris à l'Horloge et au Campement**\n- Les événements et boss de terrain dont tu as allumé la cloche dans le meter apparaissent en tête de l'Horloge (carte « Tes favoris », frise des 24 h) et du Campement.\n- Boss en vie : ses PV ; sinon le temps avant sa réapparition.\n- Une cloche allumée ou éteinte dans le meter se voit tout de suite dans La Chevrerie."
       }
     }
   ]
