@@ -48,7 +48,8 @@
       const from = b.from || "tous";
       const src = `<div class="cdFrom">${[["tous", "Tous", "les miens et ceux du groupe"], ["moi", "Les miens", "posés par mes sorts"], ["groupe", "Du groupe", "donnés par les autres"]].map(([k, n, s]) => `<button type="button" class="${from === k ? "isOn" : ""}" data-cd-from="${k}" data-cd-bar="${b.id}"><b>${n}</b><small>${s}</small></button>`).join("")}</div>`;
       const all = `${src}<label class="cdChk"><input type="checkbox" data-cd-all="${b.id}" ${b.all ? "checked" : ""}> Tous les buffs sur moi (jusqu'à <input type="number" min="1" max="24" value="${b.max || 12}" data-cd-max="${b.id}">), les plus courts d'abord. <span class="cdLegend"><i></i> anneau vert : donné par un autre</span></label>`;
-      if (b.all) return all;
+      const hideRow = `<div class="cdHideRow"><span>Masquer :</span>${[["food", "Nourriture et boissons"], ["scroll", "Parchemins"], ["potion", "Potions"]].map(([k, n]) => `<label class="cdChk"><input type="checkbox" data-cd-hidek="${k}" data-cd-bar="${b.id}" ${C.hides(b, k) ? "checked" : ""}> ${n}</label>`).join("")}</div>`;
+      if (b.all) return all + hideRow;
       // Ma classe d'abord, puis les autres : ce que le groupe peut me donner.
       const groups = C.classBuffs().sort((x, y) => (x.cls === cls ? -1 : y.cls === cls ? 1 : 0));
       const pick = (x) => `<button type="button" class="cdPick ${(b.items || []).includes(x.id) ? "isOn" : ""}" data-cd-item="${x.id}" data-cd-bar="${b.id}" title="${esc(x.n)}">${iconImg(C.icon(x.icon), 38)}<small>${esc(x.n)}</small></button>`;
@@ -126,6 +127,7 @@
     if (d.cdShape) { const b = bar(d.cdShape); if (b) { b.shape = t.value; save(); } return; }
     if (d.cdDir) { const b = bar(d.cdDir); if (b) { b.dir = t.value; save(); } return; }
     if (d.cdHide) { const b = bar(d.cdHide); if (b) { b.hideReady = t.checked; save(); } return; }
+    if (d.cdHidek) { const b = bar(d.cdBar); if (b) { b.hide = { ...(b.hide || {}), [d.cdHidek]: t.checked }; save(); } return; }
     if (d.cdAll) { const b = bar(d.cdAll); if (b) { b.all = t.checked; save(); } return; }
     if (d.cdMax) { const b = bar(d.cdMax); if (b) { b.max = Math.max(1, Math.min(24, Number(t.value) || 12)); save(); } return; }
     if (d.cdName) { const b = bar(d.cdName); if (b) { b.name = t.value.trim().slice(0, 24) || "Barre"; save(); } return; }

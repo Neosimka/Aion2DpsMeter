@@ -401,3 +401,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cdLegend { color: var(--mute); margin-left: 6px; }
 .cdLegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--teal); vertical-align: middle; }
 .cdClsHead { font-family: var(--serif); color: var(--gold2); font-size: 15px; margin: 12px 0 6px; }
+.cdHideRow { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--sub); }
+.cdHideRow .cdChk { margin: 0; }

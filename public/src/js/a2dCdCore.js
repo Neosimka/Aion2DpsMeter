@@ -27,6 +27,19 @@
     return out;
   }
 
+  // Les buffs d'objets, reconnus à leur icône : nourriture et boissons,
+  // parchemins, potions.
+  function itemKind(id) {
+    const ic = DATA.buffs[id]?.[0] || "";
+    if (/^Icon_Item_Usable_(Food|Drink)/i.test(ic)) return "food";
+    if (/^Icon(_Item)?_Usable_Scroll/i.test(ic)) return "scroll";
+    if (/^Icon_Item_Usable_Potion/i.test(ic)) return "potion";
+    return null;
+  }
+  // Ce qu'une barre cache : nourriture et parchemins par défaut.
+  const HIDE_DEFAULT = { food: true, scroll: true, potion: false };
+  const hides = (bar, kind) => !!kind && (bar.hide?.[kind] ?? HIDE_DEFAULT[kind]);
+
   // Les buffs que chaque classe pose (sur soi ou sur le groupe), classe par classe.
   function classBuffs() {
     return Object.keys(DATA.self).map((cls) => ({ cls, list: selfBuffs(cls) })).filter((x) => x.list.length);
@@ -54,6 +67,7 @@
     const used = new Map(); // groupe -> dernier lancer
     const buffs = new Map(); // instance -> { a, start, end, stacks }
     let cdr = 0;
+    let clock = null; // heure du serveur moins heure du PC, en ms
     const save = () => { try { store?.setItem(LEARN_KEY, JSON.stringify(learned)); } catch {} };
     function cooldownOf(g) {
       const m = learned[g];
@@ -90,14 +104,23 @@
         const len = Number(d.length);
         const end = Number(d.end);
         const timed = len > 0 && len < 86_400_000;
+        // La fin est à l'heure du serveur, pas du PC : l'écart se mesure sur
+        // un buff qui vient d'être posé (il commence maintenant : fin - durée).
+        if (e === "buff-added" && !d.listed && timed && end > 0) clock = end - len - at;
         let until = null;
-        if (timed) until = end > at - 60_000 && end < at + len + 60_000 ? end : at + len;
+        if (timed) until = end > 0 && clock != null ? end - clock : at + len;
+        // Une fin hors de toute vraisemblance : la durée seule.
+        if (until != null && (until > at + len + 5000 || until < at - 5000)) until = at + len;
         const was = buffs.get(inst);
         // Posé par soi, ou par un autre (le groupe, une zone, un objet).
         const mine = e === "buff-added" ? d.caster == null || Number(d.caster) === Number(d.entity) : was ? was.mine : true;
-        buffs.set(inst, { a: Number(d.abnormal), start: was && e === "buff-changed" ? was.start : at, end: until, len: timed ? len : 0, mine });
+        buffs.set(inst, { a: Number(d.abnormal), start: until ? until - len : at, end: until, len: timed ? len : 0, mine });
       } else if (e === "buff-removed") {
-        buffs.delete(Number(d.instance));
+        for (const i of Array.isArray(d.instances) ? d.instances : [d.instance]) buffs.delete(Number(i));
+      } else if (e === "buff-list") {
+        // Chargement d'une carte : la liste entière remplace tout.
+        buffs.clear();
+        for (const x of Array.isArray(d.list) ? d.list : []) on("buff-added", { ...x, listed: true }, at);
       }
     }
     return {
@@ -109,7 +132,7 @@
       activeBuffs(now) {
         const by = new Map();
         for (const [k, b] of buffs) {
-          if (b.end && b.end <= now) { buffs.delete(k); continue; }
+          if ((b.end && b.end <= now) || (b.len && now > b.start + b.len + 2000)) { buffs.delete(k); continue; }
           const was = by.get(b.a);
           if (!was) by.set(b.a, { ...b, stacks: 1 });
           else { was.stacks++; if (!b.mine) was.mine = false; if ((b.end || Infinity) > (was.end || Infinity)) { was.end = b.end; was.len = b.len; } }
@@ -120,5 +143,5 @@
     };
   }
 
-  root.A2D_CD_CORE = { DATA, KEY, CLASS_ID, CLASS_FR, icon, groupOf, skill, buff, selfBuffs, classBuffs, readBars, newBar, Tracker };
+  root.A2D_CD_CORE = { DATA, KEY, CLASS_ID, CLASS_FR, icon, groupOf, skill, buff, selfBuffs, classBuffs, itemKind, hides, readBars, newBar, Tracker };
 })(typeof window !== "undefined" ? window : globalThis);
