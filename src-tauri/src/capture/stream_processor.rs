@@ -293,6 +293,9 @@ impl StreamProcessor {
         // Aion2DpsMeter : familiers (liste, âmes, niveaux) pour le radar.
         #[cfg(feature = "desktop")]
         crate::a2d_radar::frame(packet);
+        // Aion2DpsMeter : recharges et buffs pour les barres (a2d_cd.rs).
+        #[cfg(feature = "desktop")]
+        crate::a2d_cd::frame(packet);
 
         // Buffs, debuffs and stats, recorded alongside (see `capture::abnormal`).
         self.data_storage.note_abnormal_packet(packet);

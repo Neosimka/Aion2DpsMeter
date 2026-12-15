@@ -67,7 +67,7 @@ export default defineConfig(async ({ command }) => {
     // Aion2DpsMeter : trois pages, le meter, la fenêtre d'un onglet détaché (a2d_panes.rs) et La Chevrerie (a2d_hub.rs).
     build: {
       rollupOptions: {
-        input: { main: "index.html", pane: "a2d-pane.html", hub: "a2d-hub.html" },
+        input: { main: "index.html", pane: "a2d-pane.html", hub: "a2d-hub.html", cd: "a2d-cd.html" },
       },
     },
 

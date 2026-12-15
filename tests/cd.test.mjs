@@ -1,0 +1,58 @@
+// La fenêtre Recharges : le suivi des recharges et des buffs (a2dCdCore.js).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const ctx = { window: {} };
+vm.createContext(ctx);
+for (const f of ["a2dCdData.js", "a2dCdCore.js"]) vm.runInContext(readFileSync(new URL(`../public/src/js/${f}`, import.meta.url), "utf8"), ctx);
+const C = ctx.window.A2D_CD_CORE;
+const mem = () => { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
+
+test("un sort lancé part en recharge, réduite par la réduction de recharge", () => {
+  const t = C.Tracker(mem());
+  t.setCdr(10);
+  t.on("used", { skill: 11080001 }, 1000); // Lancer de lame, une variante : groupe 11080000, 20 s
+  const c = t.cooling(11080000, 2000);
+  assert.ok(c);
+  assert.equal(c.end, 1000 + 18000);
+  assert.equal(t.cooling(11080000, 19500), null);
+});
+
+test("la liste complète apprend la vraie durée", () => {
+  const t = C.Tracker(mem());
+  t.on("used", { skill: 11080000 }, 0);
+  t.on("cooldowns", { skills: [{ group: 11080000, ms: 9000 }, { group: 1, ms: 0 }, { group: 2, ms: 0 }, { group: 3, ms: 0 }] }, 5000);
+  assert.equal(t.cooldownOf(11080000), 14000);
+  t.on("cooldowns", { skills: [{ group: 11080000, ms: 0 }] }, 6000); // remise à zéro
+  assert.equal(t.cooling(11080000, 6001), null);
+});
+
+test("les buffs : charges, fin, retrait", () => {
+  const t = C.Tracker(mem());
+  t.on("buff-added", { instance: 1, abnormal: 500, length: 10000, end: 11000 }, 1000);
+  t.on("buff-added", { instance: 2, abnormal: 500, length: 10000, end: 12000 }, 2000);
+  t.on("buff-added", { instance: 3, abnormal: 600, length: 18446744073709552000, end: 0 }, 2000);
+  let a = t.activeBuffs(3000);
+  assert.equal(a.find((b) => b.a === 500).stacks, 2);
+  assert.equal(a.find((b) => b.a === 500).end, 12000);
+  assert.equal(a.find((b) => b.a === 600).end, null);
+  t.on("buff-removed", { instance: 2 }, 4000);
+  a = t.activeBuffs(11500);
+  assert.equal(a.some((b) => b.a === 500), false);
+});
+
+test("les classes du meter (coréen) ont leurs sorts", () => {
+  for (const k of ["검성", "치유성", "호법성", "권성"]) assert.ok(C.DATA.classes[C.CLASS_ID[k]].skills.length > 10, k);
+});
+
+test("un buff donné par un membre du groupe est marqué comme tel", () => {
+  const t = C.Tracker(mem());
+  t.on("buff-added", { entity: 7, caster: 7, instance: 1, abnormal: 500, length: 10000, end: 11000 }, 1000);
+  t.on("buff-added", { entity: 7, caster: 42, instance: 2, abnormal: 700, length: 10000, end: 11000 }, 1000);
+  const a = t.activeBuffs(2000);
+  assert.equal(a.find((b) => b.a === 500).mine, true);
+  assert.equal(a.find((b) => b.a === 700).mine, false);
+  assert.ok(C.classBuffs().length >= 8);
+});

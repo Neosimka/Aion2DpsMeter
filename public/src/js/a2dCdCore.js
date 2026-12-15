@@ -1,0 +1,124 @@
+// Aion2DpsMeter : le cœur des barres de recharges (a2dCd.js) et de leur page
+// de réglage (a2dHubCd.js) : sorts par classe, icônes, et le suivi des
+// recharges et des buffs à partir de ce que le jeu envoie (a2d_cd.rs).
+(function (root) {
+  "use strict";
+  const DATA = root.A2D_CD || { classes: {}, variants: {}, buffs: {}, self: {} };
+  const ICONS = root.A2D_CD_ICONS || {};
+  const KEY = "dpsMeter.cdBars";
+  // Le meter nomme les classes en coréen ; les tables, par un numéro.
+  const CLASS_ID = { 검성: "11", 수호성: "12", 살성: "13", 궁성: "14", 마도성: "15", 정령성: "16", 치유성: "17", 호법성: "18", 권성: "19" };
+  const CLASS_FR = { 11: "Gladiateur", 12: "Templier", 13: "Assassin", 14: "Rôdeur", 15: "Sorcier", 16: "Spiritualiste", 17: "Clerc", 18: "Aède", 19: "Pugiliste" };
+  const BY_GROUP = new Map();
+  for (const c of Object.values(DATA.classes)) for (const s of c.skills) BY_GROUP.set(s.g, s);
+
+  const icon = (key) => ICONS[key] || "";
+  const groupOf = (skill) => DATA.variants[skill] ?? skill - (skill % 10000);
+  const skill = (g) => BY_GROUP.get(Number(g));
+  const buff = (id) => DATA.buffs[id] && { id: Number(id), icon: DATA.buffs[id][0], n: DATA.buffs[id][1] };
+  // Les buffs que les sorts d'une classe posent sur soi.
+  function selfBuffs(cls) {
+    const out = [];
+    const seen = new Set();
+    for (const [, ids] of DATA.self[cls] || []) for (const id of ids) {
+      const b = buff(id);
+      if (b && !seen.has(b.n)) { seen.add(b.n); out.push(b); }
+    }
+    return out;
+  }
+
+  // Les buffs que chaque classe pose (sur soi ou sur le groupe), classe par classe.
+  function classBuffs() {
+    return Object.keys(DATA.self).map((cls) => ({ cls, list: selfBuffs(cls) })).filter((x) => x.list.length);
+  }
+
+  function readBars(settings) {
+    try {
+      const v = JSON.parse(settings?.[KEY] || "[]");
+      return Array.isArray(v) ? v : [];
+    } catch { return []; }
+  }
+  function newBar(kind, bars) {
+    let n = 1;
+    while (bars.some((b) => b.id === `b${n}`)) n++;
+    return { id: `b${n}`, name: kind === "buffs" ? "Buffs" : n === 1 ? "Burst" : `Barre ${n}`, on: true, kind, size: kind === "buffs" ? 40 : 64, shape: "carre", dir: "h", items: [], all: kind === "buffs", from: "tous", hideReady: false, max: 12 };
+  }
+
+  // ---- le suivi, pour une barre ----
+  const LEARN_KEY = "a2d.cdLearn";
+  function median(a) { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; }
+  function Tracker(store) {
+    let learned = {};
+    try { learned = JSON.parse(store?.getItem(LEARN_KEY) || "{}") || {}; } catch { learned = {}; }
+    const cd = new Map(); // groupe -> { start, end }
+    const used = new Map(); // groupe -> dernier lancer
+    const buffs = new Map(); // instance -> { a, start, end, stacks }
+    let cdr = 0;
+    const save = () => { try { store?.setItem(LEARN_KEY, JSON.stringify(learned)); } catch {} };
+    function cooldownOf(g) {
+      const m = learned[g];
+      if (m && m.length) return median(m);
+      const s = skill(g);
+      if (!s) return 0;
+      return s.x ? s.cd : s.cd * Math.max(0.3, 1 - cdr / 100);
+    }
+    function on(e, d, at) {
+      if (e === "used") {
+        const g = groupOf(Number(d.skill));
+        if (!skill(g)) return;
+        used.set(g, at);
+        const ms = cooldownOf(g);
+        if (ms > 0) cd.set(g, { start: at, end: at + ms });
+      } else if (e === "cooldowns") {
+        const list = Array.isArray(d.skills) ? d.skills : [];
+        const full = list.length > 3;
+        for (const { group, ms } of list) {
+          const g = Number(group);
+          const left = Number(ms) || 0;
+          if (left <= 0) { cd.delete(g); continue; }
+          const was = cd.get(g);
+          cd.set(g, { start: was?.start ?? at, end: at + left });
+          // La vraie durée : le temps depuis le lancer, plus ce qu'il reste.
+          const u = used.get(g);
+          if (full && u != null && at - u < 600_000) {
+            const real = at - u + left;
+            if (real > 300) { learned[g] = [...(learned[g] || []), real].slice(-5); save(); }
+          }
+        }
+      } else if (e === "buff-added" || e === "buff-changed") {
+        const inst = Number(d.instance);
+        const len = Number(d.length);
+        const end = Number(d.end);
+        const timed = len > 0 && len < 86_400_000;
+        let until = null;
+        if (timed) until = end > at - 60_000 && end < at + len + 60_000 ? end : at + len;
+        const was = buffs.get(inst);
+        // Posé par soi, ou par un autre (le groupe, une zone, un objet).
+        const mine = e === "buff-added" ? d.caster == null || Number(d.caster) === Number(d.entity) : was ? was.mine : true;
+        buffs.set(inst, { a: Number(d.abnormal), start: was && e === "buff-changed" ? was.start : at, end: until, len: timed ? len : 0, mine });
+      } else if (e === "buff-removed") {
+        buffs.delete(Number(d.instance));
+      }
+    }
+    return {
+      on,
+      setCdr(v) { cdr = Number(v) || 0; },
+      cooldownOf,
+      cooling(g, now) { const c = cd.get(Number(g)); return c && c.end > now ? c : null; },
+      // Les buffs sur soi, un par id (le plus long gagne), avec leurs charges.
+      activeBuffs(now) {
+        const by = new Map();
+        for (const [k, b] of buffs) {
+          if (b.end && b.end <= now) { buffs.delete(k); continue; }
+          const was = by.get(b.a);
+          if (!was) by.set(b.a, { ...b, stacks: 1 });
+          else { was.stacks++; if (!b.mine) was.mine = false; if ((b.end || Infinity) > (was.end || Infinity)) { was.end = b.end; was.len = b.len; } }
+        }
+        return [...by.values()];
+      },
+      learned: () => learned,
+    };
+  }
+
+  root.A2D_CD_CORE = { DATA, KEY, CLASS_ID, CLASS_FR, icon, groupOf, skill, buff, selfBuffs, classBuffs, readBars, newBar, Tracker };
+})(typeof window !== "undefined" ? window : globalThis);

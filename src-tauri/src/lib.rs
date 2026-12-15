@@ -97,6 +97,9 @@ mod fp_pin;
 mod a2d_panes;
 #[cfg(feature = "desktop")]
 mod a2d_hub;
+// Aion2DpsMeter : barres de recharges et de buffs.
+#[cfg(feature = "desktop")]
+mod a2d_cd;
 #[cfg(feature = "desktop")]
 mod damage_numbers;
 #[cfg(feature = "desktop")]

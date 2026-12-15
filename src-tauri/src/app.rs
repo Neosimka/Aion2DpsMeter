@@ -4396,6 +4396,12 @@ pub fn run() {
             {
                 crate::a2d_panes::note_geometry(window);
             }
+            // Les barres de recharges rouvrent où elles ont été posées.
+            if let tauri::WindowEvent::Moved(_) = event {
+                if window.label().starts_with(crate::a2d_cd::PREFIX) {
+                    crate::a2d_cd::note_geometry(window);
+                }
+            }
             // The layout editor: a piece let go snaps into place.
             if let tauri::WindowEvent::Moved(_) = event {
                 crate::layout::note_moved(window.app_handle(), window.label());
@@ -4731,6 +4737,8 @@ pub fn run() {
             app.manage(state);
             // Damage Numbers, when on, from the start.
             crate::damage_numbers::sync(&app.handle().clone());
+            // Aion2DpsMeter : les barres de recharges allumées la dernière fois.
+            crate::a2d_cd::init(&app.handle().clone());
             // Update packages earlier runs left in the temp folder.
             #[cfg(feature = "online")]
             std::thread::spawn(clean_old_update_downloads);
@@ -5521,6 +5529,11 @@ pub fn run() {
             crate::fp_pin::fp_pin_drag,
             crate::a2d_panes::a2d_pane_show,
             crate::a2d_panes::a2d_pane_drag,
+            crate::a2d_cd::a2d_cd_sync,
+            crate::a2d_cd::a2d_cd_edit,
+            crate::a2d_cd::a2d_cd_editing,
+            crate::a2d_cd::a2d_cd_fit,
+            crate::a2d_cd::a2d_cd_drag,
             crate::a2d_hub::a2d_hub_open,
             crate::a2d_hub::a2d_black_market,
             crate::a2d_hub::a2d_hub_where,

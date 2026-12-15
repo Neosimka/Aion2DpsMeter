@@ -914,7 +914,8 @@
   }
 
   // ---------- montage ----------
-  const PAGES = { fiche: pageFiche, classement: pageClassement, gazette: pageGazette, accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, legion: pageLegion, reglages: pageReglages };
+  const PAGES = { fiche: pageFiche, classement: pageClassement, gazette: pageGazette, accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, recharges: (now) => window.A2D_HUB_CD?.page(now) || "", legion: pageLegion, reglages: pageReglages };
+  window.A2D_HUB = { render: () => render(), page, char: () => state.char };
   let lastHtml = "";
   function render() {
     const now = Date.now();
