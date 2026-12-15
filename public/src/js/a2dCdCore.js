@@ -27,6 +27,19 @@
     return out;
   }
 
+  // Les buffs d'objets, reconnus à leur icône : nourriture et boissons,
+  // parchemins, potions.
+  function itemKind(id) {
+    const ic = DATA.buffs[id]?.[0] || "";
+    if (/^Icon_Item_Usable_(Food|Drink)/i.test(ic)) return "food";
+    if (/^Icon(_Item)?_Usable_Scroll/i.test(ic)) return "scroll";
+    if (/^Icon_Item_Usable_Potion/i.test(ic)) return "potion";
+    return null;
+  }
+  // Ce qu'une barre cache : nourriture et parchemins par défaut.
+  const HIDE_DEFAULT = { food: true, scroll: true, potion: false };
+  const hides = (bar, kind) => !!kind && (bar.hide?.[kind] ?? HIDE_DEFAULT[kind]);
+
   // Les buffs que chaque classe pose (sur soi ou sur le groupe), classe par classe.
   function classBuffs() {
     return Object.keys(DATA.self).map((cls) => ({ cls, list: selfBuffs(cls) })).filter((x) => x.list.length);
@@ -120,5 +133,5 @@
     };
   }
 
-  root.A2D_CD_CORE = { DATA, KEY, CLASS_ID, CLASS_FR, icon, groupOf, skill, buff, selfBuffs, classBuffs, readBars, newBar, Tracker };
+  root.A2D_CD_CORE = { DATA, KEY, CLASS_ID, CLASS_FR, icon, groupOf, skill, buff, selfBuffs, classBuffs, itemKind, hides, readBars, newBar, Tracker };
 })(typeof window !== "undefined" ? window : globalThis);

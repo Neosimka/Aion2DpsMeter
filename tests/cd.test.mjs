@@ -56,3 +56,14 @@ test("un buff donné par un membre du groupe est marqué comme tel", () => {
   assert.equal(a.find((b) => b.a === 700).mine, false);
   assert.ok(C.classBuffs().length >= 8);
 });
+
+test("nourriture et parchemins cachés par défaut, au choix", () => {
+  assert.equal(C.itemKind(21101011), "food"); // Jus de méla
+  assert.equal(C.itemKind(20111011), "potion");
+  const scroll = Object.keys(C.DATA.buffs).find((id) => C.itemKind(id) === "scroll");
+  assert.ok(scroll);
+  assert.equal(C.hides({}, "food"), true);
+  assert.equal(C.hides({}, "potion"), false);
+  assert.equal(C.hides({ hide: { food: false } }, "food"), false);
+  assert.equal(C.hides({}, null), false);
+});

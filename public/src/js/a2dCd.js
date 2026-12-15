@@ -33,7 +33,7 @@
       const from = bar.from || "tous";
       let list = track.activeBuffs(now)
         .filter((b) => from === "tous" || (from === "moi" ? b.mine : !b.mine))
-        .filter((b) => (bar.all ? C.buff(b.a) : want.has(b.a)));
+        .filter((b) => (bar.all ? C.buff(b.a) && !C.hides(bar, C.itemKind(b.a)) : want.has(b.a)));
       list.sort((x, y) => (x.end || Infinity) - (y.end || Infinity));
       const shown = list.slice(0, max).map((b) => ({ key: `a${b.a}`, img: C.icon(C.buff(b.a)?.icon), b }));
       // Les buffs choisis absents : grisés, à leur place (ou en mode placer).
