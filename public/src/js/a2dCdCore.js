@@ -30,14 +30,14 @@
   // Les buffs d'objets, reconnus à leur icône : nourriture et boissons,
   // parchemins, potions.
   function itemKind(id) {
-    const ic = DATA.buffs[id]?.[0] || "";
-    if (/^Icon_Item_Usable_(Food|Drink)/i.test(ic)) return "food";
-    if (/^Icon(_Item)?_Usable_Scroll/i.test(ic)) return "scroll";
-    if (/^Icon_Item_Usable_Potion/i.test(ic)) return "potion";
+    const [ic = "", n = ""] = DATA.buffs[id] || [];
+    if (/Usable_Scroll|^(Parchemin|Talisman)\b/i.test(ic) || /^(Parchemin|Talisman)\b/i.test(n)) return "scroll";
+    if (/Usable_Potion/i.test(ic) || /^(Potion|Sérum|Panacée|Élixir)\b/i.test(n)) return "potion";
+    if (/(Food|Drink)/i.test(ic)) return "food";
     return null;
   }
-  // Ce qu'une barre cache : nourriture et parchemins par défaut.
-  const HIDE_DEFAULT = { food: true, scroll: true, potion: false };
+  // Ce qu'une barre cache : nourriture, parchemins et potions par défaut.
+  const HIDE_DEFAULT = { food: true, scroll: true, potion: true };
   const hides = (bar, kind) => !!kind && (bar.hide?.[kind] ?? HIDE_DEFAULT[kind]);
 
   // Les buffs que chaque classe pose (sur soi ou sur le groupe), classe par classe.
