@@ -1,0 +1,23 @@
+/* Aion2DpsMeter : barres de recharges et de buffs (a2d-cd.html), style Campement. */
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; user-select: none; font-family: "Segoe UI", system-ui, sans-serif; }
+.cdBar { position: relative; display: inline-block; padding: 6px; border-radius: 10px; border: 1px dashed transparent; }
+.cdIcons { display: flex; gap: var(--gap, 6px); }
+.cdBar.v .cdIcons { flex-direction: column; }
+.cdTag { display: none; position: absolute; left: 6px; top: -1px; transform: translateY(-100%); font: 600 11px/1.4 "Cormorant Garamond", Georgia, serif; color: #e3bd62; background: #1c1712; border: 1px solid #6b5429; border-bottom: 0; border-radius: 6px 6px 0 0; padding: 1px 8px; white-space: nowrap; }
+body.editing .cdBar { border-color: #e3bd62; background: rgba(19, 17, 14, .55); cursor: move; }
+body.editing { padding-top: 18px; }
+body.editing .cdTag { display: block; }
+.cdIcon { position: relative; width: var(--s, 56px); height: var(--s, 56px); border-radius: 8px; overflow: hidden; background: #13110e center / cover no-repeat; box-shadow: 0 0 0 2px #6b5429, 0 2px 6px rgba(0,0,0,.6); }
+.cdBar.round .cdIcon { border-radius: 50%; }
+.cdIcon.hide { visibility: hidden; }
+.cdIcon .sweep { position: absolute; inset: 0; }
+.cdIcon .sec { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: calc(var(--s, 56px) * .38); color: #fff; text-shadow: 0 0 3px #000, 0 0 6px #000; }
+.cdIcon.cool { box-shadow: 0 0 0 2px #3a2f20, 0 2px 6px rgba(0,0,0,.6); }
+.cdIcon.ready { box-shadow: 0 0 0 2px #e3bd62, 0 0 10px rgba(227, 189, 98, .55); }
+.cdIcon.flash { animation: cdFlash .6s ease-out 2; }
+@keyframes cdFlash { 0% { filter: brightness(2.2); } 100% { filter: brightness(1); } }
+.cdIcon .left { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0,0,0,.6); }
+.cdIcon .left i { display: block; height: 100%; background: #46c29b; }
+.cdIcon .stk { position: absolute; right: 3px; top: 1px; font-weight: 800; font-size: calc(var(--s, 56px) * .26); color: #e3bd62; text-shadow: 0 0 3px #000; }
+.cdIcon.buff .sec { place-items: end center; padding-bottom: 6px; font-size: calc(var(--s, 56px) * .28); }
+.cdIcon.ghost { filter: grayscale(1) brightness(.45); }

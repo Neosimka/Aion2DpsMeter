@@ -348,3 +348,49 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .vtl .ev.fav::before { background: var(--gold); }
 .vtl .ev.fav.live::before { background: var(--teal); border-color: var(--teal); }
 .favCard .row .ic .favStar { margin-right: 0; }
+
+/* ---------- Recharges (a2dHubCd.js) ---------- */
+.cdTools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.cdClass { margin-left: auto; color: var(--sub); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.cdHint { font-size: 13px; color: var(--sub); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line2); border-radius: 8px; padding: 9px 12px; margin-bottom: 14px; }
+.cdHint.gold { color: var(--gold2); border-left-color: var(--gold); background: var(--goldBg); }
+.cdList { display: grid; gap: 12px; }
+.cdCard { overflow: hidden; }
+.cdHead { display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; }
+.cdCard.isOpen .cdHead { border-bottom: 1px solid var(--line); }
+.cdName { font-family: var(--serif); font-size: 18px; font-weight: 600; color: var(--gold2); }
+.cdMeta { color: var(--sub); font-size: 12px; margin-left: auto; }
+.cdSwitch { position: relative; width: 38px; height: 21px; flex: none; }
+.cdSwitch input { opacity: 0; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+.cdSwitch span { position: absolute; inset: 0; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line2); transition: .15s; }
+.cdSwitch span::after { content: ""; position: absolute; left: 2px; top: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--mute); transition: .15s; }
+.cdSwitch input:checked + span { background: var(--tealBg); border-color: var(--teal); }
+.cdSwitch input:checked + span::after { left: 19px; background: var(--teal); }
+.cdCtl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 13px; color: var(--sub); }
+.cdCtl label { display: flex; gap: 7px; align-items: center; }
+.cdCtl input[type=text] { width: 140px; }
+.cdCtl input[type=range] { width: 150px; accent-color: var(--gold); }
+.cdCtl b { color: var(--tx); min-width: 44px; }
+.cdCtl .btn { margin-left: auto; }
+.cdCtl input[type=text], .cdCtl select, .cdClass select, .cdPickHead input, .cdChk input[type=number] { background: var(--panel2); color: var(--tx); border: 1px solid var(--line2); border-radius: 6px; padding: 4px 7px; font: inherit; }
+.cdChk { display: flex; gap: 7px; align-items: center; font-size: 13px; color: var(--sub); margin: 4px 0 10px; }
+.cdChk input[type=number] { width: 52px; }
+.cdPrevBox { margin: 14px 0; padding: 18px; border-radius: 10px; background: linear-gradient(135deg, #2a3a46, #3b4a3a 55%, #4a3b2a); display: flex; justify-content: center; min-height: 40px; }
+.cdPrev { display: flex; gap: 7px; }
+.cdPrev.v { flex-direction: column; }
+.cdI { position: relative; display: inline-block; flex: none; border-radius: 8px; background: #13110e center / cover no-repeat; box-shadow: 0 0 0 2px #6b5429, 0 2px 6px rgba(0,0,0,.6); overflow: hidden; }
+.cdPrev.round .cdI { border-radius: 50%; }
+.cdPrev .cdI:first-child { box-shadow: 0 0 0 2px #3a2f20; }
+.cdSw { position: absolute; inset: 0; background: conic-gradient(rgba(10,8,6,.72) 230deg, transparent 0); }
+.cdI em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-weight: 800; color: #fff; text-shadow: 0 0 3px #000; font-size: 1.3em; }
+.cdEmpty { color: var(--mute); font-size: 13px; text-align: center; }
+.cdPickHead { display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+.cdPickHead small { color: var(--mute); }
+.cdPickHead input { margin-left: auto; width: 180px; }
+.cdGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.cdPick { display: flex; gap: 8px; align-items: center; text-align: left; padding: 5px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); color: var(--tx); cursor: pointer; min-width: 0; }
+.cdPick small { font-size: 12px; line-height: 1.25; overflow: hidden; }
+.cdPick small span { color: var(--mute); }
+.cdPick:hover { border-color: var(--line2); }
+.cdPick.isOn { border-color: var(--gold); background: var(--goldBg); }
+.cdPick.isOn .cdI { box-shadow: 0 0 0 2px var(--gold); }
