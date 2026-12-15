@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.69",
+      "date": "2026-12-15",
+      "notes": {
+        "fr": "**Barre de buffs : objets masqués**\n- Les potions sont maintenant masquées par défaut, comme la nourriture et les parchemins (ligne « Masquer » de la page Recharges pour les remettre).\n- Parchemins, talismans, potions et plats d'événement mieux reconnus, même ceux sans icône.",
+        "en": "**Buff bar: items hidden**\n- Potions now hidden by default too, like food and scrolls.\n- Scrolls, talismans, potions and event food recognised more reliably."
+      }
+    },
+    {
       "version": "2.1.68",
       "date": "2026-12-15",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Vue PvP : le détail de chaque combat**\n- « Derniers combats » sous tes kills : un clic déplie le détail.\n- Kill ou assist : tes dégâts sur le joueur, la durée, le DPS, les critiques et chaque compétence.\n- Tué par un joueur : ses dégâts sur toi, son profil (classe, niveau, puissance, légion), ses compétences et ses aides.\n- Le nombre de morts dans l'en-tête.",
         "en": "**Vue PvP : le détail de chaque combat**\n- « Derniers combats » sous tes kills : un clic déplie le détail.\n- Kill ou assist : tes dégâts sur le joueur, la durée, le DPS, les critiques et chaque compétence.\n- Tué par un joueur : ses dégâts sur toi, son profil (classe, niveau, puissance, légion), ses compétences et ses aides.\n- Le nombre de morts dans l'en-tête."
-      }
-    },
-    {
-      "version": "2.1.63",
-      "date": "2026-12-13",
-      "notes": {
-        "fr": "**Détails : les dégâts subis, attaque par attaque**\n- Sous les compétences, la section « Dégâts subis » : chaque attaque de monstre reçue, le monstre qui l'a lancée, les coups, les dégâts, leur part, le plus gros coup et les critiques.\n- Pour le joueur sélectionné, ou tout le groupe.\n- Gardé avec chaque combat : visible aussi dans l'historique (combats de cette version et après).",
-        "en": "**Détails : les dégâts subis, attaque par attaque**\n- Sous les compétences, la section « Dégâts subis » : chaque attaque de monstre reçue, le monstre qui l'a lancée, les coups, les dégâts, leur part, le plus gros coup et les critiques.\n- Pour le joueur sélectionné, ou tout le groupe.\n- Gardé avec chaque combat : visible aussi dans l'historique (combats de cette version et après)."
       }
     }
   ]
