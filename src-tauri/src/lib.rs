@@ -59,12 +59,16 @@ mod a2d_loot;
 mod chevrerie;
 #[cfg(feature = "desktop")]
 mod tray;
+#[cfg(feature = "desktop")]
+pub mod ui_scale;
 #[cfg(feature = "online")]
 mod boss_report;
 #[cfg(feature = "online")]
 mod feedback;
 #[cfg(feature = "online")]
 mod update_check;
+#[cfg(feature = "online")]
+mod game_data;
 #[cfg(feature = "online")]
 mod supply_report;
 #[cfg(feature = "online")]

@@ -161,7 +161,7 @@ const PLUGIN_SURFACE_COMMANDS: &[&str] = &[
     "plugin_fps_admin", "plugin_fps_watch", "plugin_alive", "plugin_hello", "plugin_log", "plugin_screenshot", "plugin_set_docked", "plugin_storage_get",
     "plugin_storage_set", "plugin_widget_area", "plugin_widget_close", "plugin_widget_drag",
     "plugin_widget_hello", "plugin_widget_open", "plugin_widget_place", "plugin_widget_post",
-    "plugin_widget_send", "plugin_widget_where", "plugin_widgets_lock", "plugin_widgets_locked",
+    "plugin_widget_send", "plugin_widget_where", "plugin_widgets_lock", "plugin_widgets_locked", "plugin_game_screen",
     // A widget's outline, double-clicked in the layout editor: its own
     // plugin's lock only, only while editing.
     "layout_toggle_widget_lock",
@@ -464,6 +464,9 @@ pub struct PluginHost {
     pending: Mutex<Vec<Pending>>,
     /// Wakes the flusher when an event is queued.
     queued: Condvar,
+    /// Set by `frame_tap::wake` (a new target stored): the flusher reads the
+    /// stores now instead of sleeping out its second.
+    nudged: AtomicBool,
     /// Each plugin's numbered events, as their JSON text (a `Value` tree took
     /// several times the memory), and the bytes held.
     log: Mutex<HashMap<String, (VecDeque<String>, usize)>>,
@@ -491,6 +494,7 @@ impl Default for PluginHost {
             local_refresh: Mutex::default(),
             pending: Mutex::default(),
             queued: Condvar::new(),
+            nudged: AtomicBool::new(false),
             log: Mutex::default(),
             off: RwLock::default(),
             seq: Mutex::new(0),
@@ -635,6 +639,49 @@ pub(crate) fn character(app: &tauri::AppHandle) -> Option<Value> {
     })
 }
 
+/// Events sent in one round at most; the rest go first next round.
+const MAX_FLUSH: usize = 1_000;
+/// Events kept waiting at most: past it the oldest are dropped, stale by then.
+const MAX_PENDING: usize = 20_000;
+/// A round's sending this slow is logged, with what it sent.
+const SLOW_FLUSH: Duration = Duration::from_secs(1);
+
+/// Keeps `ready` to MAX_FLUSH, putting the rest back at the front of
+/// `pending` in their order, and drops the oldest waiting events past
+/// MAX_PENDING (logged by plugin and event). Returns how many wait.
+fn cap_flush(ready: &mut Vec<Pending>, pending: &mut Vec<Pending>) -> usize {
+    if ready.len() > MAX_FLUSH {
+        let rest = ready.split_off(MAX_FLUSH);
+        pending.splice(0..0, rest);
+    }
+    if pending.len() > MAX_PENDING {
+        let gone: Vec<Pending> = pending.drain(..pending.len() - MAX_PENDING).collect();
+        tracing::warn!("Plugins: {} waiting events dropped, the oldest ({}): sending fell behind", gone.len(), event_counts(&gone));
+    }
+    pending.len()
+}
+
+/// "plugin event ×n" for the commonest kinds among `events`.
+fn event_counts(events: &[Pending]) -> String {
+    let mut counts: HashMap<(&str, &str), usize> = HashMap::new();
+    for p in events {
+        *counts.entry((p.plugin.as_str(), p.event.as_str())).or_default() += 1;
+    }
+    let mut counts: Vec<_> = counts.into_iter().collect();
+    counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    counts.iter().take(6).map(|((plugin, event), n)| format!("{plugin} {event} ×{n}")).collect::<Vec<_>>().join(", ")
+}
+
+/// A backlog left after a round: logged at most every 10 s.
+fn wd_note_backlog(waiting: usize) {
+    static LAST: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|p| p.into_inner());
+    if last.is_none_or(|at| at.elapsed() >= Duration::from_secs(10)) {
+        *last = Some(Instant::now());
+        tracing::warn!("Plugins: {waiting} events still waiting after a round of {MAX_FLUSH}");
+    }
+}
+
 /// Take the events that may go now, in order: one that doesn't settle, or
 /// has waited out `SETTLE`, unless an earlier event of its plugin is still
 /// waiting (an `immediate` soul pickup never overtakes the pet list before it).
@@ -698,8 +745,19 @@ impl PluginHost {
         };
         let mut loaded = Vec::new();
         let mut errors = Vec::new();
+        // Where a slow start goes: any step past 300 ms is logged.
+        let slow = |what: &str, since: Instant| {
+            let ms = since.elapsed().as_millis();
+            if ms >= 300 {
+                tracing::info!("Plugins: {what} took {ms} ms");
+            }
+        };
+        let phase = Instant::now();
         for folder in folders {
-            match load_folder(Path::new(&folder)) {
+            let at = Instant::now();
+            let result = load_folder(Path::new(&folder));
+            slow(&format!("developer folder {folder}"), at);
+            match result {
                 Ok(l) if loaded.iter().any(|x: &Loaded| x.manifest.id == l.manifest.id) => errors.push(PluginInfo {
                     error: Some(format!("another folder already loads {:?}", l.manifest.id)),
                     ..info(&l)
@@ -717,10 +775,14 @@ impl PluginHost {
                 }),
             }
         }
+        slow("developer folders", phase);
+        let phase = Instant::now();
         #[cfg(feature = "online")]
         if let Ok(dir) = plugins_dir(app) {
             catalog::keep_serials_in(&dir);
         }
+        slow("catalog serials", phase);
+        let phase = Instant::now();
         let installed = plugins_dir(app)
             .ok()
             .and_then(|dir| std::fs::read_dir(dir).ok())
@@ -730,11 +792,19 @@ impl PluginHost {
             .map(|entry| entry.path())
             .filter(|path| path.is_dir() && path.file_name().is_some_and(|n| !n.to_string_lossy().starts_with('.')));
         for dir in installed {
-            match load_folder(&dir) {
+            let at = Instant::now();
+            let result = load_folder(&dir);
+            slow(&format!("installed {} read", dir.display()), at);
+            match result {
                 Ok(l) if loaded.iter().any(|x: &Loaded| x.manifest.id == l.manifest.id) => {
                     tracing::info!("Plugins: {} runs from its developer folder, not the installed copy", l.manifest.id);
                 }
-                Ok(l) => match check_installed(app, &l) {
+                Ok(l) => match {
+                    let at = Instant::now();
+                    let checked = check_installed(app, &l);
+                    slow(&format!("installed {} checked", l.manifest.id), at);
+                    checked
+                } {
                     Ok(()) => loaded.push(Loaded { reviewed: true, ..l }),
                     Err(e) => {
                         tracing::warn!("Plugins: installed {} {} held: {e}", l.manifest.id, l.manifest.version);
@@ -744,6 +814,7 @@ impl PluginHost {
                 Err(e) => tracing::warn!("Plugins: installed {} does not load: {e}", dir.display()),
             }
         }
+        slow("installed plugins", phase);
         let any_decoders = loaded.iter().any(|l| !l.decoders.is_empty());
         tracing::info!("Plugins: {} loaded (developer mode {})", loaded.len(), if dev { "on" } else { "off" });
         *self.loaded.write().unwrap_or_else(|p| p.into_inner()) = loaded;
@@ -753,6 +824,16 @@ impl PluginHost {
         crate::app::sync_plugin_hotkeys(app);
 
         if !self.flusher.swap(true, Ordering::SeqCst) {
+            // A target picked shows at once: the flusher otherwise slept up
+            // to a second between rounds with nothing queued.
+            let nudge = Arc::downgrade(self);
+            crate::capture::frame_tap::set_wake(Some(Arc::new(move || {
+                if let Some(host) = nudge.upgrade() {
+                    host.nudged.store(true, Ordering::SeqCst);
+                    let _held = host.pending.lock().unwrap_or_else(|p| p.into_inner());
+                    host.queued.notify_one();
+                }
+            })));
             let host = Arc::clone(self);
             let app = app.clone();
             std::thread::Builder::new()
@@ -775,6 +856,7 @@ impl PluginHost {
                 let mut loot_seq = 0u64;
                 let mut market_seq = 0u64;
                 let mut kda_seq = 0u64;
+                let mut target_seq = 0u64;
                 let mut stats_seq = 0u64;
                 let mut sheets_seq = 0u64;
                 let mut second_told = Instant::now();
@@ -789,7 +871,7 @@ impl PluginHost {
                     let ready = {
                         let mut pending = host.pending.lock().unwrap_or_else(|p| p.into_inner());
                         let mut ready = take_ready(&mut pending, Instant::now());
-                        if ready.is_empty() {
+                        if ready.is_empty() && !host.nudged.swap(false, Ordering::SeqCst) {
                             let wait = if pending.is_empty() { Duration::from_secs(1) } else { Duration::from_millis(50) };
                             pending = host.queued.wait_timeout(pending, wait).unwrap_or_else(|p| p.into_inner()).0;
                             ready = take_ready(&mut pending, Instant::now());
@@ -802,14 +884,32 @@ impl PluginHost {
                         ready
                     } else {
                         std::thread::sleep(BATCH_WAIT);
-                        let mut more = take_ready(&mut host.pending.lock().unwrap_or_else(|p| p.into_inner()), Instant::now());
+                        let mut pending = host.pending.lock().unwrap_or_else(|p| p.into_inner());
+                        let mut more = take_ready(&mut pending, Instant::now());
                         let mut ready = ready;
                         ready.append(&mut more);
+                        // At most MAX_FLUSH a round, the rest first next
+                        // time; and past MAX_PENDING the oldest go. Every
+                        // ready event went in one flush: a slow one let more
+                        // pile up for the next, 10 s, 28 s, 76 s, 334 s, then
+                        // 1,100 s and counting, every plugin page frozen
+                        // (2026-12-13, page heap on and the PC loaded).
+                        let rest = cap_flush(&mut ready, &mut pending);
+                        if rest > 0 {
+                            wd_note_backlog(rest);
+                        }
                         ready
                     };
+                    let flushing = Instant::now();
+                    let count = ready.len();
+                    let kinds = (count > 0).then(|| event_counts(&ready));
                     wd::PLUGINS.enter(wd::PLUGINS_EVENTS);
                     host.flush(&app, ready);
                     wd::PLUGINS.leave();
+                    if flushing.elapsed() >= SLOW_FLUSH {
+                        tracing::warn!("Plugins: {count} events took {} ms to send ({})",
+                            flushing.elapsed().as_millis(), kinds.unwrap_or_default());
+                    }
                     // Once a second to every plugin page, "second": a page's
                     // own timers stop where the web engine thinks it hidden,
                     // as the dock always is on Linux (never shown), and
@@ -919,6 +1019,15 @@ impl PluginHost {
                                 let data = serde_json::to_value(&e).unwrap_or_default();
                                 host.queue_permitted("events:kda", "kda", e.at, data);
                             }
+                        }
+                    }
+                    // What you selected: the player's record (class, level,
+                    // gear score, combat power, side), or that it isn't one.
+                    if let Some(state) = app.try_state::<AppState>() {
+                        if let Some((next, data)) = state.data_storage.target_since(target_seq) {
+                            target_seq = next;
+                            let at = data.get("at").and_then(Value::as_i64).unwrap_or_default();
+                            host.queue_permitted("events:target", "target", at, data);
                         }
                     }
                     // Your stat sheet, when it changes: kept, so a window
@@ -1050,14 +1159,31 @@ impl PluginHost {
         let body = &packet[at + 2..];
         let off = self.off.read().unwrap_or_else(|p| p.into_inner()).clone();
         let loaded = self.loaded.read().unwrap_or_else(|p| p.into_inner());
+        let state = app.try_state::<AppState>();
         for plugin in loaded.iter().filter(|l| !off.contains(&l.manifest.id)) {
             for d in plugin.decoders.iter().filter(|d| d.opcode == opcode) {
                 let Some(data) = d.decode(body) else { continue };
                 // Only the player's own doings, for a decoder that asks so.
                 if let Some(field) = &d.self_field {
-                    let me = app.try_state::<AppState>().and_then(|s| s.data_storage.local_player_id());
+                    let me = state.as_ref().and_then(|s| s.data_storage.local_player_id());
                     let theirs = data.get(field).and_then(Value::as_i64);
                     if me.is_none() || me != theirs {
+                        continue;
+                    }
+                }
+                // Only monsters' doings (`"npc"`) and yours or your party's
+                // (`"party"`), either one when a decoder names both (see
+                // decoder.rs): the rest is dropped here, before the event is
+                // built, sent and logged.
+                if d.npc_field.is_some() || d.party_field.is_some() {
+                    let entity = |field: &Option<String>| {
+                        field.as_ref().and_then(|f| data.get(f)).and_then(Value::as_i64).and_then(|id| i32::try_from(id).ok())
+                    };
+                    let wanted = state.as_ref().is_some_and(|s| {
+                        entity(&d.npc_field).is_some_and(|id| s.data_storage.is_monster(id))
+                            || entity(&d.party_field).is_some_and(|id| s.data_storage.is_party_or_self(id))
+                    });
+                    if !wanted {
                         continue;
                     }
                 }
@@ -1197,6 +1323,45 @@ impl PluginHost {
     fn with<T>(&self, id: &str, f: impl FnOnce(&Loaded) -> T) -> Option<T> {
         self.loaded.read().unwrap_or_else(|p| p.into_inner()).iter().find(|l| l.manifest.id == id).map(f)
     }
+
+    /// Each loaded plugin's files as they are on disk (`fingerprint`), to
+    /// tell which ones a refresh changed.
+    fn fingerprints(&self) -> HashMap<String, u64> {
+        self.loaded
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter()
+            .map(|l| (l.manifest.id.clone(), fingerprint(&l.dir)))
+            .collect()
+    }
+}
+
+/// A plugin folder's files, each one's path, size and time modified, hashed:
+/// what changes when a developer edits a file or an update installs a new
+/// version. Cheap (no file is read), so Check for updates can reload only
+/// the plugins whose files changed.
+fn fingerprint(dir: &Path) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut files = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(at) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&at) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = entry.metadata() else { continue };
+            if meta.is_dir() {
+                stack.push(path);
+            } else {
+                let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+                files.push((path, meta.len(), modified));
+            }
+        }
+    }
+    files.sort();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    dir.hash(&mut hasher);
+    files.hash(&mut hasher);
+    hasher.finish()
 }
 
 /// An installed plugin checked against the signed catalog its install kept
@@ -1237,12 +1402,12 @@ fn held(p: &PluginInfo) -> bool {
 #[cfg(feature = "online")]
 async fn repair_held(app: &tauri::AppHandle, host: &Arc<PluginHost>, catalog: &catalog::Catalog) -> bool {
     let (Ok(root), Some(state)) = (plugins_dir(app), app.try_state::<AppState>()) else { return false };
-    let mut changed = false;
+    let mut changed = HashSet::new();
     for p in host.list().into_iter().filter(held) {
         let Some(entry) = catalog.plugins.iter().find(|e| e.id == p.id) else { continue };
         if entry.version == p.version && catalog::adopt(entry, &root).is_ok() {
             tracing::info!("Plugins: {} {} checked against the catalog", p.id, p.version);
-            changed = true;
+            changed.insert(p.id.clone());
             continue;
         }
         let asks_more = entry.permissions.iter().any(|x| !p.permissions.contains(x));
@@ -1252,18 +1417,18 @@ async fn repair_held(app: &tauri::AppHandle, host: &Arc<PluginHost>, catalog: &c
         match catalog::install(&state.http, entry, &root, || {}).await {
             Ok(_) => {
                 tracing::info!("Plugins: {} {} installed again from the catalog", entry.id, entry.version);
-                changed = true;
+                changed.insert(entry.id.clone());
             }
             Err(e) => tracing::info!("Plugins: {} could not be installed again: {e}", entry.id),
         }
     }
-    if changed {
+    if !changed.is_empty() {
         host.reload(app);
-        refresh_windows(app, host);
+        refresh_windows(app, host, Some(&changed));
         restore_windows(app);
         let _ = app.emit_to("settings", "plugins-changed", ());
     }
-    changed
+    !changed.is_empty()
 }
 
 fn info(l: &Loaded) -> PluginInfo {
@@ -1402,19 +1567,24 @@ pub struct UpdateCheck {
     pub catalog_error: Option<String>,
 }
 
-/// Reload open plugin windows, closing those whose plugin is gone.
-fn refresh_windows(app: &tauri::AppHandle, host: &PluginHost) {
+/// Reload open plugin windows, closing those whose plugin is gone. With
+/// `only`, just the windows of those plugins, and the dock only when one of
+/// them is docked: the others keep running as they were.
+fn refresh_windows(app: &tauri::AppHandle, host: &PluginHost, only: Option<&HashSet<String>>) {
+    let wanted = |id: &str| only.is_none_or(|ids| ids.contains(id));
     for (label, window) in app.webview_windows() {
         // The dock's page starts its plugins again (or closes, with none).
         if label == dock::LABEL {
-            let _ = window.eval("location.reload()");
+            if only.is_none_or(|ids| ids.iter().any(|id| dock::docks(app, id) || host.with(id, |_| ()).is_none())) {
+                let _ = window.eval("location.reload()");
+            }
             continue;
         }
         let Some(id) = label.strip_prefix("plugin-") else { continue };
-        if host.with(id, |_| ()).is_some() {
-            let _ = window.eval("location.reload()");
-        } else {
+        if host.with(id, |_| ()).is_none() {
             let _ = window.close();
+        } else if wanted(id) {
+            let _ = window.eval("location.reload()");
         }
     }
 }
@@ -1430,8 +1600,30 @@ fn begin_local_refresh(host: &PluginHost) -> Result<std::sync::MutexGuard<'_, ()
 /// Shared by the manual refresh and the local phase of Check for updates.
 fn refresh_local(app: &tauri::AppHandle, host: &Arc<PluginHost>) {
     host.reload(app);
-    refresh_windows(app, host);
+    refresh_windows(app, host, None);
     restore_windows(app);
+}
+
+/// Check for updates' local phase: read the folders again, but reload only
+/// the plugins whose files changed, or that came or went; a check that finds
+/// nothing new leaves every window and the dock running. The plugins that
+/// changed.
+fn refresh_changed(app: &tauri::AppHandle, host: &Arc<PluginHost>) -> HashSet<String> {
+    let before = host.fingerprints();
+    host.reload(app);
+    let after = host.fingerprints();
+    let changed: HashSet<String> = before
+        .iter()
+        .filter(|(id, print)| after.get(*id) != Some(print))
+        .map(|(id, _)| id.clone())
+        .chain(after.keys().filter(|id| !before.contains_key(*id)).cloned())
+        .collect();
+    if !changed.is_empty() {
+        tracing::info!("Plugins: changed on disk, reloaded: {}", changed.iter().cloned().collect::<Vec<_>>().join(", "));
+        refresh_windows(app, host, Some(&changed));
+    }
+    restore_windows(app);
+    changed
 }
 
 /// Main-meter only (allowed_from). Async so window creation can run on the UI thread.
@@ -1481,8 +1673,9 @@ async fn available_updates(app: &tauri::AppHandle, host: &Arc<PluginHost>) -> Re
 }
 
 /// Check for plugin updates: read every plugin folder again (a developer
-/// plugin's source is its folder) and reload open plugin windows so they run
-/// the new files, then ask the signed catalog for newer reviewed versions.
+/// plugin's source is its folder) and reload the open plugin windows whose
+/// files changed, so they run the new ones, then ask the signed catalog for
+/// newer reviewed versions.
 #[tauri::command]
 pub async fn plugin_check_updates(app: tauri::AppHandle) -> Result<UpdateCheck, String> {
     let host = host(&app)?;
@@ -1490,7 +1683,7 @@ pub async fn plugin_check_updates(app: tauri::AppHandle) -> Result<UpdateCheck, 
         let _refresh = begin_local_refresh(&host)?;
         let before: HashMap<String, String> =
             host.list().into_iter().filter(|p| p.error.is_none()).map(|p| (p.id, p.version)).collect();
-        refresh_local(&app, &host);
+        refresh_changed(&app, &host);
         let view = view(&app, &host);
         let updated = view
             .plugins
@@ -1553,6 +1746,7 @@ struct PromptTexts {
     perm_loot: String,
     perm_black_market: String,
     perm_kda: String,
+    perm_target: String,
     perm_stats: String,
     perm_party: String,
     perm_ready: String,
@@ -1629,6 +1823,7 @@ fn prompt_texts(data_dir: Option<&Path>, lang: &str) -> PromptTexts {
         perm_loot: perm("permLoot", "See your loot: the items you pick up or receive, and what you gather"),
         perm_black_market: perm("permBlackMarket", "See the Black Cloud Merchants' stock when you open their shop: the items and their prices"),
         perm_kda: perm("permKda", "Count your kills, assists and deaths against players, naming the players you kill or help kill"),
+        perm_target: perm("permTarget", "See who you have targeted: a player's name, class, level, gear score, combat power, legion, server, Abyss rank and whether they are an ally or an enemy"),
         perm_stats: perm("permStats", "See your character's stats, such as cooldown reduction"),
         perm_party: perm("permParty", "See your party members' names and classes"),
         perm_ready: perm("permReady", "See how many of your party have marked Ready, not who"),
@@ -1699,6 +1894,7 @@ fn describe_permission(t: &PromptTexts, permission: &str) -> String {
         "events:loot" => t.perm_loot.clone(),
         "events:black-market" => t.perm_black_market.clone(),
         "events:kda" => t.perm_kda.clone(),
+        "events:target" => t.perm_target.clone(),
         "events:stats" => t.perm_stats.clone(),
         "events:party" => t.perm_party.clone(),
         "events:ready" => t.perm_ready.clone(),
@@ -2008,7 +2204,9 @@ async fn install_entry(app: &tauri::AppHandle, host: &Arc<PluginHost>, entry: &c
     catalog::install(&http, entry, &dir, phase).await?;
     tracing::info!("Plugins: installed {} {}", entry.id, entry.version);
     host.reload(app);
-    refresh_windows(app, host);
+    // Only the plugin installed: the others, docked beside it or not, keep
+    // running (the dock reloads when it is docked).
+    refresh_windows(app, host, Some(&HashSet::from([entry.id.clone()])));
     restore_windows(app);
     Ok(())
 }
@@ -2273,13 +2471,13 @@ fn open_window(app: &tauri::AppHandle, id: &str, visible: bool) -> Result<(), St
         return Ok(());
     }
     // The size it was left at, else the manifest's panel and its title bar.
-    let (inner_w, inner_h) = saved_size(app, id).unwrap_or((width, height + 30.0));
+    let (inner_w, inner_h) = saved_size(app, id).unwrap_or((crate::ui_scale::css(width), crate::ui_scale::css(height + 30.0)));
     crate::app::note_window_title(&format!("{name} (plugin)"), &label);
     crate::platform::window::share_process(tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::App("plugin-host.html".into())), crate::platform::ProcessGroup::Plugins)
         .initialization_script(format!("window.__A2_PLUGIN_ID__ = {};", serde_json::to_string(id).unwrap_or_default()))
         .title(format!("{name} (plugin)"))
         .inner_size(inner_w, inner_h)
-        .min_inner_size(240.0, (height + 30.0).min(230.0))
+        .min_inner_size(crate::ui_scale::css(240.0), crate::ui_scale::css((height + 30.0).min(230.0)))
         .decorations(false)
         .always_on_top(true)
         .resizable(true)
@@ -2586,9 +2784,19 @@ pub fn plugin_window_fit(app: tauri::AppHandle, window: tauri::WebviewWindow, pl
     require(&app, &id, "window")?;
     // Docked: the dock keeps its size (it holds other plugins). Its tab is
     // shown and opened instead, so the alert is seen; the page shows the
-    // plugin at the dock's top meanwhile (pluginDock.js).
+    // plugin at the dock's top meanwhile (pluginDock.js). Only as the alert
+    // starts (its first fit since the size was given back): a plugin fits
+    // again as its content changes, and each refit raising it reopened the
+    // dock seconds after the player closed it (Shugo's Ledger refits its
+    // Black Market and farming pop-ups every 1-30 s). A new alert after that
+    // is raised by its own a2.window.show().
+    static DOCK_FITTED: std::sync::OnceLock<Mutex<HashSet<String>>> = std::sync::OnceLock::new();
     if window.label() == dock::LABEL {
-        if height.is_some() {
+        let mut fitted = DOCK_FITTED.get_or_init(Mutex::default).lock().unwrap_or_else(|p| p.into_inner());
+        if height.is_none() {
+            fitted.remove(&id);
+        } else if fitted.insert(id.clone()) {
+            drop(fitted);
             dock::note_raised(&app, &id);
             remember_window(&app, &id, Some("shown"));
             dock::sync(&app, Some(&id));
@@ -2598,7 +2806,8 @@ pub fn plugin_window_fit(app: tauri::AppHandle, window: tauri::WebviewWindow, pl
     let before = BEFORE.get_or_init(Mutex::default);
     match height {
         Some(h) => {
-            let h = h.clamp(40.0, 1200.0);
+            // The page's CSS px, at the interface size.
+            let h = crate::ui_scale::css(h.clamp(40.0, 1200.0));
             let scale = window.scale_factor().map_err(|e| e.to_string())?;
             let now = window.inner_size().map_err(|e| e.to_string())?;
             before.lock().unwrap_or_else(|p| p.into_inner()).entry(id).or_insert(now);
@@ -3398,6 +3607,30 @@ fn percent_decode(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_round_sends_at_most_max_flush_and_the_backlog_is_bounded() {
+        use super::{cap_flush, Pending, MAX_FLUSH, MAX_PENDING};
+        let ev = |n: usize, plugin: &str| Pending {
+            at: std::time::Instant::now(),
+            settle: false,
+            read_ms: n as i64,
+            plugin: plugin.to_string(),
+            event: "hit".into(),
+            data: serde_json::Value::Null,
+        };
+        let mut ready: Vec<Pending> = (0..MAX_FLUSH + 5).map(|n| ev(n, "a")).collect();
+        let mut pending = vec![ev(99_999, "b")];
+        assert_eq!(cap_flush(&mut ready, &mut pending), 6);
+        assert_eq!(ready.len(), MAX_FLUSH);
+        let order: Vec<i64> = pending.iter().map(|p| p.read_ms).collect();
+        assert_eq!(order, vec![1000, 1001, 1002, 1003, 1004, 99_999], "the rest first, in order");
+
+        let mut ready = Vec::new();
+        let mut pending: Vec<Pending> = (0..MAX_PENDING + 10).map(|n| ev(n, "a")).collect();
+        assert_eq!(cap_flush(&mut ready, &mut pending), MAX_PENDING);
+        assert_eq!(pending[0].read_ms, 10, "the oldest went");
+    }
+
     #[test]
     fn percent_decode_takes_any_text() {
         assert_eq!(super::percent_decode("a%20b%2Fc"), "a b/c");

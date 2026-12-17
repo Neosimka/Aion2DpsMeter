@@ -271,12 +271,14 @@ impl Drop for Opening {
 /// Open widget `name` of plugin `id`, or show it again if it is open.
 fn open(app: &tauri::AppHandle, id: &str, name: &str, width: f64, height: f64) -> Result<(), String> {
     let (app, id, name) = (app.clone(), id.to_string(), name.to_string());
+    // Asked for in the page's CSS px: at the interface size.
+    let (width, height) = (crate::ui_scale::css(width), crate::ui_scale::css(height));
     if let Some(widget) = app.get_webview_window(&label(&id, &name)) {
         closed().lock().unwrap_or_else(|p| p.into_inner()).remove(widget.label());
         crate::platform::window::set_size(&widget, tauri::LogicalSize::new(width, height).into());
         // Grown past the screen's edge, or the screen it was on gone.
         if let Ok(at) = widget.outer_position() {
-            let (x, y) = keep_on_screen(&app, &widget, (at.x, at.y));
+            let (x, y) = keep_on_screen(&app, &widget, (at.x, at.y), None);
             if (x, y) != (at.x, at.y) {
                 let _ = widget.set_position(tauri::PhysicalPosition::new(x, y));
             }
@@ -314,6 +316,9 @@ fn open(app: &tauri::AppHandle, id: &str, name: &str, width: f64, height: f64) -
     let label = label(&id, &name);
     crate::app::note_window_title(&title, &label);
     let starts_focus_hidden = crate::app::widget_needs_focus_hold(&app, &label);
+    let defer_initial_show = crate::platform::window::widget_build_hidden();
+    let initially_visible =
+        !defer_initial_show && (!starts_focus_hidden || crate::platform::window::HIDE_AFTER_BUILD);
     let front = crate::platform::window::front_window();
     let widget = crate::platform::window::share_process(
         tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::App("plugin-widget.html".into())),
@@ -337,7 +342,7 @@ fn open(app: &tauri::AppHandle, id: &str, name: &str, width: f64, height: f64) -
         // as asked either way.
         .resizable(cfg!(target_os = "linux"))
         .focused(false)
-        .visible(!starts_focus_hidden || crate::platform::window::HIDE_AFTER_BUILD)
+        .visible(initially_visible)
         // Never takes focus, from the start: clicks and drags still reach it.
         // Focusable, tao turns a GTK window's focus back on after its first
         // draw, and KWin gave a new icon the front at its alert (Hirai,
@@ -364,14 +369,23 @@ fn open(app: &tauri::AppHandle, id: &str, name: &str, width: f64, height: f64) -
         }))
     }).or_else(|| beside_left(&app, &id));
     if let Some(at) = place {
-        let (x, y) = keep_on_screen(&app, &widget, at);
+        // An unmapped GTK window has not reported its configured size yet.
+        let initial_size = defer_initial_show.then(|| {
+            let scale = widget.scale_factor().unwrap_or(1.0);
+            tauri::LogicalSize::new(width, height).to_physical::<i32>(scale)
+        });
+        let (x, y) = keep_on_screen(&app, &widget, at, initial_size);
         let _ = widget.set_position(tauri::PhysicalPosition::new(x, y));
     }
     // AION2 closed and the plugin set to hide then: shown when it opens.
     if super::game_hides(&app, &id) {
         super::hold_for_game(&widget);
-    } else if !super::hold_for_hotkey(&widget) && (starts_focus_hidden || crate::app::widget_needs_focus_hold(&app, widget.label())) {
-        crate::app::hold_widget_for_focus(&widget);
+    } else if !super::hold_for_hotkey(&widget) {
+        if starts_focus_hidden || crate::app::widget_needs_focus_hold(&app, widget.label()) {
+            crate::app::hold_widget_for_focus(&widget);
+        } else if defer_initial_show {
+            crate::platform::window::show_on_top_without_focus(&widget);
+        }
     }
     Ok(())
 }
@@ -467,9 +481,16 @@ fn screens(app: &tauri::AppHandle) -> Vec<(i32, i32, u32, u32)> {
 
 /// Puts `widget` back on a screen when it is off all of them (see on_screen),
 /// remembering the new place. `at` is where it is or is about to be.
-fn keep_on_screen(app: &tauri::AppHandle, widget: &tauri::WebviewWindow, at: (i32, i32)) -> (i32, i32) {
-    let size = widget.outer_size().map(|s| (s.width as i32, s.height as i32)).unwrap_or((64, 64));
-    let place = on_screen((at.0, at.1, size.0, size.1), &screens(app));
+fn keep_on_screen(
+    app: &tauri::AppHandle,
+    widget: &tauri::WebviewWindow,
+    at: (i32, i32),
+    initial_size: Option<tauri::PhysicalSize<i32>>,
+) -> (i32, i32) {
+    let size = initial_size
+        .or_else(|| widget.outer_size().ok().map(|s| s.cast()))
+        .unwrap_or_else(|| tauri::PhysicalSize::new(64, 64));
+    let place = on_screen((at.0, at.1, size.width, size.height), &screens(app));
     if place != at {
         tracing::info!("Widgets: {} was off every screen at {},{}: moved to {},{}", widget.label(), at.0, at.1, place.0, place.1);
         if let (Some((id, name)), Some(state)) = (parse_label(widget.label()), app.try_state::<AppState>()) {
@@ -523,7 +544,7 @@ pub fn plugin_widget_area(
 
 /// Where widget `name` of the calling plugin is: `{ x, y, width, height }`
 /// in physical screen pixels, and the work area of the screen it is on
-/// (`screen`, the same), or null when it is not open.
+/// (`screen`, the same), or null when it has no geometry yet.
 #[tauri::command]
 pub fn plugin_widget_where(app: tauri::AppHandle, window: tauri::WebviewWindow, plugin: Option<String>, name: String) -> Result<Value, String> {
     let id = window_plugin(&window, plugin.as_deref())?;
@@ -536,12 +557,40 @@ pub fn plugin_widget_where(app: tauri::AppHandle, window: tauri::WebviewWindow, 
         None => widget.outer_position().map_err(|e| e.to_string())?,
     };
     let size = widget.outer_size().map_err(|e| e.to_string())?;
+    // Tao has no configured geometry before the first X11 map. Returning
+    // zero coordinates here lets a plugin accidentally overwrite its saved place.
+    if (size.width == 0 || size.height == 0) && crate::platform::window::widget_build_hidden() {
+        return Ok(Value::Null);
+    }
     let screen = widget.current_monitor().ok().flatten().map(|m| {
         let area = m.work_area();
         serde_json::json!({ "x": area.position.x, "y": area.position.y,
                             "width": area.size.width, "height": area.size.height })
     });
     Ok(serde_json::json!({ "x": at.x, "y": at.y, "width": size.width, "height": size.height, "screen": screen }))
+}
+
+/// The screen the game is on, for a widget meant to sit over it (physical
+/// pixels, the whole screen, and its scale): the game window's (Windows),
+/// else the meter's overlay's, which players keep over the game, else the
+/// primary screen. `from` says which.
+#[tauri::command]
+pub fn plugin_game_screen(app: tauri::AppHandle, window: tauri::WebviewWindow, plugin: Option<String>) -> Result<Value, String> {
+    let id = window_plugin(&window, plugin.as_deref())?;
+    require(&app, &id, "widgets")?;
+    let monitor_json = |m: &tauri::Monitor, from: &str| {
+        serde_json::json!({ "x": m.position().x, "y": m.position().y, "width": m.size().width,
+                            "height": m.size().height, "scale": m.scale_factor(), "from": from })
+    };
+    let monitors = app.available_monitors().unwrap_or_default();
+    if let Some((x, y, width, height)) = crate::platform::window_detector::game_screen() {
+        let scale = monitors.iter().find(|m| m.position().x == x && m.position().y == y).map_or(1.0, |m| m.scale_factor());
+        return Ok(serde_json::json!({ "x": x, "y": y, "width": width, "height": height, "scale": scale, "from": "game" }));
+    }
+    if let Some(m) = app.get_webview_window("main").and_then(|w| w.current_monitor().ok().flatten()) {
+        return Ok(monitor_json(&m, "meter"));
+    }
+    Ok(app.primary_monitor().ok().flatten().map_or(Value::Null, |m| monitor_json(&m, "primary")))
 }
 
 /// Move widget `name` of the calling plugin to `x, y` (physical screen
@@ -924,5 +973,21 @@ mod tests {
         assert_eq!(beside([].into_iter()), None);
         let places = [(100, 50, 80, 90), (300, 400, 80, 90), (200, 60, 80, 90)];
         assert_eq!(beside(places.into_iter()), Some((386, 400)));
+    }
+}
+
+/// The interface size changed: each open widget at the size its plugin asked
+/// for (kept in CSS px), times the new zoom.
+pub fn refit_all(app: &tauri::AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    for (label, widget) in app.webview_windows() {
+        let Some((id, name)) = label.strip_prefix("pw_").and_then(|rest| rest.split_once('_')) else { continue };
+        let Some((w, h)) = state.settings.get(&size_key(id, name)).and_then(|v| {
+            let mut parts = v.split(',').map(|p| p.trim().parse::<f64>().ok());
+            Some((parts.next()??, parts.next()??))
+        }) else {
+            continue;
+        };
+        crate::platform::window::set_size(&widget, tauri::LogicalSize::new(crate::ui_scale::css(w), crate::ui_scale::css(h)).into());
     }
 }

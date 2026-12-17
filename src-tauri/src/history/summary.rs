@@ -15,7 +15,7 @@ struct DungeonBosses {
 
 static DUNGEON_BOSSES: LazyLock<DungeonBosses> = LazyLock::new(|| {
     let data: serde_json::Value =
-        serde_json::from_str(include_str!("../../../src/data/dungeon_bosses.json")).unwrap_or_default();
+        crate::data_files::table("dungeon_bosses.json", include_str!("../../../src/data/dungeon_bosses.json")).unwrap_or_default();
     let ids = |key: &str| -> HashSet<i32> {
         data[key].as_array().into_iter().flatten().filter_map(|v| v.as_i64()).map(|v| v as i32).collect()
     };
@@ -27,6 +27,10 @@ static DUNGEON_BOSSES: LazyLock<DungeonBosses> = LazyLock::new(|| {
         .collect();
     DungeonBosses { finals: ids("finalBosses"), raids: ids("raids"), tiers }
 });
+
+pub(super) fn is_final_boss(mob_code: i32) -> bool {
+    DUNGEON_BOSSES.finals.contains(&mob_code)
+}
 
 /// Above this, a max HP that came from live readings (not the spawn record)
 /// may be short of the boss's real HP: readings past it are refused (#70).
@@ -57,9 +61,11 @@ pub fn of(record: &FightRecord) -> FightSummary {
         my_job: me.map(|a| a.job.clone()).unwrap_or_default(),
         my_server: me.map(|a| a.server_id).filter(|&s| s != 0).unwrap_or(record.server_id),
         my_damage,
+        my_parse: me.and_then(|a| a.parse),
+        my_parse_cp: me.and_then(|a| a.parse_cp),
         my_certain: record.local_actor_id.is_some() || record.dungeon_id != 0,
         outcome: outcome(record).to_string(),
-        final_boss: DUNGEON_BOSSES.finals.contains(&record.mob_code),
+        final_boss: is_final_boss(record.mob_code),
         raid: DUNGEON_BOSSES.raids.contains(&record.dungeon_id),
         dungeon_tier: DUNGEON_BOSSES.tiers.get(&record.dungeon_id).copied().unwrap_or(0),
     }

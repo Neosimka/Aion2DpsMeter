@@ -29,8 +29,7 @@ pub const CHANGELOG_URL: &str = "https://raw.githubusercontent.com/Neosimka/Aion
 
 /// The update key's public half (Ed25519), made 2026-10-27. The private
 /// half is kept off the repository, on the publisher's PC.
-#[allow(dead_code)]
-const UPDATE_PUBLIC_KEY_HEX: &str = "dab40e70aa5e31e705c0b4b178d17c8a40859bec4aa2dcc9cff088b958b5c020";
+pub(crate) const UPDATE_PUBLIC_KEY_HEX: &str = "dab40e70aa5e31e705c0b4b178d17c8a40859bec4aa2dcc9cff088b958b5c020";
 
 /// Whether a manifest without a signature is refused. Off in 2.0.80, which
 /// started the signing; on from 2.0.81 (security audit H1).
@@ -66,6 +65,10 @@ pub struct Manifest {
     pub deb_sha256: String,
     #[serde(default)]
     pub rpm_sha256: String,
+    /// The newest game-data set out (`crate::game_data`); 0 when the
+    /// manifest names none. Meters before 2.1.25 ignore it.
+    #[serde(default)]
+    pub data_serial: u64,
 }
 
 /// Fetch the manifest and read it.
@@ -176,6 +179,14 @@ mod tests {
         assert!(verify(&public, br#"{"version":"9.9.9"}"#, &sig).is_err());
         assert!(verify(UPDATE_PUBLIC_KEY_HEX, body, &sig).is_err());
         assert!(verify(&public, body, "zz").is_err());
+    }
+
+    #[test]
+    fn the_manifest_names_its_game_data_or_none() {
+        let with: Manifest = serde_json::from_str(r#"{"version":"2.1.25","dataSerial":2026121501}"#).unwrap();
+        assert_eq!(with.data_serial, 2026121501);
+        let shipped: Manifest = serde_json::from_str(include_str!("../../latest-v2.json")).unwrap();
+        assert!(!shipped.version.is_empty(), "the repository's manifest still reads");
     }
 
     #[test]

@@ -1595,6 +1595,9 @@ fn update_settings(
         if key == ALL_TARGETS_WINDOW_KEY {
             apply_all_targets_window(&state, &value);
         }
+        if key == crate::ui_scale::KEY {
+            crate::ui_scale::changed(&app, &value);
+        }
         if key == TRAIN_TIME_LIMIT_KEY {
             state.data_storage.set_train_limit_ms(value.trim().parse().unwrap_or(0));
         }
@@ -2101,6 +2104,9 @@ async fn write_cached_icon(app: tauri::AppHandle, key: String, data: String) -> 
 #[tauri::command]
 async fn check_for_update(app: tauri::AppHandle, state: tauri::State<'_, AppState>, ask: Option<bool>) -> Result<serde_json::Value, String> {
     let manifest = crate::update_check::fetch(&state.http).await?;
+    // Newer game data, when the manifest names some (crate::game_data): in
+    // the background, whatever comes of the meter's own update.
+    spawn_game_data_check(&app, &state, manifest.data_serial);
     let current = env!("CARGO_PKG_VERSION");
     let latest = manifest.version.trim_start_matches(['v', 'V']).to_string();
     if !crate::update_check::newer(&latest, current) {
@@ -2129,6 +2135,31 @@ async fn check_for_update(app: tauri::AppHandle, state: tauri::State<'_, AppStat
         (_, false) => "update",
     };
     Ok(serde_json::json!({ "state": state, "latest": latest }))
+}
+
+#[cfg(feature = "online")]
+/// Download the game data `hint` names if it is newer than this meter's
+/// (crate::game_data), then reload what reads it.
+fn spawn_game_data_check(app: &tauri::AppHandle, state: &AppState, hint: u64) {
+    let (http, app_data_dir, data_dir, handle) =
+        (state.http.clone(), state.app_data_dir.clone(), state.i18n_data_dir.clone(), app.clone());
+    tauri::async_runtime::spawn(async move {
+        crate::game_data::check(&http, &app_data_dir, data_dir, hint, move |serial| game_data_applied(&handle, serial)).await;
+    });
+}
+
+#[cfg(feature = "online")]
+/// A game-data set was just put in place: the skill and NPC names are read
+/// again (each lookup swaps its table under its own lock, so a reader sees
+/// the old table or the new one, never half), and the pages are told to read
+/// their dictionaries again (i18n.js). The rest reads it from the next start.
+fn game_data_applied(app: &tauri::AppHandle, serial: u64) {
+    let state = app.state::<AppState>();
+    if let Some(dir) = state.i18n_data_dir.as_deref() {
+        let language = state.settings.get("dpsMeter.language").unwrap_or_else(|| "en".to_string());
+        i18n::lookup::load_language(&state.skill_lookup, &state.npc_lookup, dir, &language);
+    }
+    let _ = app.emit("game-data-updated", serial);
 }
 
 #[cfg(feature = "online")]
@@ -3410,7 +3441,7 @@ window.__A2_VIEW__ = 'settings';
 
 fn build_settings_window(app: &tauri::AppHandle) -> Result<(), String> {
     platform::window_startup::begin_settings_load();
-    let (x, y, _, _) = birth_place(app, Some("settings"), (760.0, 820.0), false);
+    let (x, y, _, _) = birth_place(app, Some("settings"), (crate::ui_scale::css(760.0), crate::ui_scale::css(820.0)), false);
     let window = platform::window::share_process(tauri::WebviewWindowBuilder::new(
         app,
         "settings",
@@ -3428,8 +3459,8 @@ fn build_settings_window(app: &tauri::AppHandle) -> Result<(), String> {
     .resizable(true)
     .skip_taskbar(false)
     .position(x, y)
-    .inner_size(760.0, 820.0)
-    .min_inner_size(520.0, 420.0)
+    .inner_size(crate::ui_scale::css(760.0), crate::ui_scale::css(820.0))
+    .min_inner_size(crate::ui_scale::css(520.0), crate::ui_scale::css(420.0))
     // Built visible on Windows, with the app's background colour to cover the
     // load rather than flashing white. Building it hidden is not an option
     // there: a hidden WebView2 window may never load its content, so a
@@ -3441,11 +3472,11 @@ fn build_settings_window(app: &tauri::AppHandle) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     platform::window::joined(&window, platform::ProcessGroup::Meter);
     platform::window_startup::prepare_settings(&window);
-    platform::window::set_size(&window, tauri::Size::Logical(tauri::LogicalSize { width: 760.0, height: 820.0 }));
+    platform::window::set_size(&window, tauri::Size::Logical(tauri::LogicalSize { width: crate::ui_scale::css(760.0), height: crate::ui_scale::css(820.0) }));
 
     if !restore_window_geometry(app, &window, "settings") {
         platform::window_startup::center_before_show(app, &window,
-            tauri::LogicalSize { width: 760.0, height: 820.0 });
+            tauri::LogicalSize { width: crate::ui_scale::css(760.0), height: crate::ui_scale::css(820.0) });
     }
     Ok(())
 }
@@ -3684,7 +3715,7 @@ fn open_fight_window(app: &tauri::AppHandle, label: &str) -> Result<(), String> 
     // showed at the default spot first (see birth_place).
     let step = app.webview_windows().keys().filter(|l| l.starts_with("details-")).count() as f64;
     let offset = (step % 6.0) * 34.0;
-    let (x, y, w, h) = birth_place(app, Some(FIGHT_WINDOW_KEY), (1180.0, 760.0), true);
+    let (x, y, w, h) = birth_place(app, Some(FIGHT_WINDOW_KEY), (crate::ui_scale::css(1180.0), crate::ui_scale::css(760.0)), true);
 
     let window = platform::window::share_process(tauri::WebviewWindowBuilder::new(
         app,
@@ -3700,7 +3731,7 @@ fn open_fight_window(app: &tauri::AppHandle, label: &str) -> Result<(), String> 
     .skip_taskbar(false)
     .position(x + offset, y + offset)
     .inner_size(w, h)
-    .min_inner_size(520.0, 360.0)
+    .min_inner_size(crate::ui_scale::css(520.0), crate::ui_scale::css(360.0))
     .background_color(tauri::window::Color(10, 14, 22, 255))
     .build()
     .map_err(|e| e.to_string())?;
@@ -3712,7 +3743,7 @@ fn open_fight_window(app: &tauri::AppHandle, label: &str) -> Result<(), String> 
 /// The History window. Persistent by design — it is the browser you pick fights
 /// from, and it stays put while those fights open in windows of their own.
 fn open_history_window_inner(app: &tauri::AppHandle) -> Result<(), String> {
-    let (x, y, w, h) = birth_place(app, Some("history"), (1100.0, 720.0), true);
+    let (x, y, w, h) = birth_place(app, Some("history"), (crate::ui_scale::css(1100.0), crate::ui_scale::css(720.0)), true);
     let window = platform::window::share_process(tauri::WebviewWindowBuilder::new(
         app,
         "history",
@@ -3727,7 +3758,7 @@ fn open_history_window_inner(app: &tauri::AppHandle) -> Result<(), String> {
     .skip_taskbar(false)
     .position(x, y)
     .inner_size(w, h)
-    .min_inner_size(480.0, 360.0)
+    .min_inner_size(crate::ui_scale::css(480.0), crate::ui_scale::css(360.0))
     .background_color(tauri::window::Color(10, 14, 22, 255))
     .build()
     .map_err(|e| e.to_string())?;
@@ -3753,7 +3784,7 @@ fn close_tool_window(window: tauri::Window) {
 /// A remembered position still wins — this is only the first-run geometry.
 fn open_details_windowed(app: &tauri::AppHandle) -> Result<(), String> {
     let placed = details_geometry_is_user_placed(app).then_some("details");
-    let (x, y, w, h) = birth_place(app, placed, (1180.0, 760.0), true);
+    let (x, y, w, h) = birth_place(app, placed, (crate::ui_scale::css(1180.0), crate::ui_scale::css(760.0)), true);
     let window = platform::window::share_process(tauri::WebviewWindowBuilder::new(
         app,
         "details",
@@ -3768,7 +3799,7 @@ fn open_details_windowed(app: &tauri::AppHandle) -> Result<(), String> {
     .skip_taskbar(false)
     .position(x, y)
     .inner_size(w, h)
-    .min_inner_size(520.0, 360.0)
+    .min_inner_size(crate::ui_scale::css(520.0), crate::ui_scale::css(360.0))
     // Visible, with the app background painted behind the load — same reason as
     // the monitor-filling path: a hidden WebView2 window may never load at all.
     .background_color(tauri::window::Color(10, 14, 22, 255))
@@ -3983,7 +4014,7 @@ fn begin_tool_resize(window: tauri::WebviewWindow, min_width: f64, min_height: f
     if window.label() == "main" {
         return;
     }
-    platform::window::release_size(&window, tauri::LogicalSize::new(min_width, min_height));
+    platform::window::release_size(&window, tauri::LogicalSize::new(crate::ui_scale::css(min_width), crate::ui_scale::css(min_height)));
     std::thread::spawn(move || {
         // Wait for release; use stable size only if the X11 pointer query fails.
         std::thread::sleep(Duration::from_millis(150));
@@ -4069,7 +4100,7 @@ async fn replay_file(state: tauri::State<'_, AppState>, file_path: String) -> Re
         // Load DOT IDs
         if let Some(ref data_dir) = i18n_dir {
             let mut dot_ids = std::collections::HashSet::new();
-            if let Ok(text) = std::fs::read_to_string(data_dir.join("dot_skill_ids.json")) {
+            if let Some(text) = crate::data_files::read(Some(data_dir), "dot_skill_ids.json") {
                 if let Ok(ids) = serde_json::from_str::<Vec<i32>>(&text) {
                     for id in ids { dot_ids.insert(id); }
                 }
@@ -4308,6 +4339,13 @@ pub fn run() {
     elevate_at_start();
 
     let mut context = tauri::generate_context!();
+    // The pages read a game-data update's files where it has them
+    // (crate::game_data); the built-in ones stay what data_files reads as built.
+    #[cfg(feature = "online")]
+    {
+        let built = context.set_assets(Box::new(crate::game_data::NoAssets));
+        context.set_assets(Box::new(crate::game_data::UpdatedAssets::over(built)));
+    }
     if platform::window_startup::loads_hidden()
         && let Some(main) = context.config_mut().app.windows.iter_mut().find(|w| w.label == "main")
     {
@@ -4318,6 +4356,8 @@ pub fn run() {
         // Every window but the meter itself asks its browser to keep its
         // memory low: they draw a widget, a pin or the plugins' pages.
         .on_page_load(|webview, payload| {
+            // Every page at the interface size (Settings → Meter).
+            crate::ui_scale::apply_to(webview);
             if payload.event() == tauri::webview::PageLoadEvent::Finished && webview.label() != "main" {
                 platform::window::lean_memory(webview);
             }
@@ -4539,9 +4579,17 @@ pub fn run() {
             }
 
             // The translations ship built into the app, not beside it
-            // (crate::data_files): read them from its pages.
-            let resolver = app.asset_resolver();
-            crate::data_files::set_embedded(move |path| resolver.get(path.to_string()).map(|asset| asset.bytes().to_vec()));
+            // (crate::data_files): read them from its pages. (A build with
+            // game-data updates set that up with its pages, in run.)
+            #[cfg(not(feature = "online"))]
+            {
+                let resolver = app.asset_resolver();
+                crate::data_files::set_embedded(move |path| resolver.get(path.to_string()).map(|asset| asset.bytes().to_vec()));
+            }
+            // A game-data update downloaded before, checked again, read in
+            // place of the built-in data from here on (crate::game_data).
+            #[cfg(feature = "online")]
+            crate::game_data::load_at_start(&app_data_dir);
 
             // Load resources — try multiple paths (dev vs production)
             let skill_lookup = SkillLookup::new();
@@ -4551,6 +4599,13 @@ pub fn run() {
             let resource_dir = app.path().resource_dir()
                 .unwrap_or_else(|_| std::path::PathBuf::from("."));
             let candidate_dirs = [
+                // Dev: the source tree's data, by absolute path. A dev meter
+                // set to run as administrator starts again in System32, where
+                // the relative paths below find nothing, and the resource copy
+                // in target/debug has the tables but not the translations, so
+                // it knew no NPC: Boss mode stayed empty, Details showed ids.
+                #[cfg(debug_assertions)]
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("src").join("data"),
                 resource_dir.join("data"),                        // production: resources/data
                 resource_dir.join("_up_").join("src").join("data"), // production: resources/_up_/src/data (from ../src/data)
                 resource_dir.join("..").join("src").join("data"), // dev: src-tauri/../src/data
@@ -4571,7 +4626,7 @@ pub fn run() {
 
             if let Some(ref data_dir) = found_data_dir {
                 // Load DOT skill IDs (language-independent)
-                if let Ok(text) = std::fs::read_to_string(data_dir.join("dot_skill_ids.json")) {
+                if let Some(text) = crate::data_files::read(Some(data_dir), "dot_skill_ids.json") {
                     if let Ok(ids) = serde_json::from_str::<Vec<i32>>(&text) {
                         for id in ids { dot_ids.insert(id); }
                         tracing::info!("Loaded {} DOT skill IDs", dot_ids.len());
@@ -4624,7 +4679,7 @@ pub fn run() {
                     .ok();
             }
             if let Some(ref data_dir) = found_data_dir
-                && let Ok(text) = std::fs::read_to_string(data_dir.join("abnormals.json"))
+                && let Some(text) = crate::data_files::read(Some(data_dir), "abnormals.json")
             {
                 data_storage.set_abnormal_stack_limits(crate::capture::abnormal::stack_limits(&text));
             }
@@ -4643,6 +4698,7 @@ pub fn run() {
             // uploads on by itself, audit H3).
             let new_install = !app_data_dir.join("settings.json").exists();
             let settings = Settings::new(app_data_dir.clone());
+            crate::ui_scale::load(settings.get(crate::ui_scale::KEY));
             platform::window::set_main_anchor(platform::meter_anchor::Anchor::from_setting(
                 settings.get(METER_ANCHOR_KEY).as_deref(),
             ));
@@ -4735,6 +4791,12 @@ pub fn run() {
             let capture_suspended = state.capture_suspended.clone();
 
             app.manage(state);
+            // A debug build pointed at a local game-data publish
+            // (A2_GAME_DATA_URL) checks it at once, not after the manifest.
+            #[cfg(feature = "online")]
+            if crate::game_data::overridden() {
+                spawn_game_data_check(app.handle(), &app.state::<AppState>(), 0);
+            }
             // Damage Numbers, when on, from the start.
             crate::damage_numbers::sync(&app.handle().clone());
             // Aion2DpsMeter : les barres de recharges allumées la dernière fois.
@@ -5358,8 +5420,16 @@ pub fn run() {
                         let Some(state) = handle.try_state::<AppState>() else { return };
                         let _saving = state.fight_save.lock();
                         if state.data_storage.damage_generation() > 0 {
-                            let records = state.dps_calculator.try_lock()
-                                .map(|mut calc| calc.snapshot_boss_fights());
+                            let records = state.dps_calculator.try_lock().map(|mut calc| {
+                                let records = calc.snapshot_boss_fights();
+                                // After the save, so a fight is saved before
+                                // its target can go.
+                                let gone = calc.forget_stale_targets();
+                                if gone > 0 {
+                                    tracing::debug!("Forgot {gone} open-world targets not hit for 20 min");
+                                }
+                                records
+                            });
                             if let Some(records) = records {
                                 // The calculator guard is gone before any disk I/O.
                                 let names = share::SliceNames::of(&state.data_storage);
@@ -5560,6 +5630,7 @@ pub fn run() {
             crate::plugins::plugin_screenshot,
             crate::plugins::widgets::plugin_widget_area,
             crate::plugins::widgets::plugin_widget_where,
+            crate::plugins::widgets::plugin_game_screen,
             crate::plugins::widgets::plugin_widget_place,
             set_meter_shown,
             meter_shown,
