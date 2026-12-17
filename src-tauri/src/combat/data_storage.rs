@@ -124,6 +124,8 @@ pub struct OwnHit {
     /// A consumable's heal (a potion, serum, elixir or food: skills 2-2.99M
     /// and their 8-digit forms), yours on yourself.
     pub item: bool,
+    /// A hit of yours (or your summon's) that missed: `damage` is 0.
+    pub miss: bool,
 }
 
 /// Whether a skill is a consumable's (a potion, serum, elixir, food or
@@ -151,7 +153,7 @@ static OPEN_WORLD_MAPS: std::sync::LazyLock<HashSet<i32>> = std::sync::LazyLock:
     struct Table {
         maps: HashSet<i32>,
     }
-    serde_json::from_str::<Table>(include_str!("../../../src/data/open_world_maps.json"))
+    crate::data_files::table::<Table>("open_world_maps.json", include_str!("../../../src/data/open_world_maps.json"))
         .map(|t| t.maps)
         .unwrap_or_default()
 });
@@ -505,6 +507,18 @@ pub struct TargetCombatData {
 
 impl TargetCombatData {
     fn clone_light(&self) -> Self {
+        self.clone_with(true)
+    }
+
+    /// Totals only: each actor without its per-skill table. Picking a target
+    /// needs no more, and the meter's tick copied every target's skills
+    /// while holding the lock the parser writes under: 400 ms at 2,000
+    /// targets, an Abyss evening's worth (Hirai, SV46X3, 2026-12).
+    fn clone_summary(&self) -> Self {
+        self.clone_with(false)
+    }
+
+    fn clone_with(&self, skills: bool) -> Self {
         let actors = self.actors.iter().map(|(&id, actor)| {
             (id, ActorCombatData {
                 total_damage: actor.total_damage,
@@ -516,7 +530,11 @@ impl TargetCombatData {
                 received_skills: actor.received_skills.clone(),
                 last_damage_time: actor.last_damage_time,
                 job: actor.job,
-                skills: actor.skills.iter().map(|(&key, skill)| (key, skill.clone_light())).collect(),
+                skills: if skills {
+                    actor.skills.iter().map(|(&key, skill)| (key, skill.clone_light())).collect()
+                } else {
+                    HashMap::new()
+                },
             })
         }).collect();
         Self {
@@ -662,6 +680,16 @@ pub struct DataStorage {
     flight_powers: Mutex<crate::capture::flight_power::FlightPowers>,
     /// Your kills, assists and deaths (see `combat::kda`). Its own lock.
     kda: Mutex<Kda>,
+    /// What you have selected (`capture::target`), for plugins.
+    target: Mutex<TargetState>,
+}
+
+/// Your target as plugins hear it: the entity and, for a player, their record.
+#[derive(Default)]
+struct TargetState {
+    entity: Option<i32>,
+    seq: u64,
+    event: serde_json::Value,
 }
 
 /// The timeline and when it was last pruned.
@@ -673,8 +701,16 @@ struct AbnormalLog {
 struct Inner {
     /// Aggregated combat data per target (replaces raw packet storage)
     target_combat: HashMap<i32, TargetCombatData>,
+    /// The target each actor hit last, and when (`fight_of`): looking it up
+    /// meant a walk through every target on each heal and each hit taken,
+    /// thousands of them after hours in the Abyss (Hirai, SV46X3). It can
+    /// name a target since cleared; `fight_of` then walks after all.
+    last_target: HashMap<i32, (i64, i32)>,
     /// Job class detected per actor (across all targets, for summon matching)
     actor_jobs: HashMap<i32, JobClass>,
+    /// Each player's class by the skills they use (`ClassVotes`): what
+    /// `actor_jobs` and their rows' `job` follow. Not for summons.
+    class_votes: HashMap<i32, ClassVotes>,
 
     nickname_storage: HashMap<i32, String>,
     /// Bumped whenever `nickname_storage` changes, so the meter redraws a
@@ -1009,7 +1045,9 @@ impl DataStorage {
         Self {
             inner: RwLock::new(Inner {
                 target_combat: HashMap::new(),
+                last_target: HashMap::new(),
                 actor_jobs: HashMap::new(),
+                class_votes: HashMap::new(),
                 nickname_storage: HashMap::new(),
                 names_generation: 0,
                 party_generation: 0,
@@ -1132,6 +1170,7 @@ impl DataStorage {
             black_markets: Mutex::new(Default::default()),
             flight_powers: Mutex::new(Default::default()),
             kda: Mutex::new(Kda::default()),
+            target: Mutex::new(TargetState::default()),
         }
     }
 
@@ -1449,6 +1488,7 @@ impl DataStorage {
             heal: false,
             incoming: false,
             item: false,
+            miss: false,
         };
         let mut hits = self.own_hits.lock();
         // Nobody took them (the window closed in between): the newest only.
@@ -1456,6 +1496,34 @@ impl DataStorage {
             hits.drain(..OWN_HITS_KEPT / 2);
         }
         hits.push(hit);
+    }
+
+    /// Keep a miss for Damage Numbers if the hit was yours (or your summon's).
+    fn capture_own_miss(&self, inner: &Inner, target: i32, actor: i32, skill: i32) {
+        if !self.own_hits_wanted.load(Ordering::Relaxed) {
+            return;
+        }
+        let Some(me) = inner.local_player_id else { return };
+        if i64::from(summon_resolver::resolve(actor, &inner.summon_storage)) != me || i64::from(target) == me {
+            return;
+        }
+        self.keep_own_hit(OwnHit {
+            at: now_ms(),
+            skill,
+            damage: 0,
+            hits: 1,
+            crit: false,
+            back: false,
+            front: false,
+            perfect: false,
+            double: false,
+            dot: false,
+            target,
+            heal: false,
+            incoming: false,
+            item: false,
+            miss: true,
+        });
     }
 
     /// Keep a heal for Damage Numbers if it is yours (or your summon's). Not
@@ -1486,6 +1554,7 @@ impl DataStorage {
                     heal: true,
                     incoming: true,
                     item: false,
+                    miss: false,
                 });
             }
             return;
@@ -1505,6 +1574,7 @@ impl DataStorage {
             heal: true,
             incoming: false,
             item: is_item_skill(skill),
+            miss: false,
         };
         let mut hits = self.own_hits.lock();
         if hits.len() >= OWN_HITS_KEPT {
@@ -1545,6 +1615,7 @@ impl DataStorage {
             heal,
             incoming: true,
             item: false,
+            miss: false,
         });
     }
 
@@ -1578,6 +1649,7 @@ impl DataStorage {
             heal: false,
             incoming: true,
             item: false,
+            miss: false,
         });
     }
 
@@ -2799,9 +2871,18 @@ impl DataStorage {
             inner.hostile_target_ids.insert(target_id);
         }
 
-        // Track actor job
-        if let Some(job) = JobClass::convert_from_skill(skill_code) {
-            inner.actor_jobs.entry(actor_id).or_insert(job);
+        // Track actor job: a player's by most skills (`ClassVotes`), a
+        // summon's by its first.
+        match vote_class(&mut inner, actor_id, skill_code) {
+            Some(Some(job)) => {
+                inner.actor_jobs.insert(actor_id, job);
+            }
+            Some(None) => {}
+            None => {
+                if let Some(job) = JobClass::convert_from_skill(skill_code) {
+                    inner.actor_jobs.entry(actor_id).or_insert(job);
+                }
+            }
         }
 
         // Boss encounter auto-reset: if this target is a boss and the current
@@ -2810,6 +2891,7 @@ impl DataStorage {
         if is_boss_target && !inner.has_boss_in_segment && !inner.target_combat.is_empty() {
             tracing::info!("Boss encounter auto-reset: boss entity {} hit, clearing trash segment", target_id);
             inner.target_combat.clear();
+            inner.last_target.clear();
             inner.held_dot_ticks.clear();
             inner.dead_entity_ids.clear();
             inner.has_boss_in_segment = true;
@@ -2898,6 +2980,11 @@ impl DataStorage {
     /// and no total, hit count or fight time moves. False when not counted.
     pub fn append_no_damage_hit(&self, target_id: i32, actor_id: i32, skill_code: i32, kind: NoDamageHit) -> bool {
         let mut inner = self.inner.write();
+        // Before the lookup below: a miss that opens a fight has no actor yet,
+        // and Damage Numbers shows it all the same.
+        if matches!(kind, NoDamageHit::Miss) {
+            self.capture_own_miss(&inner, target_id, actor_id, skill_code);
+        }
         let Some(actor) = inner.target_combat.get_mut(&target_id).and_then(|t| t.actors.get_mut(&actor_id)) else {
             return false;
         };
@@ -3250,6 +3337,89 @@ impl DataStorage {
         kind
     }
 
+    /// You selected `entity` (`capture::target`). Told only when it changed:
+    /// the game sends it again as the target's own target changes. Clearing
+    /// the target sends nothing, so it stands until another is picked or it
+    /// leaves the world.
+    pub fn note_target(&self, entity: i32) {
+        if self.target.lock().entity == Some(entity) {
+            return;
+        }
+        let event = {
+            let inner = self.inner.read();
+            let recaps = self.death_recaps.lock();
+            let profile = recaps.profile_of(entity).cloned();
+            let player = profile.is_some();
+            let profile = profile.unwrap_or_default();
+            let name = profile.name.clone().or_else(|| inner.nickname_storage.get(&entity).cloned());
+            let me = inner.local_player_id.and_then(|id| i32::try_from(id).ok());
+            let own_region = (inner.self_server != 0).then_some(inner.self_server / 100 % 10);
+            // Their legion's server, else one a kill or loot record named,
+            // else the record's own field for it, the first of your region.
+            let server = profile
+                .server_id
+                .or_else(|| name.as_deref().and_then(|n| inner.player_servers.get(n.trim()).copied()))
+                .or_else(|| profile.home_servers.iter().copied().find(|s| own_region.is_none_or(|r| s / 100 % 10 == r)))
+                .filter(|&s| s != 0);
+            // Ally or enemy, as kills are counted: your party, else your side
+            // of the Abyss pairing, else your faction. Unknown without a server.
+            let side = if !player {
+                None
+            } else if Some(entity) == me || in_party(&inner, entity) {
+                Some("ally")
+            } else {
+                drop(inner);
+                let own = self.own_server();
+                let pairing = crate::capture::matchup::latest().map(|m| m.servers);
+                server.filter(|_| own != 0).map(|s| {
+                    if crate::combat::kda::killer_on_your_side(own, s, None, pairing.as_deref()) { "ally" } else { "enemy" }
+                })
+            };
+            serde_json::json!({
+                "at": now_ms(),
+                "entityId": entity,
+                "player": player,
+                "name": if player { name } else { None },
+                "serverId": server.filter(|_| player),
+                "legion": profile.legion,
+                "class": profile.class.map(death_recap::class_key),
+                "level": profile.level,
+                "gearScore": profile.gear_score,
+                "combatPower": profile.combat_power,
+                "abyssGrade": profile.abyss_grade,
+                "side": side,
+            })
+        };
+        {
+            let mut target = self.target.lock();
+            target.entity = Some(entity);
+            target.seq += 1;
+            target.event = event;
+        }
+        crate::capture::frame_tap::wake();
+    }
+
+    /// `id` left your view (`47 36`, out of range) or the world: if it was
+    /// your target, you have none now (the game drops it too).
+    pub fn note_left_view(&self, id: i32) {
+        let mut target = self.target.lock();
+        if target.entity == Some(id) {
+            target.entity = None;
+            target.seq += 1;
+            target.event = serde_json::json!({ "at": now_ms(), "entityId": null, "player": false });
+            drop(target);
+            crate::capture::frame_tap::wake();
+        }
+    }
+
+    /// Your target, if it changed since `seq` was read, and the count to ask
+    /// with next time. Only the latest: a window opened later gets what is
+    /// selected now.
+    pub fn target_since(&self, seq: u64) -> Option<(u64, serde_json::Value)> {
+        let target = self.target.lock();
+        (target.seq > seq).then(|| (target.seq, target.event.clone()))
+    }
+
     /// The kills, assists and deaths counted since `seq` was read, and the
     /// count to ask with next time; None when there are none.
     pub fn kda_since(&self, seq: u64) -> Option<(u64, Vec<KdaEvent>)> {
@@ -3497,6 +3667,8 @@ impl DataStorage {
         crate::a2d_radar::note_gone(id);
         crate::a2d_nearby::gone(id);
         self.stagger.lock().note_gone(id, now_ms(), false);
+        // Gone from the world: no longer anything you have selected.
+        self.note_left_view(id);
         let mut inner = self.inner.write();
         if inner.summon_storage.contains_key(&id) {
             inner.despawned_summon_ids.insert(id);
@@ -4339,8 +4511,84 @@ impl DataStorage {
         self.inner.read().mob_storage.get(&id).copied()
     }
 
+    /// Whether `id` is a monster, a boss or an add: its spawn named an NPC,
+    /// or it has HP readings and is neither a known player nor a summon, and
+    /// it has never used a class's skill. That last test is what tells the
+    /// players whose names the meter missed (in view before it started: 580
+    /// of them in a capture begun mid-Abyss, 2026-12-14, a third of the casts
+    /// left after the other tests) and summons spawned like NPCs
+    /// (Elementalists' spirits) from monsters, whose skills are no class's.
+    /// For the plugin decoders' `"npc"` filter, on every frame.
+    pub fn is_monster(&self, id: i32) -> bool {
+        let inner = self.inner.read();
+        !inner.actor_jobs.contains_key(&id)
+            && !inner.known_player_ids.contains(&id)
+            && !inner.summon_storage.contains_key(&id)
+            && (inner.mob_storage.contains_key(&id) || inner.mob_hp_data.contains_key(&id))
+    }
+
+    /// A skill `caster` used (`02 38`): a class's skill names its class,
+    /// as a hit with it does. Kept as the first class seen, like a hit's.
+    /// Thousands of casts a second in a crowd: the write lock is taken only
+    /// for an actor not classed yet, the rest only read.
+    pub fn note_cast(&self, caster: i32, skill: i32) {
+        if JobClass::convert_from_skill(skill).is_none() {
+            return;
+        }
+        {
+            let inner = self.inner.read();
+            if is_summon_entity(&inner, caster) {
+                if inner.actor_jobs.contains_key(&caster) {
+                    return;
+                }
+            } else if inner.class_votes.get(&caster).is_some_and(|v| !v.counts(skill)) {
+                return;
+            }
+        }
+        let mut inner = self.inner.write();
+        match vote_class(&mut inner, caster, skill) {
+            Some(Some(job)) => {
+                inner.actor_jobs.insert(caster, job);
+            }
+            Some(None) => {}
+            None => {
+                if let Some(job) = JobClass::convert_from_skill(skill) {
+                    inner.actor_jobs.entry(caster).or_insert(job);
+                }
+            }
+        }
+    }
+
+    /// Whether `id` is you or a member of your party (by the roster's
+    /// names). For the plugin decoders' `"party"` filter: a mark on a
+    /// teammate still reaches Boss Telegraph, the crowd's buffs don't.
+    pub fn is_party_or_self(&self, id: i32) -> bool {
+        let inner = self.inner.read();
+        inner.local_player_id == Some(id as i64) || in_party(&inner, id)
+    }
+
     pub fn get_mob_data(&self) -> HashMap<i32, i32> {
         self.inner.read().mob_storage.clone()
+    }
+
+    /// In the open world, forget the targets not hit for `idle_ms` (counted
+    /// back from the latest hit) that `keep` does not want: nothing clears
+    /// them there, and an Abyss evening collected thousands, every tick and
+    /// save copying them all (Hirai, SV46X3, 2026-12). The current target
+    /// stays. An instance is left alone: its zone change clears it. Returns
+    /// how many went.
+    pub fn forget_stale_targets(&self, idle_ms: i64, keep: impl Fn(i32) -> bool) -> usize {
+        let mut inner = self.inner.write();
+        if inner.current_dungeon_id != 0 {
+            return 0;
+        }
+        let Some(latest) = inner.target_combat.values().map(|td| td.last_damage_time).max() else { return 0 };
+        let current = inner.current_target;
+        let before = inner.target_combat.len();
+        inner.target_combat.retain(|&tid, td| {
+            tid == current || td.last_damage_time >= latest - idle_ms || keep(tid)
+        });
+        before - inner.target_combat.len()
     }
 
     pub fn set_current_target(&self, target: i32) {
@@ -4368,6 +4616,22 @@ impl DataStorage {
     /// `get_details_context`, boss auto-save) never read it, so this keeps
     /// their per-tick clone cost flat over fight duration instead of growing
     /// linearly — the root cause of the long-fight FPS drops.
+    /// Every target, its actors' totals without their skills (see
+    /// `TargetCombatData::clone_summary`).
+    pub fn get_combat_summary(&self) -> HashMap<i32, TargetCombatData> {
+        self.inner.read().target_combat.iter()
+            .map(|(&tid, td)| (tid, td.clone_summary()))
+            .collect()
+    }
+
+    /// These targets as `get_combat_snapshot_light` has them, skills and all.
+    pub fn get_combat_light_for<'a>(&self, ids: impl IntoIterator<Item = &'a i32>) -> HashMap<i32, TargetCombatData> {
+        let inner = self.inner.read();
+        ids.into_iter()
+            .filter_map(|tid| inner.target_combat.get(tid).map(|td| (*tid, td.clone_light())))
+            .collect()
+    }
+
     pub fn get_combat_snapshot_light(&self) -> HashMap<i32, TargetCombatData> {
         self.inner.read().target_combat.iter()
             .map(|(&tid, td)| (tid, td.clone_light()))
@@ -4388,8 +4652,10 @@ impl DataStorage {
         self.stagger.lock().forget_pending();
         let mut inner = self.inner.write();
         inner.target_combat.clear();
+        inner.last_target.clear();
         inner.held_dot_ticks.clear();
         inner.actor_jobs.clear();
+        inner.class_votes.clear();
         inner.known_player_ids.clear();
         inner.actor_power_scalars.clear();
         inner.hostile_target_ids.clear();
@@ -4410,6 +4676,7 @@ impl DataStorage {
         self.stagger.lock().forget_pending();
         let mut inner = self.inner.write();
         inner.target_combat.clear();
+        inner.last_target.clear();
         inner.held_dot_ticks.clear();
         inner.hostile_target_ids.clear();
         inner.dead_entity_ids.clear();
@@ -4586,6 +4853,79 @@ fn end_train_fight(inner: &mut Inner) {
     }
 }
 
+/// Distinct class skills after which a player's class is settled.
+const CLASS_DECIDED_AFTER: usize = 8;
+
+/// A player's class, by the class most of their distinct skills belong to.
+/// It was the class of their first class skill, and a party effect filed
+/// under whoever it hits for (Predation, Earth's Blessing) decided it when
+/// it came first: a Cleric opening with the Gladiator's Predation was a
+/// Gladiator, and in a party with one Gladiator the instance rule then
+/// folded the real Gladiator's row into hers (2026-12-13). One borrowed
+/// skill can't outvote a rotation. Skills count by family (code / 10,000),
+/// so a skill's variants are one; after `CLASS_DECIDED_AFTER` of them the
+/// class is settled and nothing more is counted.
+#[derive(Debug, Default)]
+struct ClassVotes {
+    families: HashSet<i32>,
+    by_class: HashMap<JobClass, u16>,
+    leader: Option<JobClass>,
+    settled: bool,
+}
+
+impl ClassVotes {
+    /// Whether `skill` would still change anything.
+    fn counts(&self, skill: i32) -> bool {
+        !self.settled && !self.families.contains(&(skill / 10_000))
+    }
+
+    /// Count `skill`; the class now. The leader changes only when another
+    /// class has strictly more skills, so a tie keeps the first.
+    fn vote(&mut self, skill: i32) -> Option<JobClass> {
+        if !self.counts(skill) {
+            return self.leader;
+        }
+        let Some(job) = JobClass::convert_from_skill(skill) else { return self.leader };
+        self.families.insert(skill / 10_000);
+        let n = {
+            let c = self.by_class.entry(job).or_default();
+            *c += 1;
+            *c
+        };
+        match self.leader {
+            Some(leader) if leader != job => {
+                if n > self.by_class.get(&leader).copied().unwrap_or(0) {
+                    self.leader = Some(job);
+                }
+            }
+            Some(_) => {}
+            None => self.leader = Some(job),
+        }
+        if self.families.len() >= CLASS_DECIDED_AFTER {
+            self.settled = true;
+            self.families = HashSet::new();
+        }
+        self.leader
+    }
+}
+
+/// A summon by anything the meter knows of it: its class is its first
+/// skill's, as before (`vote_class`).
+fn is_summon_entity(inner: &Inner, id: i32) -> bool {
+    inner.summon_storage.contains_key(&id)
+        || inner.confirmed_summon_ids.contains(&id)
+        || inner.summon_spawn_ids.contains(&id)
+}
+
+/// Count `skill` for `actor`'s class (`ClassVotes`): `Some(class so far)`,
+/// or `None` for a summon, whose class stays its first skill's.
+fn vote_class(inner: &mut Inner, actor: i32, skill: i32) -> Option<Option<JobClass>> {
+    if is_summon_entity(inner, actor) {
+        return None;
+    }
+    Some(inner.class_votes.entry(actor).or_default().vote(skill))
+}
+
 /// Count one damage record into its target's and actor's aggregates.
 fn apply_damage(inner: &mut Inner, pdp: &ParsedDamagePacket) {
     let skill_code = pdp.skill_code();
@@ -4593,6 +4933,7 @@ fn apply_damage(inner: &mut Inner, pdp: &ParsedDamagePacket) {
     let target_id = pdp.target_id();
     let timestamp = pdp.timestamp();
     let packet_id = pdp.id();
+    let voted = vote_class(inner, actor_id, skill_code);
 
     // Get or create target combat data
     let target_data = inner.target_combat.entry(target_id).or_insert_with(|| {
@@ -4621,12 +4962,24 @@ fn apply_damage(inner: &mut Inner, pdp: &ParsedDamagePacket) {
 
     // Update actor data within target
     let actor_data = target_data.actors.entry(actor_id).or_insert_with(ActorCombatData::new);
+    match inner.last_target.get(&actor_id) {
+        Some(&(at, tid)) if at > timestamp || (at == timestamp && tid <= target_id) => {}
+        _ => {
+            inner.last_target.insert(actor_id, (timestamp, target_id));
+        }
+    }
     actor_data.total_damage += total_dmg as i64;
     if timestamp > actor_data.last_damage_time {
         actor_data.last_damage_time = timestamp;
     }
-    if actor_data.job.is_none() {
-        actor_data.job = JobClass::convert_from_skill(skill_code);
+    match voted {
+        Some(Some(job)) => actor_data.job = Some(job),
+        Some(None) => {}
+        None => {
+            if actor_data.job.is_none() {
+                actor_data.job = JobClass::convert_from_skill(skill_code);
+            }
+        }
     }
 
     // Update skill data
@@ -4726,6 +5079,7 @@ fn forget_entity(inner: &mut Inner, id: i32) {
     inner.confirmed_summon_ids.remove(&id);
     inner.summon_spawn_ids.remove(&id);
     inner.actor_jobs.remove(&id);
+    inner.class_votes.remove(&id);
     inner.hostile_target_ids.remove(&id);
     let Some(owner) = inner.summon_storage.remove(&id) else { return };
     let owner = summon_resolver::resolve(owner, &inner.summon_storage);
@@ -5169,7 +5523,8 @@ fn apply_pending_nickname(inner: &mut Inner, uid: i32) {
 /// map's order.
 fn fight_of(inner: &mut Inner, actor: i32, mob: Option<i32>) -> Option<&mut ActorCombatData> {
     let fights = |tid: &i32| inner.target_combat.get(tid).is_some_and(|td| td.actors.contains_key(&actor));
-    let tid = mob.filter(fights).or_else(|| {
+    let last = inner.last_target.get(&actor).map(|&(_, tid)| tid).filter(fights);
+    let tid = mob.filter(fights).or(last).or_else(|| {
         inner
             .target_combat
             .iter()
@@ -5192,14 +5547,27 @@ fn is_friendly_action(inner: &Inner, actor_id: i32, target_id: i32) -> bool {
 }
 
 /// Remove friendly-fire damage from aggregates when a new player is identified.
-fn purge_friendly_damage(inner: &mut Inner, _uid: i32) {
+/// Only fights with `uid` on one side can have become player-on-player: its
+/// own (as the target), and those of other players it is in. Every actor of
+/// every target was checked, a walk through thousands for each new player id
+/// in the Abyss, where ids change all evening (Hirai, SV46X3).
+fn purge_friendly_damage(inner: &mut Inner, uid: i32) {
     let mut to_remove: Vec<(i32, Vec<i32>)> = Vec::new();
 
     for (&target_id, target_data) in &inner.target_combat {
+        let resolved_target = summon_resolver::resolve(target_id, &inner.summon_storage);
         let mut actors_to_remove = Vec::new();
-        for &actor_id in target_data.actors.keys() {
-            if is_friendly_action(inner, actor_id, target_id) {
-                actors_to_remove.push(actor_id);
+        if resolved_target == uid {
+            for &actor_id in target_data.actors.keys() {
+                if is_friendly_action(inner, actor_id, target_id) {
+                    actors_to_remove.push(actor_id);
+                }
+            }
+        } else if inner.known_player_ids.contains(&resolved_target) {
+            for &actor_id in target_data.actors.keys() {
+                if summon_resolver::resolve(actor_id, &inner.summon_storage) == uid {
+                    actors_to_remove.push(actor_id);
+                }
             }
         }
         if !actors_to_remove.is_empty() {
@@ -5251,6 +5619,107 @@ pub struct OwnSkills {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The plugin decoders' `"npc"` filter: a spawned monster, or an unnamed
+    /// entity with HP; never a player or a summon, even one with HP.
+    #[test]
+    fn is_monster_takes_npcs_not_players_or_summons() {
+        let s = DataStorage::new();
+        s.append_mob(500, 2_400_001);
+        s.append_mob_hp(501, 1_000_000);
+        s.append_nickname_authoritative(600, "Player");
+        s.append_mob_hp(600, 50_000);
+        s.append_summon(600, 700);
+        s.append_mob_hp(700, 10_000);
+        // Unnamed with HP, but it used a Gladiator's skill: a player whose
+        // name the meter missed, or a summon that spawned like an NPC.
+        s.append_mob_hp(502, 40_000);
+        s.append_damage(hit(502, 500, 1_000, 100, false));
+        s.append_mob(503, 2_400_002);
+        s.append_damage(hit(503, 600, 1_000, 100, false));
+        assert!(!s.is_monster(502));
+        assert!(!s.is_monster(503));
+        assert!(s.is_monster(500));
+        assert!(s.is_monster(501));
+        assert!(!s.is_monster(600));
+        assert!(!s.is_monster(700));
+        assert!(!s.is_monster(999));
+    }
+
+    /// A Cleric's first hit is the Gladiator's Predation-like borrowed
+    /// skill; her own skills then outvote it. A tie keeps the first class,
+    /// and after `CLASS_DECIDED_AFTER` families nothing changes it.
+    #[test]
+    fn a_players_class_is_the_class_of_most_of_their_skills() {
+        let s = DataStorage::new();
+        let cleric = 3359;
+        let mut p = hit(cleric, 900, 1, 100, false);
+        p.set_skill_code(11_010_000); // a Gladiator skill first
+        s.append_damage(p);
+        assert_eq!(s.inner.read().actor_jobs.get(&cleric), Some(&JobClass::Gladiator));
+        for (i, code) in [17_010_000, 17_020_000].into_iter().enumerate() {
+            let mut p = hit(cleric, 900, 2 + i as i64, 100, false);
+            p.set_skill_code(code);
+            s.append_damage(p);
+        }
+        assert_eq!(s.inner.read().actor_jobs.get(&cleric), Some(&JobClass::Cleric));
+        let row = s.inner.read().target_combat[&900].actors[&cleric].job;
+        assert_eq!(row, Some(JobClass::Cleric), "the row follows");
+        // The same skill again counts once.
+        for t in 10..20 {
+            let mut p = hit(cleric, 900, t, 100, false);
+            p.set_skill_code(11_010_010);
+            s.append_damage(p);
+        }
+        assert_eq!(s.inner.read().actor_jobs.get(&cleric), Some(&JobClass::Cleric));
+        // Settled after eight families: more Gladiator skills change nothing.
+        for (i, f) in (3..9).enumerate() {
+            let mut p = hit(cleric, 900, 30 + i as i64, 100, false);
+            p.set_skill_code(17_000_000 + f * 10_000);
+            s.append_damage(p);
+        }
+        for f in 2..12 {
+            let mut p = hit(cleric, 900, 50 + f as i64, 100, false);
+            p.set_skill_code(11_000_000 + f * 10_000);
+            s.append_damage(p);
+        }
+        assert_eq!(s.inner.read().actor_jobs.get(&cleric), Some(&JobClass::Cleric));
+        // A cast counts like a hit.
+        s.note_cast(4062, 11_020_000);
+        assert_eq!(s.inner.read().actor_jobs.get(&4062), Some(&JobClass::Gladiator));
+    }
+
+    /// A summon keeps its first skill's class: an Elementalist's spirit
+    /// using a borrowed skill stays as it was.
+    #[test]
+    fn a_summons_class_is_still_its_first_skills() {
+        let s = DataStorage::new();
+        s.append_summon(100, 200);
+        let mut p = hit(200, 900, 1, 100, false);
+        p.set_skill_code(16_010_000);
+        s.append_damage(p);
+        for (i, code) in [15_010_000, 15_020_000, 15_030_000].into_iter().enumerate() {
+            let mut p = hit(200, 900, 2 + i as i64, 100, false);
+            p.set_skill_code(code);
+            s.append_damage(p);
+        }
+        assert_eq!(s.inner.read().actor_jobs.get(&200), Some(&JobClass::Elementalist));
+        assert!(!s.inner.read().class_votes.contains_key(&200));
+    }
+
+    #[test]
+    fn is_party_or_self_takes_you_and_the_roster() {
+        let s = DataStorage::new();
+        s.set_local_identity_from_game(100, Some("Me".into()));
+        s.append_nickname_authoritative(101, "Mate");
+        s.append_nickname_authoritative(102, "Stranger");
+        assert!(s.is_party_or_self(100));
+        assert!(!s.is_party_or_self(101));
+        s.set_party_roster(vec![("Me".into(), PartyMember { slot: 1, ..Default::default() }), ("Mate".into(), PartyMember { slot: 2, ..Default::default() })], true);
+        assert!(s.is_party_or_self(101));
+        assert!(!s.is_party_or_self(102));
+        assert!(!s.is_party_or_self(999));
+    }
 
     /// Your HP from the resource sheets' tails: at login the maximum rises as
     /// it is worked out and you are full with it; a hit then lowers the HP,
@@ -6001,6 +6470,15 @@ mod tests {
         let incoming = s.take_own_hits();
         assert_eq!(incoming.len(), 1, "only the heal on you");
         assert!(incoming[0].incoming && incoming[0].heal && incoming[0].damage == 640);
+        // A miss of yours or your summon's, even on a target with no fight yet;
+        // not another player's, and a resist is not a miss.
+        s.append_no_damage_hit(600, 1454, 11010000, NoDamageHit::Miss);
+        s.append_no_damage_hit(600, 7001, 11010000, NoDamageHit::Miss);
+        s.append_no_damage_hit(600, 2000, 11010000, NoDamageHit::Miss);
+        s.append_no_damage_hit(600, 1454, 11010000, NoDamageHit::Resist);
+        let misses = s.take_own_hits();
+        assert_eq!(misses.len(), 2);
+        assert!(misses.iter().all(|h| h.miss && h.damage == 0));
         s.want_own_hits(false);
         s.append_damage(hit(1454, 500, 3_000, 100, false));
         assert!(s.take_own_hits().is_empty());
@@ -6261,6 +6739,46 @@ mod tests {
         let merged = crate::entity::details_context::merge_received(me.received_skills.values());
         assert_eq!(merged.iter().map(|r| r.code).collect::<Vec<_>>(), [1_200_001, 1_200_002], "the heaviest first");
         assert_eq!(merged.iter().map(|r| r.dmg).sum::<i64>(), me.damage_received, "the attacks add up to the total");
+    }
+
+    #[test]
+    fn a_new_player_id_takes_its_fights_with_players_out_of_the_damage() {
+        let s = DataStorage::new();
+        // Player 100 hits 300 and a mob; 300 is not known as a player yet.
+        s.append_mob(900, 1);
+        s.append_damage(hit(100, 300, 1_000, 500, false));
+        s.append_damage(hit(100, 900, 1_100, 700, false));
+        // 400 hits player 100 before anyone knows 400 is one... as a mob would.
+        s.append_damage(with_skill(hit(400, 100, 1_150, 60, false), 1_200_001));
+        assert!(s.get_combat_snapshot_light().contains_key(&300));
+        // 300 uses a class skill: a player, so 100 on 300 was player on player.
+        s.append_damage(hit(300, 900, 1_200, 200, false));
+        let snapshot = s.get_combat_snapshot_light();
+        assert!(!snapshot.contains_key(&300), "100's hits on player 300 went");
+        assert_eq!(snapshot[&900].actors[&100].total_damage, 700, "the mob fight stays");
+        assert_eq!(snapshot[&900].actors[&300].total_damage, 200);
+        assert_eq!(snapshot[&900].total_damage, 900);
+    }
+
+    #[test]
+    fn open_world_targets_not_hit_for_a_while_are_forgotten() {
+        let s = DataStorage::new();
+        for t in 800..810 {
+            s.append_mob(t, 1);
+            s.append_damage(hit(100, t, 1_000 + t as i64, 500, false));
+        }
+        s.set_current_target(801);
+        s.append_damage(hit(100, 900, 100_000, 500, false));
+        let kept = |id: i32| id == 805;
+        assert_eq!(s.forget_stale_targets(60_000, kept), 8, "all but the current, the kept and the recent");
+        let mut left: Vec<i32> = s.get_combat_snapshot_light().into_keys().collect();
+        left.sort();
+        assert_eq!(left, vec![801, 805, 900]);
+
+        // An instance is left to its zone change.
+        s.set_current_dungeon(600012);
+        s.append_damage(hit(100, 901, 900_000, 500, false));
+        assert_eq!(s.forget_stale_targets(60_000, |_| false), 0);
     }
 
     #[test]
