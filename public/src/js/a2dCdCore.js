@@ -10,7 +10,11 @@
   const CLASS_ID = { 검성: "11", 수호성: "12", 살성: "13", 궁성: "14", 마도성: "15", 정령성: "16", 치유성: "17", 호법성: "18", 권성: "19" };
   const CLASS_FR = { 11: "Gladiateur", 12: "Templier", 13: "Assassin", 14: "Rôdeur", 15: "Sorcier", 16: "Spiritualiste", 17: "Clerc", 18: "Aède", 19: "Pugiliste" };
   const BY_GROUP = new Map();
-  for (const c of Object.values(DATA.classes)) for (const s of c.skills) BY_GROUP.set(s.g, s);
+  const PROC = new Map(); // id d'un proc de passif -> son sort
+  for (const c of Object.values(DATA.classes)) for (const s of c.skills) {
+    BY_GROUP.set(s.g, s);
+    for (const p of s.p || []) PROC.set(p, s.g);
+  }
 
   const icon = (key) => ICONS[key] || "";
   const groupOf = (skill) => DATA.variants[skill] ?? skill - (skill % 10000);
@@ -69,19 +73,46 @@
     let cdr = 0;
     let clock = null; // heure du serveur moins heure du PC, en ms
     const save = () => { try { store?.setItem(LEARN_KEY, JSON.stringify(learned)); } catch {} };
-    function cooldownOf(g) {
+    // La durée : apprise, sinon celle des tables (avec la spécialisation qui
+    // la change, vc), réduite par la réduction de recharge.
+    function cooldownOf(g, id) {
       const m = learned[g];
       if (m && m.length) return median(m);
       const s = skill(g);
       if (!s) return 0;
-      return s.x ? s.cd : s.cd * Math.max(0.3, 1 - cdr / 100);
+      const base = id != null && s.vc && s.vc[id] != null ? s.vc[id] : s.ch && id != null && s.ch[id] ? s.ch[id][1] : s.cd;
+      return s.x ? base : base * Math.max(0.3, 1 - cdr / 100);
+    }
+    const lastUse = new Map(); // id exact -> dernier lancer pris
+    function fresh(id, at) {
+      const was = lastUse.get(id);
+      lastUse.set(id, at);
+      return !(was !== undefined && Math.abs(at - was) < 400);
     }
     function on(e, d, at) {
+      if (e === "cast") {
+        // Depuis le patch du 16/12 : un lancer (02 38) qui nomme le sort avec
+        // ses spécialisations (dernier chiffre 0) est son utilisation ; les
+        // autres sont ses effets déclenchés. Les sorts à bascule (mantras)
+        // relancent chaque seconde : pas une utilisation. Un proc de passif
+        // (Drain de sang) lance sa recharge.
+        const id = Number(d.skill);
+        if (!(id > 0)) return;
+        if (PROC.has(id)) { if (fresh(id, at)) on("used", { skill: PROC.get(id), real: id, cast: true }, at); return; }
+        if (id % 10 !== 0) return;
+        const s = skill(groupOf(id));
+        if (!s || s.t || !fresh(id, at)) return;
+        on("used", { skill: id, cast: true }, at);
+        return;
+      }
       if (e === "used") {
-        const g = groupOf(Number(d.skill));
+        const id = Number(d.skill);
+        if (!d.cast && !fresh(id, at)) return; // 01 38 et 02 38 pour un même lancer
+        const g = groupOf(id);
         if (!skill(g)) return;
         used.set(g, at);
-        const ms = cooldownOf(g);
+        if (d.real != null) { const ms = cooldownOf(g); if (ms > 0) cd.set(g, { start: at, end: at + ms }); return; }
+        const ms = cooldownOf(g, id);
         if (ms > 0) cd.set(g, { start: at, end: at + ms });
       } else if (e === "cooldowns") {
         const list = Array.isArray(d.skills) ? d.skills : [];

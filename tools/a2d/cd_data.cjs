@@ -7,7 +7,7 @@ const d=window.COOLDOWN_DATA, icons=window.COOLDOWN_ICONS, used=new Set();
 const fr=n=>n&&(n.fr||n.en)||"";
 const classes={};
 for(const [id,c] of Object.entries(d.classes)){
-  classes[id]={code:c.code,skills:c.skills.map(s=>{used.add(s.icon);const o={g:s.g,cd:s.cd,i:s.icon,n:fr(s.n)};if(s.noCdr)o.x=1;if(s.ch)o.ch=s.ch;return o;})};
+  classes[id]={code:c.code,skills:c.skills.map(s=>{used.add(s.icon);const o={g:s.g,cd:s.cd,i:s.icon,n:fr(s.n)};if(s.noCdr)o.x=1;if(s.ch)o.ch=s.ch;if(s.vc)o.vc=s.vc;if(s.toggle)o.t=1;if(s.proc)o.p=s.proc;return o;})};
 }
 const buffs={};
 for(const [id,b] of Object.entries(d.buffs)){const n=fr(d.buffNames[b.t]);if(!n)continue;used.add(b.icon);buffs[id]=[b.icon,n];}

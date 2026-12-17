@@ -4,7 +4,8 @@
 //! focus et laissent passer les clics, sauf en mode « placer ».
 //!
 //! Ce que le jeu envoie, et seulement pour son propre personnage :
-//!   `01 38` un sort lancé (son id) ; `47 38` les recharges en cours (groupe,
+//!   `01 38` un sort lancé (son id ; plus envoyé depuis le patch du 16/12),
+//!   `02 38` un lancer (le sien : le sort avec ses spécialisations) ; `47 38` les recharges en cours (groupe,
 //!   ms restantes) ; `2A`/`2B`/`2C 38` un buff posé, changé, retiré.
 //! La durée d'une recharge n'est pas dans le trafic : la page part de la durée
 //! des tables, réduite par la réduction de recharge, puis apprend la vraie
@@ -26,6 +27,7 @@ const MAX_BARS: usize = 8;
 
 const DECODERS: &str = r#"[
  {"name":"used","opcode":"01 38","fields":[{"type":"skip:3"},{"name":"skill","type":"u32"}]},
+ {"name":"cast","opcode":"02 38","self":"caster","fields":[{"name":"caster","type":"varint"},{"type":"skip:1"},{"name":"skill","type":"u32"}]},
  {"name":"cooldowns","opcode":"47 38","fields":[{"name":"skills","type":"list","count":"u8","fields":[{"name":"group","type":"u32"},{"name":"ms","type":"varint"}]}]}
 ]"#;
 
@@ -80,7 +82,7 @@ pub fn frame(packet: &[u8]) {
         buffs(packet);
         return;
     }
-    if op[1] != 0x38 || !matches!(op[0], 0x01 | 0x47) {
+    if op[1] != 0x38 || !matches!(op[0], 0x01 | 0x02 | 0x47) {
         return;
     }
     let body = &packet[at + 2..];
@@ -91,6 +93,14 @@ pub fn frame(packet: &[u8]) {
         (d, app)
     };
     let Some(data) = decoder.decode(body) else { return };
+    // Les lancers (02 38) : les siens seulement. Depuis le patch du 16/12, le
+    // jeu n'envoie plus de 01 38 pour ses propres sorts, c'est le seul signal.
+    if let Some(field) = &decoder.self_field {
+        let me = app.try_state::<AppState>().and_then(|s| s.data_storage.local_player_id());
+        if me.is_none() || me != data.get(field).and_then(Value::as_i64) {
+            return;
+        }
+    }
     emit(&app, &decoder.name, data);
 }
 
