@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.71",
+      "date": "2026-12-17",
+      "notes": {
+        "fr": "**Saison 2 : nouveaux donjons et correctifs d'A2Tools 2.1.25**\n- Nouveaux donjons et boss de la saison 2 reconnus (Dying Dramata's Nest, Submerged Life Temple, Deus Research Base, Shattered Arkanis…) et noms de sorts et de PNJ mis à jour.\n- Historique des combats : ton percentile DPS sur chaque combat, avec un filtre par tranche.\n- Taille de l'interface réglable de 60 à 150 % (Paramètres).\n- Coups ratés affichés dans les chiffres flottants.\n- Plantage en donjon sous Windows corrigé, moins de lag près des boss de monde et dans l'Abysse, classes mieux reconnues dans les logs.",
+        "en": "**Season 2: new dungeons and A2Tools 2.1.25 fixes**\n- Season 2 dungeons and bosses recognised, skill and NPC names refreshed.\n- Battle History: your DPS percentile on each fight, with a filter.\n- Interface size 60-150% (Settings).\n- Missed hits in floating numbers.\n- Windows crash in dungeons fixed, less lag at world bosses and in the Abyss, classes read more reliably in logs."
+      }
+    },
+    {
       "version": "2.1.70",
       "date": "2026-12-17",
       "notes": {
