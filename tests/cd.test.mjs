@@ -97,3 +97,25 @@ test("l'horloge du serveur en avance de 50 s ne garde pas le buff 50 s de trop",
   t.on("buff-added", { instance: 2, abnormal: 500, length: 10000, end: 20000 + skew + 10000 }, 20000);
   assert.equal(t.activeBuffs(30100).length, 0);
 });
+
+test("patch du 16/12 : un lancer (02 38) lance la recharge, pas ses effets ni les bascules", () => {
+  const t = C.Tracker(mem());
+  t.on("cast", { skill: 11080000 }, 1000); // Lancer de lame
+  assert.ok(t.cooling(11080000, 1500));
+  t.on("cast", { skill: 11050007 }, 1000); // un effet déclenché (dernier chiffre ≠ 0)
+  assert.equal(t.cooling(11050000, 1500), null);
+  const toggle = Object.values(C.DATA.classes).flatMap((c) => c.skills).find((s) => s.t);
+  t.on("cast", { skill: toggle.g }, 1000);
+  assert.equal(t.cooling(toggle.g, 1500), null);
+  // 01 38 puis 02 38 pour le même lancer : compté une fois
+  const t2 = C.Tracker(mem());
+  t2.on("used", { skill: 11080000 }, 1000);
+  t2.on("cast", { skill: 11080000 }, 1100);
+  assert.equal(t2.cooling(11080000, 1500).start, 1000);
+});
+
+test("un proc de passif (Drain de sang à 50 % PV) lance sa recharge", () => {
+  const t = C.Tracker(mem());
+  t.on("cast", { skill: 11730008 }, 1000);
+  assert.ok(t.cooling(11730000, 2000));
+});
