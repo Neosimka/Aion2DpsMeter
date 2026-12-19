@@ -149,6 +149,8 @@
       "contribution": "貢献度",
       "hits": "ヒット数",
       "critRate": "クリティカル率",
+      "accuracy": "命中率",
+      "accuracyTip": "攻撃のうち命中した割合。ミスは下げ、抵抗は含みません",
       "perfectRate": "パーフェクト率",
       "doubleRate": "ダブル率",
       "backRate": "バックアタック率",
@@ -206,6 +208,8 @@
       "summonTag": "召喚",
       "castBy": "付与者: {name}",
       "stacks": "スタック: {n}",
+      "avgStacks": "付与中の平均 {avg}、最大 {most}",
+      "stacksAtHits": "付与中の命中時：{avg}（命中の{pct}で付与中）",
       "ended": "終了: {reason}",
       "beforePull": "戦闘開始前から付与",
       "end": {

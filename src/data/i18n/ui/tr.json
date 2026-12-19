@@ -159,6 +159,8 @@
       "contribution": "Katkı",
       "hits": "Vuruş",
       "critRate": "Kritik Vuruş Oranı",
+      "accuracy": "İsabet oranı",
+      "accuracyTip": "Saldırılarının isabet eden kısmı. Iskalar düşürür, dirençler sayılmaz",
       "perfectRate": "Kusursuz Vuruş Oranı",
       "doubleRate": "Çift Vuruş Oranı",
       "backRate": "Arkadan Saldırı Oranı",
@@ -224,6 +226,8 @@
       "summonTag": "Çağrılan varlık",
       "castBy": "Uygulayan: {name}",
       "stacks": "Yığın: {n}",
+      "avgStacks": "Etkinken ortalama {avg}, en fazla {most}",
+      "stacksAtHits": "Etkinken vuruşlarında: {avg}, vuruşların {pct} kadarında etkin",
       "ended": "Bitiş: {reason}",
       "beforePull": "Savaş başlamadan önce etkindi",
       "end": {

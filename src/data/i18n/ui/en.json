@@ -159,6 +159,8 @@
       "contribution": "Contribution",
       "hits": "Hits",
       "critRate": "Crit Rate",
+      "accuracy": "Accuracy",
+      "accuracyTip": "Of your attacks: the share that hit. Misses count against it; resists don't",
       "perfectRate": "Perfect Rate",
       "doubleRate": "Double Rate",
       "backRate": "Back Attack Rate",
@@ -224,6 +226,8 @@
       "summonTag": "Summon",
       "castBy": "Cast by {name}",
       "stacks": "Stacks: {n}",
+      "avgStacks": "Average {avg} while on, most {most}",
+      "stacksAtHits": "At their hits while on: {avg}, on for {pct} of hits",
       "ended": "Ended: {reason}",
       "beforePull": "On before the fight began",
       "end": {
