@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.72",
+      "date": "2026-12-19",
+      "notes": {
+        "fr": "**Mes records, Précision et correctifs d'A2Tools 2.1.29**\n- Ma fiche › Mes records : chaque record (ton DPS, kill le plus rapide, DPS du groupe) ouvre son propre combat, et une étoile marque ceux battus cette semaine.\n- Paliers de Transcendance affichés avec la numérotation de la saison 2 (les anciens combats gardent la leur).\n- Détails : ta Précision (coups touchés sur coups tentés) et un bouton pour envoyer le combat ouvert.\n- Historique : badges séparés pour ton meilleur DPS, le kill le plus rapide et le meilleur DPS du groupe.\n- Buffs à cumul : cumul moyen pendant le temps actif ; nouveau mannequin d'entraînement reconnu.",
+        "en": "**My records, Accuracy and A2Tools 2.1.29 fixes**\n- My sheet › My records: each record (your DPS, fastest kill, party DPS) opens its own fight; a star marks this week's.\n- Transcendence stages numbered as in Season 2 (older fights keep theirs).\n- Details: your Accuracy and an upload button for the open fight.\n- Battle History: separate badges for your best DPS, fastest kill and party best.\n- Stacking buffs: average stacks while up; new training scarecrow recognised."
+      }
+    },
+    {
       "version": "2.1.71",
       "date": "2026-12-17",
       "notes": {
