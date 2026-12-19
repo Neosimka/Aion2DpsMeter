@@ -3339,6 +3339,17 @@ impl DataStorage {
         inner.spawn_hp_ids.contains(&id).then(|| inner.mob_hp_data.get(&id).copied()).flatten()
     }
 
+    /// Aion2DpsMeter : un monstre qui apparaît avec des PV n'est plus mort.
+    /// Le jeu redonne le même numéro au boss d'une nouvelle instance du même
+    /// donjon : resté « mort » depuis la fois d'avant, il montrait son
+    /// percentile dès le premier coup (`mark_parses` attend la mort de la cible).
+    pub fn note_spawned_alive(&self, mid: i32) {
+        let mut inner = self.inner.write();
+        if inner.dead_entity_ids.remove(&mid) {
+            tracing::debug!("entity {} spawned alive again: no longer dead", mid);
+        }
+    }
+
     pub fn append_mob_hp(&self, mid: i32, hp: i64) {
         if hp > 0 {
             let mut inner = self.inner.write();
@@ -7670,6 +7681,17 @@ mod tests {
         s.append_damage(hit(202, 900, 2_000, 300, false));
         s.note_party_left();
         assert!(s.take_combat_reset_requested(), "an open-world party: someone else on the meter");
+    }
+    #[test]
+    fn a_boss_spawned_again_under_its_old_number_is_alive() {
+        let s = DataStorage::new();
+        s.append_mob(44_090, 2100708);
+        s.mark_entity_dead(44_090);
+        assert!(s.is_dead(44_090));
+        // La même instance de donjon refaite : le boss revient sous ce numéro.
+        s.append_mob(44_090, 2100708);
+        s.note_spawned_alive(44_090);
+        assert!(!s.is_dead(44_090), "son percentile attend sa nouvelle mort");
     }
     #[test]
     fn a_moved_character_is_filed_under_the_server_its_records_state() {
