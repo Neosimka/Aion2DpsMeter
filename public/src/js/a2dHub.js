@@ -760,31 +760,61 @@
     }
   }
   const DIFF_FR = { normal: "Normal", hard: "Difficile", exploration: "Exploration", conquest: "Conquête", ordeal: "Épreuve" };
+  // Les paliers de Transcendance que la saison 2 a renumérotés sur Global le
+  // 2026-12-16 (même table que i18n.js d'A2Tools, que le hub ne charge pas).
+  // Le donjon ne change pas, seulement son numéro : un record d'avant reste
+  // valable, il s'affiche avec le numéro d'aujourd'hui.
+  const STAGE_S2_GLOBAL = { 600055: 1, 610052: 2, 600065: 1, 610062: 2, 610011: 1, 610012: 2, 610013: 3, 610021: 1, 610022: 2, 610023: 3 };
+  const STAGE_S2_SINCE = Date.UTC(2026, 11, 16);
+  function stageOf(e, now) {
+    if (!e.dungeonTier) return 0;
+    const server = Number(e.server) || 0;
+    const global = server > 0 && Math.floor(server / 100) % 10 !== 0;
+    return global && now >= STAGE_S2_SINCE && STAGE_S2_GLOBAL[e.dungeonId] ? STAGE_S2_GLOBAL[e.dungeonId] : e.dungeonTier;
+  }
+  // Les trois records d'un boss, chacun avec son combat et sa date.
+  const REC_KINDS = [
+    { k: "myDps", lbl: "ton DPS", val: (b) => `${short(b.value)}/s`, tip: "Ouvrir le combat de ton meilleur DPS" },
+    { k: "fastest", lbl: "kill le + rapide", val: (b) => dur(b.value), tip: "Ouvrir le combat du kill le plus rapide" },
+    { k: "partyDps", lbl: "DPS du groupe", val: (b) => `${short(b.value)}/s`, tip: "Ouvrir le combat du meilleur DPS du groupe" },
+  ];
   function recordsHtml(name, now) {
     readBests();
     if (!state.bests) return loadingBox(null, "de tes records");
     const me = name.toLowerCase();
-    const mine = state.bests.filter((e) => String(e.character || "").toLowerCase() === me && (e.myDps || e.fastest));
-    if (!mine.length) return `<div class="card"><div class="empty"><b>Pas encore de record</b>Tue un boss de donjon avec le meter ouvert : ton meilleur DPS et ton kill le plus rapide s'inscrivent ici.</div></div>`;
-    const last = (e) => Math.max(e.myDps?.atMs || 0, e.fastest?.atMs || 0);
+    const mine = state.bests.filter((e) => String(e.character || "").toLowerCase() === me && (e.myDps || e.fastest || e.partyDps));
+    if (!mine.length) return `<div class="card"><div class="empty"><b>Pas encore de record</b>Tue un boss de donjon avec le meter ouvert : ton meilleur DPS, ton kill le plus rapide et le meilleur DPS de ton groupe s'inscrivent ici.</div></div>`;
+    const last = (e) => Math.max(...REC_KINDS.map(({ k }) => e[k]?.atMs || 0));
+    const isFresh = (b) => !!b && now - (b.atMs || 0) < REC_NEW_MS;
     mine.sort((a, b) => last(b) - last(a));
-    const fresh = mine.filter((e) => now - last(e) < REC_NEW_MS).length;
+    const freshBy = Object.fromEntries(REC_KINDS.map(({ k }) => [k, mine.filter((e) => isFresh(e[k])).length]));
+    const fresh = mine.filter((e) => REC_KINDS.some(({ k }) => isFresh(e[k]))).length;
+    const sub = (t) => `<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">${t}</small>`;
     const rows = mine.slice(0, 40).map((e) => {
       // La Forge abyssale (raid Ludra, 600081–600083) n'a pas de nom dans les données du jeu.
       const dn = dungeonNames?.[String(e.dungeonId)] || ({ 600081: { name: "Forge abyssale" }, 600082: { name: "Forge abyssale" }, 600083: { name: "Forge abyssale", difficulty: "hard" } })[e.dungeonId];
-      const where = [dn?.name, DIFF_FR[dn?.difficulty] || "", e.dungeonTier ? `niveau ${e.dungeonTier}` : ""].filter(Boolean).join(" · ");
-      const isNew = now - last(e) < REC_NEW_MS;
-      const fightId = e.myDps?.fightId || e.fastest?.fightId || "";
+      const stage = stageOf(e, now);
+      const where = [dn?.name, DIFF_FR[dn?.difficulty] || "", stage ? `niveau ${stage}` : ""].filter(Boolean).join(" · ");
+      const isNew = REC_KINDS.some(({ k }) => isFresh(e[k]));
+      const fightId = e.myDps?.fightId || e.fastest?.fightId || e.partyDps?.fightId || "";
+      // Chaque colonne ouvre son propre combat : les trois records viennent
+      // souvent de combats différents.
+      const cells = REC_KINDS.map(({ k, lbl, val, tip }) => {
+        const b = e[k];
+        if (!b) return `<span class="v">—${sub(lbl)}</span>`;
+        const extra = k === "myDps" && b.job ? ` · ${esc(classFr(b.job))}` : "";
+        const star = isFresh(b) ? ` <span style="color:var(--gold)" title="Battu ces 7 derniers jours">★</span>` : "";
+        return `<span class="v" ${b.fightId ? `data-open-fight="${esc(b.fightId)}" title="${tip}" style="cursor:pointer"` : ""}>${val(b)}${star}${sub(lbl + extra)}</span>`;
+      }).join("");
       return `<div class="lrow bossRow" style="grid-template-columns:minmax(0,1.4fr) 130px 110px 130px" ${fightId ? `data-open-fight="${esc(fightId)}" title="Ouvrir le combat du record"` : ""}>
         <span class="nm"><b>${esc(e.bossName || "Boss")}${isNew ? ` <span class="pill gold">nouveau</span>` : ""}</b><small>${esc(where || "Donjon")}${e.raid ? " · raid" : ""} · ${when(last(e), now)}</small></span>
-        <span class="v">${e.myDps ? `${short(e.myDps.value)}/s` : "—"}<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">ton DPS${e.myDps?.job ? ` · ${esc(classFr(e.myDps.job))}` : ""}</small></span>
-        <span class="v">${e.fastest ? dur(e.fastest.value) : "—"}<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">kill le + rapide</small></span>
-        <span class="v">${e.partyDps ? `${short(e.partyDps.value)}/s` : "—"}<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">DPS du groupe</small></span></div>`;
+        ${cells}</div>`;
     }).join("");
+    const split = REC_KINDS.filter(({ k }) => freshBy[k]).map(({ k, lbl }) => `${freshBy[k]} ${lbl}`).join(" · ");
     return `<div class="stats4">
       <div class="stat"><span class="lbl">Boss avec un record</span><b>${mine.length}</b><small>sur ce PC</small></div>
-      <div class="stat"><span class="lbl">Records de la semaine</span><b style="color:${fresh ? "var(--gold)" : "var(--tx)"}">${fresh}</b><small>battus ces 7 jours</small></div></div>
-      <section class="ledger"><header><h3>Tes records</h3><small>du plus récent au plus ancien · clique pour ouvrir le combat</small></header>${rows}</section>`;
+      <div class="stat"><span class="lbl">Records de la semaine</span><b style="color:${fresh ? "var(--gold)" : "var(--tx)"}">${fresh}</b><small>${fresh ? split : "battus ces 7 jours"}</small></div></div>
+      <section class="ledger"><header><h3>Tes records</h3><small>du plus récent au plus ancien · ★ battu ces 7 jours · clique sur un chiffre pour ouvrir son combat</small></header>${rows}</section>`;
   }
 
   const LETTER_COL = { S: "var(--gold)", A: "var(--teal)", B: "#8fcf6a", C: "#e0a24f", D: "var(--red)" };
