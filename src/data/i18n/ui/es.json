@@ -149,6 +149,8 @@
       "contribution": "Contribución",
       "hits": "Golpes",
       "critRate": "Tasa de crítico",
+      "accuracy": "Precisión",
+      "accuracyTip": "De tus ataques: la parte que acertó. Los fallos cuentan en contra; las resistencias no",
       "perfectRate": "Tasa de perfecto",
       "doubleRate": "Tasa de doble",
       "backRate": "Tasa de ataque por la espalda",
@@ -206,6 +208,8 @@
       "summonTag": "Invocación",
       "castBy": "Lanzado por {name}",
       "stacks": "Acumulaciones: {n}",
+      "avgStacks": "Promedio {avg} mientras dura, máximo {most}",
+      "stacksAtHits": "En sus golpes mientras dura: {avg}, activo en el {pct} de los golpes",
       "ended": "Fin: {reason}",
       "beforePull": "Activo desde antes del combate",
       "end": {

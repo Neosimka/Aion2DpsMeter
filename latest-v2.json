@@ -1,13 +1,13 @@
 {
-  "version": "2.1.25",
-  "msiUrl": "https://cdn.a2tools.app/A2Tools-DPS-Meter_2.1.25_x64_en-US.msi",
-  "archUrl": "https://cdn.a2tools.app/linux/a2tools-dps-meter-2.1.25-1-x86_64.pkg.tar.zst",
-  "debUrl": "https://cdn.a2tools.app/linux/a2tools-dps-meter_2.1.25_amd64.deb",
-  "rpmUrl": "https://cdn.a2tools.app/linux/a2tools-dps-meter-2.1.25-1.x86_64.rpm",
-  "releaseNotesUrl": "https://github.com/taengu/A2Tools-DPS-Meter/releases/tag/v2.1.25",
-  "msiSha256": "25984ce130b7506955ec2e3260fd9510d0e6545986cb7ab608edf4266181e1e2",
-  "archSha256": "7d1d6b8842f19c2ef696fa283c7539c59feea757ae0f7274226d287e2b4096fc",
-  "debSha256": "64bc489046134dd8e4462e2c9f35889c337076fc48b54ac62e9e23445d4bacc0",
-  "rpmSha256": "85b1c3839094f77547a244179d8d0a421bf3bb8deee90ea764a067b34df1d336",
+  "version": "2.1.29",
+  "msiUrl": "https://cdn.a2tools.app/A2Tools-DPS-Meter_2.1.29_x64_en-US.msi",
+  "archUrl": "https://cdn.a2tools.app/linux/a2tools-dps-meter-2.1.29-1-x86_64.pkg.tar.zst",
+  "debUrl": "https://cdn.a2tools.app/linux/a2tools-dps-meter_2.1.29_amd64.deb",
+  "rpmUrl": "https://cdn.a2tools.app/linux/a2tools-dps-meter-2.1.29-1.x86_64.rpm",
+  "releaseNotesUrl": "https://github.com/taengu/A2Tools-DPS-Meter/releases/tag/v2.1.29",
+  "msiSha256": "3edd12c54d8999ae8d9d652301eff7ab5d77789ee7a97b3f3c70ce513df487e3",
+  "archSha256": "0d0ab3418350b2dc1a44f8dcdab82e9cb68e0127dcfa3288d90a446d2691e479",
+  "debSha256": "ba92ddabb002045e2c25363fc03b281ae558c4f1cff93ea36e2b0387baea87ef",
+  "rpmSha256": "16502a4a54f89f2e57900a2e916d8eef1f94ce06d76fa5c675117c1c0e435352",
   "dataSerial": 2026121701
 }

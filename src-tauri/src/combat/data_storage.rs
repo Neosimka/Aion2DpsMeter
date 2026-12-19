@@ -128,6 +128,20 @@ pub struct OwnHit {
     pub miss: bool,
 }
 
+/// How many skill slots differ between a bar and a preset's record (its
+/// skill slots), a slot's skill and the skills stacked on it compared.
+fn skill_slots_apart(bar: &[crate::capture::quick_slots::Slot], preset: &[crate::capture::quick_slots::Slot]) -> usize {
+    use std::collections::BTreeMap;
+    let ids = |s: &crate::capture::quick_slots::Slot| {
+        std::iter::once(s.skill).chain(s.stack.iter().copied()).filter(|&id| id > 0).collect::<Vec<_>>()
+    };
+    let of = |slots: &[crate::capture::quick_slots::Slot]| {
+        slots.iter().filter(|s| s.kind == 0).map(|s| (s.slot, ids(s))).filter(|(_, v)| !v.is_empty()).collect::<BTreeMap<_, _>>()
+    };
+    let (a, b) = (of(bar), of(preset));
+    a.keys().chain(b.keys()).collect::<std::collections::BTreeSet<_>>().into_iter().filter(|k| a.get(k) != b.get(k)).count()
+}
+
 /// Whether a skill is a consumable's (a potion, serum, elixir, food or
 /// scroll): 2,000,000-2,999,999 in the game's tables (2011101 Life Potion),
 /// and the 8-digit forms the game also sends (20111021).
@@ -619,6 +633,9 @@ fn push_boss_event(inner: &mut Inner, event: BossEvent) {
 /// See `DataStorage::set_on_hit`.
 type HitHook = Arc<dyn Fn(&ParsedDamagePacket) + Send + Sync>;
 
+/// Casts `recent_casts` keeps: a minute or two of a busy fight's.
+const RECENT_CASTS: usize = 4096;
+
 pub struct DataStorage {
     inner: RwLock<Inner>,
     damage_generation: AtomicI64,
@@ -643,6 +660,10 @@ pub struct DataStorage {
     /// yet. Its own lock: it is fed every packet, and nothing here needs it
     /// together with `inner`.
     abnormals: Mutex<AbnormalLog>,
+    /// The latest skills going off, every field (`capture::skill_cast`),
+    /// with when (ms): kept for a use not found yet, nothing reads them.
+    /// Its own lock, as `abnormals`: a crowd sends thousands a second.
+    recent_casts: Mutex<VecDeque<(i64, crate::capture::skill_cast::SkillCast)>>,
     /// Stagger gauges and their windows (see `combat::stagger`). Its own
     /// lock, as `abnormals`: fed by its own records, read when a fight is
     /// saved.
@@ -667,6 +688,19 @@ pub struct DataStorage {
     /// the character they were read for and a number that moves on each
     /// change. The game sends both at login and on each map load.
     skills: Mutex<(u64, Option<(Option<String>, OwnSkills)>)>,
+    /// Your titles and wings (`capture::titles_wings`), as `skills`.
+    titles_wings: Mutex<(u64, Option<(Option<String>, OwnTitlesWings)>)>,
+    /// Your blocks and evades, numbered, for plugins (`own_events_since`).
+    own_events: Mutex<OwnEvents>,
+    /// Your quick-slot bar's slots (`capture::quick_slots`), with whose.
+    skill_bar: Mutex<Option<(Option<String>, Vec<crate::capture::quick_slots::Slot>)>>,
+    /// The character a meter started mid-game takes to be playing, with its
+    /// server, until the game names one (`character_sheets`: the last
+    /// played): its kept bar and skills stand for it meanwhile.
+    assumed: Mutex<Option<(String, u16)>>,
+    /// The skill preset in use (`90 e2`) and whose: kept through map loads
+    /// (they don't change it), not for another character.
+    skill_preset: Mutex<Option<(Option<String>, u8)>>,
     /// Items gained and gathers (`capture::loot`), for plugins.
     loot: Mutex<crate::capture::loot::Loot>,
     /// Gathering skills and finished gathers, for the shared gathering stats.
@@ -1158,12 +1192,18 @@ impl DataStorage {
             own_hits: Mutex::new(Vec::new()),
             own_hits_wanted: AtomicBool::new(false),
             abnormals: Mutex::new(AbnormalLog { timeline: abnormal::Timeline::default(), pruned_ms: NEVER_MS }),
+            recent_casts: Mutex::new(VecDeque::with_capacity(RECENT_CASTS)),
             stagger: Mutex::new(StaggerLog::default()),
             entry: Mutex::new(Default::default()),
             death_recaps: Mutex::new(DeathRecaps::default()),
             loot_rolls: Mutex::new(Default::default()),
             genus: Mutex::new((0, None)),
             skills: Mutex::new((0, None)),
+            titles_wings: Mutex::new((0, None)),
+            skill_bar: Mutex::new(None),
+            assumed: Mutex::new(None),
+            skill_preset: Mutex::new(None),
+            own_events: Mutex::new(OwnEvents::default()),
             loot: Mutex::new(Default::default()),
             gathering: Mutex::new(Default::default()),
             power: Mutex::new(Default::default()),
@@ -1703,8 +1743,11 @@ impl DataStorage {
         self.damage_generation.load(Ordering::Relaxed)
     }
 
+    /// A blank name is none: the last session's, set as the meter starts, can
+    /// be "", and held as a name it kept the meter from taking the last
+    /// character played, and with them their kept skill bar (2026-12-19).
     pub fn set_local_character_name(&self, name: Option<String>) {
-        self.inner.write().local_character_name = name;
+        self.inner.write().local_character_name = name.filter(|n| !n.trim().is_empty());
     }
 
     /// A name the player typed: theirs to give, even after a switch the
@@ -1712,7 +1755,7 @@ impl DataStorage {
     pub fn set_typed_character_name(&self, name: Option<String>) {
         let mut inner = self.inner.write();
         inner.name_awaits_game = false;
-        inner.local_character_name = name;
+        inner.local_character_name = name.filter(|n| !n.trim().is_empty());
     }
 
     /// The game moved you to another entity and has not said who that is:
@@ -2327,22 +2370,260 @@ impl DataStorage {
         self.note_skills(|s| s.levels = levels);
     }
 
+    /// One skill learnt, levelled or unlearnt (`0f 38`, `10 38`), onto the
+    /// list held (none held: left for the whole list). An unlearnt form
+    /// takes the skill's base id with it once no other form is left: Noble
+    /// Aura unlearnt came as its 17440020 alone, 17440000 staying listed
+    /// until the next whole list.
+    pub fn note_skill_change(&self, change: crate::capture::skills::SkillChange) {
+        use crate::capture::skills::SkillChange;
+        let held = matches!(&self.skills.lock().1, Some((n, s)) if self.holds_own(n) && !s.levels.is_empty());
+        if !held {
+            return;
+        }
+        self.note_skills(|s| match change {
+            SkillChange::Set(level) => match s.levels.iter_mut().find(|l| l.skill == level.skill) {
+                Some(l) => *l = level,
+                None => s.levels.push(level),
+            },
+            SkillChange::Removed(id) => {
+                s.levels.retain(|l| l.skill != id);
+                let base = id - id % 10_000;
+                if !s.levels.iter().any(|l| l.skill / 10_000 == id / 10_000 && l.skill != base) {
+                    s.levels.retain(|l| l.skill != base);
+                }
+            }
+        });
+    }
+
     /// Your skills' chosen specialities (`00 39`), for the character playing now.
     pub fn note_specialities(&self, specialities: Vec<crate::capture::skills::Specialities>) {
         self.note_skills(|s| s.specialities = specialities);
+    }
+
+    /// Whether skills or a bar held for `held` are the playing character's:
+    /// read without a name (this run's, before the game named anyone), the
+    /// one named, or the one assumed while none is.
+    fn holds_own(&self, held: &Option<String>) -> bool {
+        let local = self.inner.read().local_character_name.clone();
+        let trim = |n: &Option<String>| n.as_deref().map(str::trim).map(str::to_owned);
+        held.is_none() || trim(held) == trim(&local) || (local.is_none() && held.is_some() && trim(held) == trim(&self.assumed_now().map(|(n, _)| n)))
+    }
+
+    /// The character assumed while the game names none. Ended for good by
+    /// the first name the game gives: the name goes again between zones,
+    /// and the guess must not come back then.
+    fn assumed_now(&self) -> Option<(String, u16)> {
+        let mut assumed = self.assumed.lock();
+        if self.inner.read().local_character_name.is_some() {
+            *assumed = None;
+        }
+        assumed.clone()
     }
 
     fn note_skills(&self, change: impl FnOnce(&mut OwnSkills)) {
         let name = self.inner.read().local_character_name.clone();
         let mut held = self.skills.lock();
         let mut next = match &held.1 {
-            Some((n, s)) if *n == name || n.is_none() => s.clone(),
+            Some((n, s)) if *n == name || self.holds_own(n) => s.clone(),
             _ => OwnSkills::default(),
         };
         change(&mut next);
         if held.1.as_ref().map(|(_, s)| s) != Some(&next) {
             *held = (held.0 + 1, Some((name, next)));
         }
+    }
+
+    /// A title or wing list, or a title gained (`capture::titles_wings`), for
+    /// the character playing now.
+    pub fn note_titles_wings(&self, record: crate::capture::titles_wings::Record) {
+        use crate::capture::titles_wings::Record;
+        let name = self.inner.read().local_character_name.clone();
+        let mut held = self.titles_wings.lock();
+        let mut next = match &held.1 {
+            Some((n, s)) if *n == name || n.is_none() => s.clone(),
+            _ => OwnTitlesWings::default(),
+        };
+        match record {
+            Record::Titles { owned, worn } => {
+                next.titles = Some(owned);
+                next.titles_worn = worn;
+            }
+            Record::TitleGained(id) => {
+                // Only onto a list read: alone it would pass for all of them.
+                if let Some(titles) = next.titles.as_mut()
+                    && !titles.contains(&id)
+                {
+                    titles.push(id);
+                }
+            }
+            Record::Wings(wings) => next.wings = Some(wings),
+            Record::Closet(points) => next.closet = Some(points),
+            Record::Pantheon(pieces) => next.pantheon = Some(pieces),
+            // Onto the pieces read: the piece in that slot, the one there before out.
+            Record::PantheonShown(shown, at) => {
+                if let Some(pieces) = next.pantheon.as_mut() {
+                    for (piece, slot) in pieces.iter_mut() {
+                        if *piece == shown {
+                            *slot = at;
+                        } else if *slot == at {
+                            *slot = 0;
+                        }
+                    }
+                }
+            }
+        }
+        if held.1.as_ref().map(|(_, s)| s) != Some(&next) {
+            tracing::info!(
+                "Titles {}, wings {}, closet points {}",
+                next.titles.as_ref().map_or(0, Vec::len),
+                next.wings.as_ref().map_or(0, Vec::len),
+                next.closet.as_ref().map_or(0, |c| c.iter().map(|(_, p)| *p).sum::<i32>())
+            );
+            *held = (held.0 + 1, Some((name, next)));
+        }
+    }
+
+    /// Your quick-slot bar, for the character playing now: the whole bar
+    /// (`00 56`) and the slots that changed (`05 56`), a preset switch's
+    /// included (slot 22 going Noble Aura, empty, Noble Aura, Assault Mark
+    /// through presets 1-4, 2026-12-19), and the record of a preset edited
+    /// (`93 e2`) when it is the one in use: no `05 56` comes for that. The
+    /// preset in use is the last switched to (`90 e2`), kept through map
+    /// loads; before any switch since the character's login, the edited one when it is the bar but for the slots
+    /// an edit moves (two at most). Any other's record is left: Catson's
+    /// Assault Shock, edited into a preset he doesn't play, showed
+    /// (2026-12-18).
+    pub fn note_quick_slots(&self, record: crate::capture::quick_slots::Record) {
+        use crate::capture::quick_slots::Record;
+        let mut held = self.skill_bar.lock();
+        match record {
+            // Under no name: it comes only as a character enters the world
+            // (login, map load), so it is the one playing until the next.
+            // Under the name held then it was lost when that was the last
+            // session's (set as the meter starts) and the game's differed:
+            // no bar all session, every ticked skill shown (2026-12-19).
+            Record::Whole(all) => *held = Some((None, all)),
+            // Onto the playing character's bar only: alone, the slots that
+            // changed are no bar (a meter started mid-game took them for one).
+            Record::Changed(changed) => {
+                let Some((n, slots)) = held.as_mut() else { return };
+                if !self.holds_own(n) {
+                    return;
+                }
+                for s in changed {
+                    slots.retain(|k| k.slot != s.slot);
+                    slots.push(s);
+                }
+            }
+            Record::Switched(preset) => {
+                let name = self.inner.read().local_character_name.clone();
+                *self.skill_preset.lock() = Some((name, preset));
+            }
+            Record::Loadout(preset, skills) => {
+                let Some((n, slots)) = held.as_mut() else { return };
+                if !self.holds_own(n) {
+                    return;
+                }
+                let name = self.inner.read().local_character_name.clone();
+                let trim = |n: &Option<String>| n.as_deref().map(str::trim).map(str::to_owned);
+                let mut in_use = self.skill_preset.lock();
+                let known = in_use.as_ref().filter(|(n, _)| n.is_none() || trim(n) == trim(&name)).map(|(_, p)| *p);
+                let ours = match known {
+                    Some(p) => p == preset,
+                    None => skill_slots_apart(slots, &skills) <= 2,
+                };
+                if ours {
+                    *in_use = Some((name, preset));
+                    slots.retain(|k| k.kind != 0);
+                    slots.extend(skills);
+                }
+            }
+        }
+    }
+
+    /// The skills on the playing character's bar (and their stacks) that it
+    /// has: once the game has sent the bar; none for a bar read for another
+    /// character. A skill the skill list (`00 51`, sent again on each
+    /// preset switch) doesn't have is left out: a Stigma unlearned in the
+    /// preset in use stays on the bar, locked (Noble Aura in preset 3).
+    pub fn own_skill_bar(&self) -> Option<Vec<i32>> {
+        let local = self.inner.read().local_character_name.clone();
+        if local.is_none() && self.assumed_now().is_none() {
+            return None;
+        }
+        let has: Option<std::collections::HashSet<u32>> = match &self.skills.lock().1 {
+            Some((n, s)) if self.holds_own(n) && !s.levels.is_empty() => Some(s.levels.iter().map(|l| l.skill / 10_000).collect()),
+            _ => None,
+        };
+        let held = self.skill_bar.lock();
+        let (name, slots) = held.as_ref()?;
+        if !self.holds_own(name) {
+            return None;
+        }
+        let mut skills = crate::capture::quick_slots::skills(slots);
+        if let Some(has) = has {
+            skills.retain(|&id| u32::try_from(id).is_ok_and(|id| has.contains(&(id / 10_000))));
+        }
+        Some(skills)
+    }
+
+    /// The playing character's bar as read, to keep (`character_sheets`):
+    /// once the game has named them.
+    pub fn own_bar_slots(&self) -> Option<Vec<crate::capture::quick_slots::Slot>> {
+        let local = self.inner.read().local_character_name.clone()?;
+        let held = self.skill_bar.lock();
+        let (name, slots) = held.as_ref()?;
+        (name.as_deref().is_none_or(|n| n == local)).then(|| slots.clone())
+    }
+
+    /// The bar and skills kept for `name` (`character_sheets`), each where
+    /// none was read this run.
+    pub fn seed_skill_data(&self, name: &str, bar: Vec<crate::capture::quick_slots::Slot>, levels: Vec<crate::capture::skills::SkillLevel>) {
+        if !bar.is_empty() {
+            let mut held = self.skill_bar.lock();
+            if held.is_none() {
+                *held = Some((Some(name.to_string()), bar));
+            }
+        }
+        if !levels.is_empty() {
+            let mut held = self.skills.lock();
+            if held.1.as_ref().is_none_or(|(_, s)| s.levels.is_empty()) {
+                let specialities = held.1.as_ref().map(|(_, s)| s.specialities.clone()).unwrap_or_default();
+                *held = (held.0 + 1, Some((Some(name.to_string()), OwnSkills { levels, specialities })));
+            }
+        }
+    }
+
+    /// A meter started mid-game, the game naming no one yet: `name` (the
+    /// last played) taken to be playing, with what was kept for them. Gone
+    /// once the game names a character.
+    pub fn assume_character(&self, name: &str, server_id: u16, bar: Vec<crate::capture::quick_slots::Slot>, levels: Vec<crate::capture::skills::SkillLevel>) {
+        if self.inner.read().local_character_name.is_some() {
+            return;
+        }
+        *self.assumed.lock() = Some((name.to_string(), server_id));
+        self.seed_skill_data(name, bar, levels);
+    }
+
+    /// The character assumed to be playing (`assume_character`), while the
+    /// game names none.
+    pub fn assumed_character(&self) -> Option<(String, u16)> {
+        self.assumed_now()
+    }
+
+    /// The titles and wings held since `seq`, with whose they are (once
+    /// known): the next `seq` with them.
+    pub fn titles_wings_since(&self, seq: u64) -> Option<(u64, String, OwnTitlesWings)> {
+        let now_name = self.inner.read().local_character_name.clone();
+        let mut held = self.titles_wings.lock();
+        let at = held.0;
+        (at != seq).then_some(())?;
+        let (name, tw) = held.1.as_mut()?;
+        if name.is_none() {
+            *name = now_name;
+        }
+        Some((at, name.clone()?, tw.clone()))
     }
 
     /// The skills held since `seq`, with whose they are (once known): the
@@ -2760,6 +3041,16 @@ impl DataStorage {
             return;
         }
 
+        // Your blocks, for plugins: the game takes time off some skills
+        // with charges on a block and sends no new time for those (Focused
+        // Block, Shield of Protection, Focused Defense; Cooldowns,
+        // `own_events`). On a kill it does send one: kills aren't kept.
+        if inner.local_player_id.and_then(|id| i32::try_from(id).ok()) == Some(target_id)
+            && pdp.specials().iter().any(|s| matches!(s, SpecialDamage::ShieldBlock | SpecialDamage::PerfectBlock))
+        {
+            self.note_own_event("block");
+        }
+
         // A tick from a spirit that has left the world: the game does not
         // count it. A direct hit means the id is back.
         if pdp.is_dot() {
@@ -2984,6 +3275,10 @@ impl DataStorage {
         // and Damage Numbers shows it all the same.
         if matches!(kind, NoDamageHit::Miss) {
             self.capture_own_miss(&inner, target_id, actor_id, skill_code);
+            // A hit on you that missed: your evade (`own_events`).
+            if inner.local_player_id.and_then(|id| i32::try_from(id).ok()) == Some(target_id) {
+                self.note_own_event("evade");
+            }
         }
         let Some(actor) = inner.target_combat.get_mut(&target_id).and_then(|t| t.actors.get_mut(&actor_id)) else {
             return false;
@@ -3418,6 +3713,28 @@ impl DataStorage {
     pub fn target_since(&self, seq: u64) -> Option<(u64, serde_json::Value)> {
         let target = self.target.lock();
         (target.seq > seq).then(|| (target.seq, target.event.clone()))
+    }
+
+    /// One of your blocks or evades (`own_events`).
+    fn note_own_event(&self, kind: &'static str) {
+        let mut log = self.own_events.lock();
+        log.seq += 1;
+        let seq = log.seq;
+        if log.events.len() == 256 {
+            log.events.pop_front();
+        }
+        log.events.push_back((seq, now_ms(), kind));
+        drop(log);
+        // Sent at once, as a target is: the plugins' flusher otherwise slept
+        // up to a second with nothing queued, and a cut came that late.
+        crate::capture::frame_tap::wake();
+    }
+
+    /// Your blocks and evades since `seq` was read (`(at ms, kind)`),
+    /// and the count to ask with next time; None when there are none.
+    pub fn own_events_since(&self, seq: u64) -> Option<(u64, Vec<(i64, &'static str)>)> {
+        let log = self.own_events.lock();
+        (log.seq != seq).then(|| (log.seq, log.events.iter().filter(|(s, _, _)| *s > seq).map(|(_, at, k)| (*at, *k)).collect()))
     }
 
     /// The kills, assists and deaths counted since `seq` was read, and the
@@ -4527,6 +4844,21 @@ impl DataStorage {
             && (inner.mob_storage.contains_key(&id) || inner.mob_hp_data.contains_key(&id))
     }
 
+    /// A whole `02 38` as `capture::skill_cast` reads it, at `at_ms`: the
+    /// latest RECENT_CASTS are kept (`recent_casts`).
+    pub fn keep_cast(&self, at_ms: i64, cast: crate::capture::skill_cast::SkillCast) {
+        let mut casts = self.recent_casts.lock();
+        if casts.len() == RECENT_CASTS {
+            casts.pop_front();
+        }
+        casts.push_back((at_ms, cast));
+    }
+
+    /// The kept casts, oldest first, with when (ms).
+    pub fn recent_casts(&self) -> Vec<(i64, crate::capture::skill_cast::SkillCast)> {
+        self.recent_casts.lock().iter().cloned().collect()
+    }
+
     /// A skill `caster` used (`02 38`): a class's skill names its class,
     /// as a hit with it does. Kept as the first class seen, like a hit's.
     /// Thousands of casts a second in a crowd: the write lock is taken only
@@ -5609,6 +5941,27 @@ fn is_mob(inner: &Inner, id: i32) -> bool {
         && !inner.nickname_storage.contains_key(&id)
 }
 
+/// Your blocks and evades, numbered (`DataStorage::own_events_since`).
+#[derive(Default)]
+struct OwnEvents {
+    seq: u64,
+    events: VecDeque<(u64, i64, &'static str)>,
+}
+
+/// Your titles and wings as last listed; `None` until a list came.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OwnTitlesWings {
+    pub titles: Option<Vec<i32>>,
+    /// `(category, title)` worn.
+    pub titles_worn: Vec<(u8, i32)>,
+    /// `(wing, enchant level)`.
+    pub wings: Option<Vec<(i32, u8)>>,
+    /// The closet's Collection Effect points, `(category, points)`.
+    pub closet: Option<Vec<(u8, i32)>>,
+    /// The Pantheon pieces you have, `(piece, display slot or 0)`.
+    pub pantheon: Option<Vec<(u32, u8)>>,
+}
+
 /// Your skills as last read (`capture::skills`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OwnSkills {
@@ -5619,6 +5972,112 @@ pub struct OwnSkills {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The bar plugins see: the quick-slot bar's skills the skill list has.
+    /// A preset's record (`93 e2`) leaves it (Catson); a Stigma unlearned in
+    /// the preset in use is left out though still on the bar (preset 3's
+    /// Noble Aura, 2026-12-19).
+    #[test]
+    fn the_bar_holds_skills_you_have_on_it() {
+        use crate::capture::quick_slots::{Record, Slot};
+        use crate::capture::skills::SkillLevel;
+        let slot = |slot: u8, skill: i32| Slot { slot, kind: 0, item: 0, skill, stack: vec![skill, 0, 0, 0] };
+        let has = |ids: &[u32]| ids.iter().map(|&skill| SkillLevel { skill, level: 10, base_level: 10 }).collect::<Vec<_>>();
+        let s = DataStorage::new();
+        s.set_local_character_name(Some("Mira".into()));
+        s.note_quick_slots(Record::Whole(vec![slot(0, 17_010_000), slot(22, 17_440_000)]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000, 17_440_000], "no skill list yet: the bar as it is");
+        s.note_quick_slots(Record::Loadout(1, vec![slot(3, 18_700_000), slot(4, 18_420_000), slot(5, 18_250_000)]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000, 17_440_000], "another preset's record leaves the bar");
+        // The preset in use edited: Noble Aura off slot 22.
+        s.note_quick_slots(Record::Loadout(1, vec![slot(0, 17_010_000)]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000], "the bar but for the edit: the preset in use");
+        s.note_quick_slots(Record::Loadout(2, vec![slot(0, 17_010_000), slot(22, 17_440_000)]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000], "preset 1 is in use");
+        s.note_quick_slots(Record::Switched(2));
+        s.note_quick_slots(Record::Loadout(2, vec![slot(0, 17_010_000), slot(22, 17_440_000)]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000, 17_440_000], "switched to 2");
+        s.note_skill_levels(has(&[17_010_000, 17_700_000, 17_700_020]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000], "Noble Aura unlearned");
+        s.note_quick_slots(Record::Changed(vec![slot(22, 17_700_000)]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000, 17_700_000]);
+        // Unlearnt between whole lists: its form, then the base with it.
+        use crate::capture::skills::SkillChange;
+        s.note_skill_change(SkillChange::Removed(17_700_020));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000], "Assault Mark unlearnt");
+        // A tier up: the lower form goes as the higher comes, either order.
+        let set = |skill| SkillChange::Set(SkillLevel { skill, level: 5, base_level: 5 });
+        s.note_skill_change(set(17_700_000));
+        s.note_skill_change(set(17_700_010));
+        s.note_skill_change(set(17_700_020));
+        s.note_skill_change(SkillChange::Removed(17_700_010));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000, 17_700_000], "kept");
+    }
+
+    /// A meter started mid-game takes the last character played, with their
+    /// kept bar and skills, until the game names one: a change of bar or a
+    /// preset's skill list goes onto those; another character's login (its
+    /// bar before its name) is theirs, nothing of the assumed one's kept.
+    #[test]
+    fn a_mid_game_start_assumes_the_last_character() {
+        use crate::capture::quick_slots::{Record, Slot};
+        use crate::capture::skills::SkillLevel;
+        let slot = |slot: u8, skill: i32| Slot { slot, kind: 0, item: 0, skill, stack: vec![skill, 0, 0, 0] };
+        let has = |ids: &[u32]| ids.iter().map(|&skill| SkillLevel { skill, level: 10, base_level: 10 }).collect::<Vec<_>>();
+        let s = DataStorage::new();
+        // The last session's name, blank: no name.
+        s.set_local_character_name(Some(String::new()));
+        assert_eq!(s.own_skill_bar(), None, "no one");
+        s.assume_character("Mira", 2010, vec![slot(0, 17_010_000), slot(22, 17_440_000)], has(&[17_010_000, 17_700_000]));
+        assert_eq!(s.assumed_character(), Some(("Mira".into(), 2010)));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000], "Noble Aura not learnt");
+        s.note_quick_slots(Record::Changed(vec![slot(22, 17_700_000)]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000, 17_700_000], "onto the kept bar");
+        s.note_skill_levels(has(&[17_010_000]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![17_010_000], "a preset's list");
+        // Another logs in: their bar comes before their name.
+        s.note_quick_slots(Record::Whole(vec![slot(0, 11_010_000)]));
+        s.set_local_character_name(Some("Kai".into()));
+        assert_eq!(s.assumed_character(), None);
+        assert_eq!(s.own_bar_slots().unwrap().len(), 1);
+        s.note_skill_levels(has(&[11_010_000]));
+        assert_eq!(s.own_skill_bar().unwrap(), vec![11_010_000]);
+        // Between zones the name goes again: the guess stays gone.
+        s.set_local_character_name(None);
+        assert_eq!(s.assumed_character(), None);
+    }
+
+    /// The last session's name, set as the meter starts, can differ from the
+    /// game's: the login bar under it was never the playing character's
+    /// again, and the bar was lost all session (2026-12-19).
+    #[test]
+    fn a_login_bar_holds_whatever_name_came_before_it() {
+        use crate::capture::quick_slots::{Record, Slot};
+        let slot = |slot: u8, skill: i32| Slot { slot, kind: 0, item: 0, skill, stack: vec![skill, 0, 0, 0] };
+        for before in ["Someone else", "Naicha "] {
+            let s = DataStorage::new();
+            s.set_local_character_name(Some(before.into()));
+            s.note_quick_slots(Record::Whole(vec![slot(0, 17_010_000)]));
+            s.set_local_character_name(Some("Naicha".into()));
+            assert_eq!(s.own_skill_bar(), Some(vec![17_010_000]), "{before}");
+            assert!(s.own_bar_slots().is_some(), "kept for Naicha");
+        }
+    }
+
+    /// A miss on you is your evade, for plugins (Cooldowns: the game takes
+    /// time off Evasion Stance's charges on one and says nothing).
+    #[test]
+    fn your_evades_are_numbered_for_plugins() {
+        let s = DataStorage::new();
+        s.set_local_player_id(Some(42));
+        s.append_no_damage_hit(42, 900, 1_000_000, NoDamageHit::Miss);
+        s.append_no_damage_hit(77, 42, 11_010_000, NoDamageHit::Miss);
+        let (seq, events) = s.own_events_since(0).unwrap();
+        assert_eq!(events.iter().map(|(_, k)| *k).collect::<Vec<_>>(), vec!["evade"], "only a miss on you");
+        assert!(s.own_events_since(seq).is_none());
+        s.append_no_damage_hit(42, 900, 1_000_000, NoDamageHit::Miss);
+        assert_eq!(s.own_events_since(seq).unwrap().1.len(), 1, "only the new one");
+    }
 
     /// The plugin decoders' `"npc"` filter: a spawned monster, or an unnamed
     /// entity with HP; never a player or a summon, even one with HP.
