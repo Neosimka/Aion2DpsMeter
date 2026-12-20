@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.74",
+      "date": "2026-12-20",
+      "notes": {
+        "fr": "**Rotation plus lisible**\n- Une rangée d'icônes par phase, sans texte sous chaque sort.\n- Tes buffs en petits traits de couleur sous les sorts lancés pendant qu'ils étaient actifs (légende en haut) : tu vois d'un coup d'œil si ton burst est parti sous Frénésie.\n- Heure, coups et buffs actifs au survol d'un sort ; « Mes buffs / Tous / Aucun ».",
+        "en": "**Cleaner rotation**\n- One row of icons per phase; your buffs as thin coloured lines under the skills cast while they were up, with a legend; details on hover."
+      }
+    },
+    {
       "version": "2.1.73",
       "date": "2026-12-20",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Barre de buffs : objets masqués**\n- Les potions sont maintenant masquées par défaut, comme la nourriture et les parchemins (ligne « Masquer » de la page Recharges pour les remettre).\n- Parchemins, talismans, potions et plats d'événement mieux reconnus, même ceux sans icône.",
         "en": "**Buff bar: items hidden**\n- Potions now hidden by default too, like food and scrolls.\n- Scrolls, talismans, potions and event food recognised more reliably."
-      }
-    },
-    {
-      "version": "2.1.68",
-      "date": "2026-12-15",
-      "notes": {
-        "fr": "**Barre de buffs plus propre**\n- Nourriture, boissons et parchemins masqués par défaut dans la barre de buffs ; une ligne « Masquer » permet de les remettre (et de cacher les potions).\n- Les buffs finis quittent bien la barre : l'heure de fin du serveur est recalée sur celle du PC (Rupture meurtrière restait 50 s de trop), les retraits de plusieurs buffs d'un coup sont tous lus, et la liste repart à zéro à chaque changement de carte.",
-        "en": "**Cleaner buff bar**\n- Food, drinks and scrolls hidden by default (option to show them, or hide potions).\n- Ended buffs leave the bar: server end times matched to the PC clock, multi-removals read, list reset on map load."
       }
     }
   ]
