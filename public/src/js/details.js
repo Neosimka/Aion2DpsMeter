@@ -2590,8 +2590,8 @@ const createDetailsUI = ({
   // Which of the timeline's sections show (chart, buffs, casts): the chips at
   // the bar's right; kept between openings.
   const SECTIONS_KEY = "dpsMeter.timelineSections";
-  const FTL_SECTIONS = ["dps", "buffs", "stagger", "casts"];
-  const ftlShown = { dps: true, buffs: true, stagger: true, casts: true };
+  const FTL_SECTIONS = ["dps", "buffs", "stagger", "rotation", "casts"];
+  const ftlShown = { dps: true, buffs: true, stagger: true, rotation: true, casts: true };
   try {
     const saved = JSON.parse(localStorage.getItem(SECTIONS_KEY) || "null");
     if (saved && typeof saved === "object") {
@@ -3254,6 +3254,8 @@ const createDetailsUI = ({
   };
 
   const renderTimeline = (details) => {
+    // La rotation suit les mêmes lancers (tous les joueurs ; elle garde le sien).
+    if (detailsMode !== "heal") rotationPanel?.setSkills(lastUnfilteredDetails?.skills || details?.skills, Number(lastUnfilteredDetails?.battleTimeMs) || Number(details?.battleTimeMs) || 0);
     if (sectionsHeld) return;
     if (!timelineCanvas || !timelineViewport || !timelineLegend || !timelineXAxis) return;
 
@@ -3489,6 +3491,12 @@ const createDetailsUI = ({
     })
     : null;
 
+  // ── Rotation (Aion2DpsMeter) ──
+  // Les sorts d'un joueur dans l'ordre, et ses buffs gagnés (a2dRotation.js).
+  const rotationPanel = typeof window.createRotation === "function"
+    ? window.createRotation({ root: fightTimeline, describeActor })
+    : null;
+
   const buffTargetId = () => {
     if (historyRecord) return Number(historyRecord.targetId) || null;
     const id = selectedTargetId ?? detailsContext?.currentTargetId ?? detailsTargets[0]?.targetId;
@@ -3601,6 +3609,7 @@ const createDetailsUI = ({
     };
     if (historyRecord) {
       const durationMs = ftlDurationMs || Number(historyRecord.durationMs) || 0;
+      rotationPanel?.setBuffs({ tracks: Array.isArray(historyRecord.buffs) ? historyRecord.buffs : [], playerId: common.playerId, durationMs });
       buffTimeline.setData({
         ...common,
         older: !Array.isArray(historyRecord.buffs),
@@ -3618,6 +3627,7 @@ const createDetailsUI = ({
     }
     const shown = targetId && liveBuffs && Number(liveBuffs.targetId) === targetId ? liveBuffs : null;
     const durationMs = ftlDurationMs || Number(shown?.durationMs) || 0;
+    rotationPanel?.setBuffs({ tracks: shown ? shown.buffs : [], playerId: common.playerId, durationMs });
     buffTimeline.setData({
       ...common,
       tracks: shown ? shown.buffs : (targetId ? null : []),

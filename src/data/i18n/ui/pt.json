@@ -333,6 +333,18 @@
       "otherClass": "Classes diferentes: as habilidades de cada um lado a lado",
       "perSec": "/s",
       "pt": "pt"
+    },
+    "rotation": {
+      "title": "Rotation",
+      "pick": "Pick a player in the list to see their rotation.",
+      "casts": "casts",
+      "cpm": "per minute",
+      "buffsAll": "All buffs",
+      "buffsMine": "My buffs",
+      "buffsNone": "No buffs",
+      "none": "No cast recorded for this player on this target.",
+      "pause": "pause",
+      "hits": "hits"
     }
   },
   "history": {
