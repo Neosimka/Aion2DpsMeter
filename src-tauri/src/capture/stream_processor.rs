@@ -1766,6 +1766,8 @@ impl StreamProcessor {
                     let max_hp = read_varint64(packet, hp_scan + 1 + current_hp.length as usize);
                     if max_hp.length > 0 && max_hp.value >= current_hp.value {
                         self.data_storage.append_mob_hp(real_actor_id, max_hp.value);
+                        // Aion2DpsMeter : apparu avec des PV, il est en vie.
+                        self.data_storage.note_spawned_alive(real_actor_id);
                         break;
                     }
                 }
