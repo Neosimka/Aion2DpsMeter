@@ -333,6 +333,18 @@
       "otherClass": "Разные классы: умения каждого игрока рядом",
       "perSec": "/с",
       "pt": "п."
+    },
+    "rotation": {
+      "title": "Rotation",
+      "pick": "Pick a player in the list to see their rotation.",
+      "casts": "casts",
+      "cpm": "per minute",
+      "buffsAll": "All buffs",
+      "buffsMine": "My buffs",
+      "buffsNone": "No buffs",
+      "none": "No cast recorded for this player on this target.",
+      "pause": "pause",
+      "hits": "hits"
     }
   },
   "history": {

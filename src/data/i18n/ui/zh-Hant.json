@@ -333,6 +333,18 @@
       "otherClass": "職業不同: 並列顯示各自的技能",
       "perSec": "/秒",
       "pt": "pt"
+    },
+    "rotation": {
+      "title": "Rotation",
+      "pick": "Pick a player in the list to see their rotation.",
+      "casts": "casts",
+      "cpm": "per minute",
+      "buffsAll": "All buffs",
+      "buffsMine": "My buffs",
+      "buffsNone": "No buffs",
+      "none": "No cast recorded for this player on this target.",
+      "pause": "pause",
+      "hits": "hits"
     }
   },
   "history": {

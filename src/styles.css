@@ -8902,6 +8902,7 @@ html.a2-offline .historyUploadBtn {
 .detailsPanel .fightTimeline.hide-buffs .ftlGroupBuffs,
 .detailsPanel .fightTimeline.hide-buffs .fightTimelineBar .buffToolbar,
 .detailsPanel .fightTimeline.hide-stagger .ftlGroupStagger,
+.detailsPanel .fightTimeline.hide-rotation .ftlGroupRotation,
 .detailsPanel .fightTimeline.hide-casts .ftlGroupCasts {
   display: none;
 }
@@ -12407,3 +12408,24 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 /* Details: upload the open fight (a saved dungeon fight only); a link once uploaded. */
 .detailsPanel .detailsHeader .detailsUploadBtn[hidden] { display: none !important; }
 .detailsPanel .detailsHeader .detailsUploadBtn.isUploaded { color: var(--metric-hps, #7ee2a8); }
+
+/* Aion2DpsMeter : la rotation d'un joueur (a2dRotation.js) */
+.detailsPanel .ftlGroupRotation .rotationBody { padding: 4px 10px 10px; display: grid; gap: 6px; }
+.rotTools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rotWho { font-weight: 700; }
+.rotSum { color: var(--text-muted, rgba(255,255,255,.6)); font-size: .85em; }
+.rotBuffSeg { margin-left: auto; }
+.rotTop { display: flex; flex-wrap: wrap; gap: 6px; }
+.rotTopChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 3px; border-radius: 999px; background: rgba(255,255,255,.06); font-size: .82em; }
+.rotTopChip .rotIcon { width: 20px; height: 20px; border-radius: 4px; }
+.rotRow { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: start; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.06); }
+.rotWhen { font-variant-numeric: tabular-nums; color: rgba(255,255,255,.55); font-size: .8em; padding-top: 8px; cursor: default; }
+.rotSeq { display: flex; flex-wrap: wrap; gap: 4px 3px; align-items: flex-start; }
+.rotCast { display: grid; justify-items: center; gap: 1px; width: 34px; }
+.rotCast .rotIcon { width: 30px; height: 30px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(0,0,0,.6); background: #13110e; }
+.rotCast small { font-size: 9px; line-height: 1; color: rgba(255,255,255,.45); font-variant-numeric: tabular-nums; }
+.rotBuff { display: inline-flex; align-items: center; gap: 4px; height: 22px; margin-top: 4px; padding: 0 7px 0 3px; border-radius: 999px; font-size: .75em; color: #e3bd62; border: 1px solid rgba(227,189,98,.45); background: rgba(227,189,98,.08); white-space: nowrap; max-width: 170px; overflow: hidden; }
+.rotBuff.isMine { color: #46c29b; border-color: rgba(70,194,155,.5); background: rgba(70,194,155,.1); }
+.rotBuff span { overflow: hidden; text-overflow: ellipsis; }
+.rotBuffIcon { width: 16px; height: 16px; border-radius: 3px; flex: none; }
+.rotEmpty { margin: 4px 0; color: rgba(255,255,255,.55); font-size: .85em; }
