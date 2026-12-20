@@ -3310,6 +3310,16 @@ const createDetailsUI = ({
 
     // Sort timestamps within each lane
     lanes.forEach((lane) => lane.timestamps.sort((a, b) => a - b));
+    // Aion2DpsMeter : un lancer, pas chaque coup. Les coups d'un même sort à
+    // moins de 0,9 s l'un de l'autre (multi-coups, canalisés) ne font qu'une
+    // icône : la frise d'un combat n'est plus un mur d'icônes.
+    if (detailsMode !== "heal") lanes.forEach((lane) => {
+      if (lane.isDot) return;
+      const casts = [];
+      let last = -Infinity;
+      for (const t of lane.timestamps) { if (t - last > 900) casts.push(t); last = t; }
+      lane.timestamps = casts;
+    });
 
     // Dimensions: the whole timeline width, the lane between the shared label
     // gutter and right margin; the skill's icon and name in the gutter.
@@ -3399,12 +3409,23 @@ const createDetailsUI = ({
       ctx.clip();
       const reach = (ICON_SIZE / Math.max(1, laneWidth)) * viewSpan;
       const first = ftlFirstFrom(lane.timestamps, view.from - reach);
+      let lastIconX = -Infinity;
       for (let k = first; k < lane.timestamps.length; k++) {
         const ts = lane.timestamps[k];
         if (ts > view.to + reach) break;
         const x = xAt(ts);
         const iconX = x - ICON_SIZE / 2;
         const iconY = y;
+        // Pas la place pour une icône entière (lancers serrés) : un trait fin
+        // à la couleur de la ligne ; zoomer les fait réapparaître en icônes.
+        if (x - lastIconX < ICON_SIZE + 2) {
+          ctx.fillStyle = color;
+          ctx.globalAlpha = 0.75;
+          ctx.fillRect(Math.round(x) - 1, iconY + ICON_SIZE * 0.2, 2, ICON_SIZE * 0.6);
+          ctx.globalAlpha = 1.0;
+          continue;
+        }
+        lastIconX = x;
 
         if (entry && entry.ready && entry.img.complete && entry.img.naturalWidth > 0) {
           ctx.drawImage(entry.img, iconX, iconY, ICON_SIZE, ICON_SIZE);
