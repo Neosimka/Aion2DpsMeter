@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.75",
+      "date": "2026-12-20",
+      "notes": {
+        "fr": "**Lancers lisibles**\n- La frise des Lancers montre un lancer par icône, plus chaque coup : fini le mur d'icônes sur les sorts multi-coups.\n- Deux lancers trop proches : le second devient un trait fin ; zoomer les remet en icônes.",
+        "en": "**Readable casts**\n- The Casts lanes show one icon per cast, not per hit; casts too close together become thin ticks (zoom in to see icons)."
+      }
+    },
+    {
       "version": "2.1.74",
       "date": "2026-12-20",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Mise à jour de la saison 2 (16/12)**\n- Recharges : les icônes repartent bien en recharge. Depuis le patch, le jeu ne signale plus les sorts lancés comme avant ; le meter lit maintenant tes lancers (sans les effets déclenchés ni les mantras, avec les procs de passif comme Drain de sang).\n- Recharges et charges de la saison 2 : une trentaine de sorts changés, nouveaux sorts du Spiritualiste, durées selon la spécialisation.\n- Noms des sorts : Pugiliste traduit en français, sorts renommés par le jeu (Appel de la tempête, Fureur...).",
         "en": "**Season 2 update (Dec 16)**\n- Cooldowns start again: since the patch the game no longer reports your skill uses as before; the meter now reads your casts.\n- Season 2 cooldowns and charges, new Spiritmaster skills.\n- Skill names refreshed, Brawler translated."
-      }
-    },
-    {
-      "version": "2.1.69",
-      "date": "2026-12-15",
-      "notes": {
-        "fr": "**Barre de buffs : objets masqués**\n- Les potions sont maintenant masquées par défaut, comme la nourriture et les parchemins (ligne « Masquer » de la page Recharges pour les remettre).\n- Parchemins, talismans, potions et plats d'événement mieux reconnus, même ceux sans icône.",
-        "en": "**Buff bar: items hidden**\n- Potions now hidden by default too, like food and scrolls.\n- Scrolls, talismans, potions and event food recognised more reliably."
       }
     }
   ]
