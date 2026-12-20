@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.73",
+      "date": "2026-12-20",
+      "notes": {
+        "fr": "**Rotation et percentile**\n- Détails d'un combat : nouvelle section **Rotation**. Les sorts du joueur dans l'ordre où il les lance, avec l'heure de chaque lancer, les buffs qu'il gagne entre deux (les siens en vert, ceux du groupe en or), une ligne par phase et ses sorts les plus lancés.\n- Le percentile ne s'affiche plus dès le premier coup sur un boss d'un donjon refait : il attend la mort du boss.",
+        "en": "**Rotation and percentile**\n- Fight details: new **Rotation** section, the player's skills in cast order with the buffs gained between them.\n- The percentile no longer shows from the first hit on a boss of a repeated dungeon: it waits for the kill."
+      }
+    },
+    {
       "version": "2.1.72",
       "date": "2026-12-19",
       "notes": {
@@ -38,30 +46,6 @@
       "notes": {
         "fr": "**Barre de buffs plus propre**\n- Nourriture, boissons et parchemins masqués par défaut dans la barre de buffs ; une ligne « Masquer » permet de les remettre (et de cacher les potions).\n- Les buffs finis quittent bien la barre : l'heure de fin du serveur est recalée sur celle du PC (Rupture meurtrière restait 50 s de trop), les retraits de plusieurs buffs d'un coup sont tous lus, et la liste repart à zéro à chaque changement de carte.",
         "en": "**Cleaner buff bar**\n- Food, drinks and scrolls hidden by default (option to show them, or hide potions).\n- Ended buffs leave the bar: server end times matched to the PC clock, multi-removals read, list reset on map load."
-      }
-    },
-    {
-      "version": "2.1.67",
-      "date": "2026-12-15",
-      "notes": {
-        "fr": "**Recharges et buffs par-dessus le jeu**\n- Nouvelle page Recharges dans la fenêtre principale : des barres de sorts et de buffs, chacune placée où tu veux (bouton « Placer les barres ») et à la taille que tu veux, carrée ou ronde, en ligne ou en colonne.\n- Une barre rien que pour ton burst, en grandes icônes : la recharge défile sur l'icône, qui brille quand le sort est prêt. Les durées suivent ta réduction de recharge, puis s'ajustent aux vraies durées.\n- Barre de buffs globale : tes buffs et ceux que le groupe te donne (anneau vert), avec temps restant et charges. Au choix : tous, les miens ou ceux du groupe.",
-        "en": "**Cooldowns and buffs over the game**\n- New Cooldowns page in the main window: bars of skills and buffs, each placed and sized where you want.\n- Buff bar with your own buffs and those your party gives you (green ring)."
-      }
-    },
-    {
-      "version": "2.1.66",
-      "date": "2026-12-13",
-      "notes": {
-        "fr": "**Plus de place à l'écran**\n- Nombres flottants : nouveau réglage « Largeur du cadre » (Affichage), de 40 à 100 %, pour un cadre plus étroit.\n- Détails › Dégâts subis : repliée par défaut sur une ligne ; un clic sur le titre la déplie (mémorisé). Une ligne par attaque, 5 attaques puis la liste entière qui défile. Le graphique de la chronologie garde sa place.\n- Les monstres sans nom traduit n'affichent plus « ??? ».",
-        "en": "**Plus de place à l'écran**\n- Nombres flottants : nouveau réglage « Largeur du cadre » (Affichage), de 40 à 100 %, pour un cadre plus étroit.\n- Détails › Dégâts subis : repliée par défaut sur une ligne ; un clic sur le titre la déplie (mémorisé). Une ligne par attaque, 5 attaques puis la liste entière qui défile. Le graphique de la chronologie garde sa place.\n- Les monstres sans nom traduit n'affichent plus « ??? »."
-      }
-    },
-    {
-      "version": "2.1.65",
-      "date": "2026-12-13",
-      "notes": {
-        "fr": "**Détails : les vrais pseudos et un nouvel habillage**\n- Combats de l'historique : les pseudos des autres joueurs en entier, plus de « C**** ».\n- Thèmes Aion2DpsMeter : joueurs à la couleur de leur classe avec leur rang, toi souligné en or, boss en lettres dorées, statistiques en tuiles, compétences en lignes alternées.\n- Dégâts subis : la colonne Attaque reste visible même quand la section est étroite.",
-        "en": "**Détails : les vrais pseudos et un nouvel habillage**\n- Combats de l'historique : les pseudos des autres joueurs en entier, plus de « C**** ».\n- Thèmes Aion2DpsMeter : joueurs à la couleur de leur classe avec leur rang, toi souligné en or, boss en lettres dorées, statistiques en tuiles, compétences en lignes alternées.\n- Dégâts subis : la colonne Attaque reste visible même quand la section est étroite."
       }
     }
   ]
