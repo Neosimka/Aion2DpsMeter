@@ -352,9 +352,9 @@
       "pick": "Pick a player in the list to see their rotation.",
       "casts": "casts",
       "cpm": "per minute",
-      "buffsAll": "All buffs",
+      "buffsAll": "All",
       "buffsMine": "My buffs",
-      "buffsNone": "No buffs",
+      "buffsNone": "None",
       "none": "No cast recorded for this player on this target.",
       "pause": "pause",
       "hits": "hits"

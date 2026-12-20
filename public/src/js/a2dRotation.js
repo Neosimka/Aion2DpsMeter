@@ -50,6 +50,26 @@
     return out.sort((a, b) => a.ts - b.ts);
   }
 
+  // v2 : les buffs suivis. Les plus présents sur le joueur pendant le combat
+  // (au moins 3 s, pas les passifs), au plus `max`, avec leurs fenêtres.
+  function trackedBuffs(tracks, playerId, { mineOnly = false, max = 4 } = {}) {
+    const by = new Map();
+    for (const t of Array.isArray(tracks) ? tracks : []) {
+      if (!t || t.passive || t.summon || Number(t.on) !== Number(playerId)) continue;
+      const mine = Number(t.by) === Number(playerId);
+      if (mineOnly && !mine) continue;
+      const segs = parseSegs(t.segs).map((x) => ({ start: Math.max(0, x.start), end: x.end })).filter((x) => x.end > x.start);
+      const up = segs.reduce((n, x) => n + (x.end - x.start), 0);
+      if (up < 3000) continue;
+      const k = String(t.id);
+      const cur = by.get(k) || { id: t.id, skill: t.skill || 0, by: t.by, mine, up: 0, segs: [] };
+      cur.up += up; cur.segs.push(...segs);
+      by.set(k, cur);
+    }
+    return [...by.values()].sort((a, b) => b.up - a.up).slice(0, max);
+  }
+  const activeAt = (buff, ts) => buff.segs.some((x) => x.start <= ts && ts < x.end);
+
   // La suite à afficher : lancers et buffs mêlés, coupée en lignes aux pauses.
   function sequence(casts, gains) {
     const all = [...casts.slice(0, MAX_CASTS).map((c) => ({ ...c, kind: "cast" })), ...gains.map((g) => ({ ...g, kind: "buff" }))].sort((a, b) => a.ts - b.ts || (a.kind === "buff" ? -1 : 1));
@@ -84,7 +104,7 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
 
-  const api = { castsOf, buffGainsOf, sequence, summary, fmt, CAST_GAP, PAUSE_MS };
+  const api = { castsOf, buffGainsOf, trackedBuffs, activeAt, sequence, summary, fmt, CAST_GAP, PAUSE_MS };
   if (typeof module !== "undefined") module.exports = api;
   if (typeof window === "undefined") return;
 
@@ -94,7 +114,7 @@
     if (!body) return null;
     const i18n = window.i18n;
     const t = (k, f) => i18n?.t?.(k, f) ?? f;
-    const opts = { buffs: "all" };
+    const opts = { buffs: "mine" };
     try { const v = localStorage.getItem("dpsMeter.rotationBuffs"); if (["all", "mine", "none"].includes(v)) opts.buffs = v; } catch {}
     let data = { skills: [], tracks: [], playerId: null, durationMs: 0 };
     let names = null, icons = null, pending = false;
@@ -129,81 +149,67 @@
       return img;
     };
 
+    // v2 (plus lisible) : une rangée d'icônes par phase, sans texte ; les
+    // buffs suivis en fins traits de couleur sous chaque lancer fait pendant
+    // qu'ils étaient actifs, avec leur légende en haut. Le détail au survol.
+    const COLORS = ["#e3bd62", "#46c29b", "#d36b8f", "#6fa8ff"];
     function render() {
       body.textContent = "";
       const pid = data.playerId;
       const casts = castsOf(data.skills, pid);
-      const tools = document.createElement("div");
-      tools.className = "rotTools";
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+      const head = el("div", "rotHead");
       const who = pid != null ? describeActor(pid) : null;
-      const head = document.createElement("span");
-      head.className = "rotWho";
-      head.textContent = who ? who.name : t("details.rotation.pick", "Choisis un joueur dans la liste pour voir sa rotation.");
-      if (who?.color) head.style.color = who.color;
-      tools.append(head);
+      const name = el("span", "rotWho", who ? who.name : t("details.rotation.pick", "Choisis un joueur dans la liste pour voir sa rotation."));
+      if (who?.color) name.style.color = who.color;
+      head.append(name);
       if (casts.length) {
         const sm = summary(casts, data.durationMs);
-        const s = document.createElement("span");
-        s.className = "rotSum";
-        s.textContent = `${sm.total} ${t("details.rotation.casts", "lancers")} · ${sm.cpm} ${t("details.rotation.cpm", "par minute")}`;
-        tools.append(s);
+        head.append(el("span", "rotSum", `${sm.total} ${t("details.rotation.casts", "lancers")} · ${sm.cpm}/min`));
       }
-      const seg = document.createElement("span");
-      seg.className = "buffSegmented rotBuffSeg";
-      for (const [k, label] of [["all", t("details.rotation.buffsAll", "Tous les buffs")], ["mine", t("details.rotation.buffsMine", "Mes buffs")], ["none", t("details.rotation.buffsNone", "Sans buffs")]]) {
-        const b = document.createElement("button");
-        b.type = "button"; b.className = "buffChip" + (opts.buffs === k ? " isActive" : ""); b.textContent = label;
+      body.append(head);
+      if (pid == null || !casts.length) {
+        if (pid != null) body.append(el("p", "rotEmpty", t("details.rotation.none", "Aucun lancer relevé pour ce joueur sur cette cible.")));
+        return;
+      }
+      const buffs = opts.buffs === "none" ? [] : trackedBuffs(data.tracks, pid, { mineOnly: opts.buffs === "mine" });
+      if (buffs.length) loadBuffData();
+      // Légende des buffs suivis, et le choix (les miens / tous / aucun).
+      const legend = el("div", "rotLegend");
+      buffs.forEach((b, i) => {
+        const chip = el("span", "rotKey");
+        chip.style.setProperty("--k", COLORS[i]);
+        chip.append(el("i"), buffImg(b), el("span", null, buffName(b)));
+        const by = !b.mine && b.by ? describeActor(b.by) : null;
+        chip.title = `${buffName(b)} · ${Math.round(b.up / 1000)} s${by ? ` · ${by.name}` : ""}`;
+        legend.append(chip);
+      });
+      const seg = el("span", "rotSeg");
+      for (const [k, label] of [["mine", t("details.rotation.buffsMine", "Mes buffs")], ["all", t("details.rotation.buffsAll", "Tous")], ["none", t("details.rotation.buffsNone", "Aucun")]]) {
+        const b = el("button", opts.buffs === k ? "isOn" : "", label);
+        b.type = "button";
         b.addEventListener("click", () => { opts.buffs = k; try { localStorage.setItem("dpsMeter.rotationBuffs", k); } catch {} render(); });
         seg.append(b);
       }
-      tools.append(seg);
-      body.append(tools);
-      if (pid == null || !casts.length) {
-        if (pid != null) { const p = document.createElement("p"); p.className = "rotEmpty"; p.textContent = t("details.rotation.none", "Aucun lancer relevé pour ce joueur sur cette cible."); body.append(p); }
-        return;
-      }
-      if (opts.buffs !== "none") loadBuffData();
-      const gains = opts.buffs === "none" ? [] : buffGainsOf(data.tracks, pid, { mineOnly: opts.buffs === "mine" });
-      const sm = summary(casts, data.durationMs);
-      const top = document.createElement("div");
-      top.className = "rotTop";
-      for (const x of sm.top) {
-        const chip = document.createElement("span");
-        chip.className = "rotTopChip";
-        chip.append(skillImg(x, 20), Object.assign(document.createElement("b"), { textContent: `×${x.n}` }));
-        chip.title = x.name;
-        top.append(chip);
-      }
-      body.append(top);
-      for (const row of sequence(casts, gains)) {
-        const line = document.createElement("div");
-        line.className = "rotRow";
-        const when = document.createElement("span");
-        when.className = "rotWhen";
-        when.textContent = fmt(row.from);
-        if (row.pause) when.title = `${t("details.rotation.pause", "pause")} ${Math.round(row.pause / 1000)} s`;
-        line.append(when);
-        const seq = document.createElement("div");
-        seq.className = "rotSeq";
-        for (const e of row.items) {
-          if (e.kind === "cast") {
-            const c = document.createElement("span");
-            c.className = "rotCast";
-            c.title = `${e.name} · ${fmt(e.ts)}${e.hits > 1 ? ` · ${e.hits} ${t("details.rotation.hits", "coups")}` : ""}`;
-            c.append(skillImg(e, 30));
-            const tt = document.createElement("small");
-            tt.textContent = fmt(e.ts);
-            c.append(tt);
-            seq.append(c);
-          } else {
-            const b = document.createElement("span");
-            b.className = "rotBuff" + (e.mine ? " isMine" : "");
-            const nm = buffName(e);
-            const by = !e.mine && e.by ? describeActor(e.by) : null;
-            b.title = `${nm} · ${fmt(e.ts)}${e.end > e.ts ? ` → ${fmt(e.end)}` : ""}${by ? ` · ${by.name}` : ""}`;
-            b.append(buffImg(e), Object.assign(document.createElement("span"), { textContent: nm }));
-            seq.append(b);
+      legend.append(seg);
+      body.append(legend);
+      // Les phases.
+      for (const row of sequence(casts, [])) {
+        if (row.pause) body.append(el("div", "rotPause", `${t("details.rotation.pause", "pause")} ${Math.round(row.pause / 1000)} s`));
+        const line = el("div", "rotRow");
+        line.append(el("span", "rotWhen", fmt(row.from)));
+        const seq = el("div", "rotSeq");
+        for (const c of row.items) {
+          const cell = el("span", "rotCast");
+          const on = buffs.map((b, i) => (activeAt(b, c.ts) ? i : -1)).filter((i) => i >= 0);
+          cell.title = `${c.name} · ${fmt(c.ts)}${c.hits > 1 ? ` · ${c.hits} ${t("details.rotation.hits", "coups")}` : ""}${on.length ? "\n" + on.map((i) => "▸ " + buffName(buffs[i])).join("\n") : ""}`;
+          cell.append(skillImg(c, 30));
+          if (buffs.length) {
+            const bars = el("span", "rotBars");
+            buffs.forEach((b, i) => { const x = el("i"); if (on.includes(i)) x.style.background = COLORS[i]; bars.append(x); });
+            cell.append(bars);
           }
+          seq.append(cell);
         }
         line.append(seq);
         body.append(line);
