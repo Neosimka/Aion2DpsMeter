@@ -352,9 +352,9 @@
       "pick": "Choisis un joueur dans la liste pour voir sa rotation.",
       "casts": "lancers",
       "cpm": "par minute",
-      "buffsAll": "Tous les buffs",
+      "buffsAll": "Tous",
       "buffsMine": "Mes buffs",
-      "buffsNone": "Sans buffs",
+      "buffsNone": "Aucun",
       "none": "Aucun lancer relevé pour ce joueur sur cette cible.",
       "pause": "pause",
       "hits": "coups"

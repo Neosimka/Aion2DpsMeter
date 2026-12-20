@@ -43,3 +43,17 @@ test("suite : nouvelle ligne après une pause, résumé par sort", () => {
   assert.equal(s.top[0].name, "Lancer de lame");
   assert.equal(s.top[0].n, 2);
 });
+
+test("v2 : buffs suivis, les plus présents, et leur état à chaque lancer", () => {
+  const tracks = [
+    { on: 7, id: 1, by: 7, segs: "0,20000,1,1;30000,50000,1,1" },
+    { on: 7, id: 2, by: 9, segs: "5000,9000,1,1" },
+    { on: 7, id: 3, by: 7, segs: "1000,2000,1,1" },
+    { on: 7, id: 4, by: 7, passive: true, segs: "" },
+  ];
+  const all = R.trackedBuffs(tracks, 7);
+  assert.equal(JSON.stringify(all.map((b) => b.id)), JSON.stringify([1, 2]));
+  assert.equal(R.trackedBuffs(tracks, 7, { mineOnly: true }).length, 1);
+  assert.equal(R.activeAt(all[0], 10000), true);
+  assert.equal(R.activeAt(all[0], 25000), false);
+});
