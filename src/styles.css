@@ -12448,3 +12448,11 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .meter .a2dPvp .a2dPvpEvWho { font-size: 12px; }
 .meter .a2dPvp .a2dPvpEvV { font-size: 12px; }
 .meter .a2dPvp .a2dPvpHead { padding: 2px 4px 4px; }
+
+/* Aion2DpsMeter : passage auto en PvP (bouton AUTO de la vue PvP). */
+.a2dPvpAuto {
+  border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.3); color: rgba(255,255,255,.45);
+  border-radius: 4px; font: inherit; font-size: 9px; font-weight: 700; letter-spacing: .06em;
+  line-height: 1; padding: 3px 5px; cursor: pointer; margin-right: -6px;
+}
+.a2dPvpAuto.isOn { color: #e3bd62; border-color: rgba(227,189,98,.55); background: rgba(227,189,98,.12); }

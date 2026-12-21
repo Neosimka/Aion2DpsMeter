@@ -128,9 +128,28 @@ pub struct Kda {
     points: Option<(u64, u64)>,
     /// Whether the last map loaded was the Abyss.
     in_abyss: Option<bool>,
+    /// Aion2DpsMeter : le dernier échange de coups avec un joueur (le tien
+    /// sur lui ou le sien sur toi), pour passer la vue en PvP toute seule.
+    last_pvp: Option<i64>,
+}
+
+/// Aion2DpsMeter : une carte de l'Abysse (la vue PvP s'y met toute seule).
+pub fn is_abyss_map(map_id: i32) -> bool {
+    ABYSS_MAPS.contains(&map_id)
 }
 
 impl Kda {
+    /// Aion2DpsMeter : un coup échangé avec un joueur.
+    pub fn note_pvp(&mut self, at: i64) {
+        if self.last_pvp.is_none_or(|t| at > t) {
+            self.last_pvp = Some(at);
+        }
+    }
+
+    pub fn last_pvp(&self) -> Option<i64> {
+        self.last_pvp
+    }
+
     /// A hit of yours on `target`.
     pub fn note_my_hit(&mut self, target: i32, at: i64) {
         self.my_hits.insert(target, at);

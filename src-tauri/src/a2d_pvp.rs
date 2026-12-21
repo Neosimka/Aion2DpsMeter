@@ -338,6 +338,20 @@ pub fn a2d_pvp_state(app: tauri::AppHandle) -> serde_json::Value {
     v
 }
 
+/// Aion2DpsMeter : de quoi passer la vue en PvP toute seule (a2dPvp.js) :
+/// la carte (Abysse ou non) et le dernier coup échangé avec un joueur.
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub fn a2d_pvp_auto(state: tauri::State<'_, crate::app::AppState>) -> serde_json::Value {
+    let map = state.data_storage.current_map_id();
+    serde_json::json!({
+        "now": crate::clock::now_ms(),
+        "mapId": map,
+        "abyss": map.is_some_and(crate::combat::kda::is_abyss_map),
+        "lastPvp": state.data_storage.last_pvp_at(),
+    })
+}
+
 #[cfg(feature = "desktop")]
 #[tauri::command]
 pub fn a2d_pvp_reset() {
