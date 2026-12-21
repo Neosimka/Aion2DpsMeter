@@ -29,7 +29,9 @@ const MAX_EVENTS: usize = 50;
 const MAX_TARGETS: usize = 512;
 /// The most Abyss Points one update can be told as earned. A bigger jump is
 /// another character's total at a login, not a gain.
-const MAX_GAIN: u64 = 20_000;
+// Saison 2 : des kills rapportent plus ; un saut plus grand reste une
+// remise à niveau (connexion), pas un gain.
+const MAX_GAIN: u64 = 100_000;
 /// The maps of the Abyss: the first layer (seen in a 2026-11-02 capture) and
 /// the second (from the artifact ids, not seen loaded).
 const ABYSS_MAPS: [i32; 2] = [20, 22];

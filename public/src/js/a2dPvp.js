@@ -142,7 +142,11 @@
         : "") +
       (v?.otherAp ? `<div class="a2dPvpOther">+${fmt(v.otherAp)} AP gagnés hors PvP</div>` : "") +
       recentHtml(v?.recent);
-    if (b.innerHTML !== html) b.innerHTML = html;
+    if (b.innerHTML !== html) {
+      b.innerHTML = html;
+      // Les zones cliquables même verrouillé suivent les lignes (core.js).
+      requestAnimationFrame(() => window._dpsApp?._sendLockBtnRect?.());
+    }
   }
 
   async function tick() {
@@ -159,7 +163,7 @@
     clearInterval(timer);
     timer = on ? setInterval(tick, 1000) : null;
     if (on) tick();
-    requestAnimationFrame(() => window.javaBridge?.updateOverlaySize?.());
+    requestAnimationFrame(() => { window.javaBridge?.updateOverlaySize?.(); window._dpsApp?._sendLockBtnRect?.(); });
   }
 
   window.A2dPvp = {

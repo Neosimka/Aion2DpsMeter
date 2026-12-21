@@ -751,7 +751,24 @@ impl StreamProcessor {
             // not `a9` (its `a9` is two bytes now): the same `<points u64>
             // <limit u64>`, at a login and with every gain (132456 of
             // 2500000, then 133369 for the 913 the game said, 2026-11-02).
-            Some([0xAB, 0xFF]) if body.len() == 16 => {
+            // Aion2DpsMeter : depuis la saison 2 (16/12), aucun point abyssal
+            // n'arrivait plus (« +0 AP » malgré des kills). Le record peut
+            // avoir pris des octets de plus ou changé de numéro, comme en
+            // octobre (a9 -> ab) : on prend les 16 premiers octets d'un `ab`
+            // plus long, et un voisin (a7 à af) de 16 ou 24 octets qui a la
+            // forme exacte « points <= plafond hebdo plausible ».
+            Some([op @ (0xA7 | 0xA8 | 0xAA | 0xAC | 0xAD | 0xAE | 0xAF), 0xFF]) if body.len() == 16 || body.len() == 24 => {
+                let points = u64::from_le_bytes(body[..8].try_into().unwrap());
+                let limit = u64::from_le_bytes(body[8..16].try_into().unwrap());
+                if (500_000..=50_000_000).contains(&limit) && points <= limit {
+                    tracing::info!("abyss points from {:02x} ff ({} bytes): {} of {}", op, body.len(), points, limit);
+                    let now = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
+                    self.data_storage.set_abyss_points(points, limit, now);
+                    self.data_storage.note_abyss_points_total(points, limit, now);
+                }
+            }
+            Some([0xAB, 0xFF]) if body.len() >= 16 => {
+                let body = &body[..16];
                 let points = u64::from_le_bytes(body[..8].try_into().unwrap());
                 let limit = u64::from_le_bytes(body[8..].try_into().unwrap());
                 if (1..=1_000_000_000).contains(&limit) && points <= limit {
@@ -5409,7 +5426,30 @@ mod tests {
     /// login and with each gain (2026-11-02, Nullception: 132456, then
     /// 133369 for the 913 the game said).
     #[test]
-    fn abyss_points_from_the_ab_record() {
+    fn abyss_points_from_a_longer_or_shifted_record() {
+        // Saison 2 : un `ab` de 24 octets, et le même record sous `ac`.
+        let (storage, mut p) = processor();
+        let now = 1_793_000_000_000;
+        p.set_override_timestamp(Some(now));
+        storage.set_local_identity_from_game(1030, Some("Main".into()));
+        p.parse_perfect_packet(&hex("1babff6805020000000000a0252600000000000100000000000000"));
+        storage.set_local_identity_from_game(1030, Some("Main".into()));
+        assert_eq!(storage.abyss_points_at(now), Some((132_456, 2_500_000)));
+        let (storage, mut p) = processor();
+        p.set_override_timestamp(Some(now));
+        storage.set_local_identity_from_game(1030, Some("Main".into()));
+        p.parse_perfect_packet(&hex("13acff6805020000000000a025260000000000"));
+        storage.set_local_identity_from_game(1030, Some("Main".into()));
+        assert_eq!(storage.abyss_points_at(now), Some((132_456, 2_500_000)));
+        // La forme du Kinah (une heure en ms en second) n'est pas prise.
+        let (storage, mut p) = processor();
+        p.set_override_timestamp(Some(now));
+        p.parse_perfect_packet(&hex("13adff0a00000000000000002c8a9e9b010000"));
+        assert_eq!(storage.abyss_points_at(now), None);
+    }
+
+    #[test]
+        fn abyss_points_from_the_ab_record() {
         let (storage, mut p) = processor();
         let now = 1_793_000_000_000;
         p.set_override_timestamp(Some(now));
