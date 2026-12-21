@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.77",
+      "date": "2026-12-21",
+      "notes": {
+        "fr": "**Vue PvP : le détail s'ouvre**\n- Un clic sur un des derniers combats ouvre bien son détail : la vue ne se redessine plus chaque seconde (ce qui perdait les clics), et le détail s'ouvre dès l'appui.",
+        "en": "**PvP view: details open**\n- Clicking a recent fight opens its details reliably (the view no longer redraws every second, and opens on press)."
+      }
+    },
+    {
       "version": "2.1.76",
       "date": "2026-12-21",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Mes records, Précision et correctifs d'A2Tools 2.1.29**\n- Ma fiche › Mes records : chaque record (ton DPS, kill le plus rapide, DPS du groupe) ouvre son propre combat, et une étoile marque ceux battus cette semaine.\n- Paliers de Transcendance affichés avec la numérotation de la saison 2 (les anciens combats gardent la leur).\n- Détails : ta Précision (coups touchés sur coups tentés) et un bouton pour envoyer le combat ouvert.\n- Historique : badges séparés pour ton meilleur DPS, le kill le plus rapide et le meilleur DPS du groupe.\n- Buffs à cumul : cumul moyen pendant le temps actif ; nouveau mannequin d'entraînement reconnu.",
         "en": "**My records, Accuracy and A2Tools 2.1.29 fixes**\n- My sheet › My records: each record (your DPS, fastest kill, party DPS) opens its own fight; a star marks this week's.\n- Transcendence stages numbered as in Season 2 (older fights keep theirs).\n- Details: your Accuracy and an upload button for the open fight.\n- Battle History: separate badges for your best DPS, fastest kill and party best.\n- Stacking buffs: average stacks while up; new training scarecrow recognised."
-      }
-    },
-    {
-      "version": "2.1.71",
-      "date": "2026-12-17",
-      "notes": {
-        "fr": "**Saison 2 : nouveaux donjons et correctifs d'A2Tools 2.1.25**\n- Nouveaux donjons et boss de la saison 2 reconnus (Dying Dramata's Nest, Submerged Life Temple, Deus Research Base, Shattered Arkanis…) et noms de sorts et de PNJ mis à jour.\n- Historique des combats : ton percentile DPS sur chaque combat, avec un filtre par tranche.\n- Taille de l'interface réglable de 60 à 150 % (Paramètres).\n- Coups ratés affichés dans les chiffres flottants.\n- Plantage en donjon sous Windows corrigé, moins de lag près des boss de monde et dans l'Abysse, classes mieux reconnues dans les logs.",
-        "en": "**Season 2: new dungeons and A2Tools 2.1.25 fixes**\n- Season 2 dungeons and bosses recognised, skill and NPC names refreshed.\n- Battle History: your DPS percentile on each fight, with a filter.\n- Interface size 60-150% (Settings).\n- Missed hits in floating numbers.\n- Windows crash in dungeons fixed, less lag at world bosses and in the Abyss, classes read more reliably in logs."
       }
     }
   ]
