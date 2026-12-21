@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "2.1.78",
+      "date": "2026-12-21",
+      "notes": {
+        "fr": [
+          "Vue PvP : passage automatique. Le meter se met en PvP dans l'Abysse ou dès que tu échanges des coups avec un joueur (arène, champ de bataille, monde ouvert), et revient aux dégâts 45 s après le dernier coup hors Abysse.",
+          "Ton choix à la main passe avant : dégâts remis pendant un PvP, la vue n'y touche plus jusqu'à la fin ; PvP mis à la main, il reste.",
+          "Bouton AUTO en haut de la vue PvP pour activer ou couper le passage automatique."
+        ],
+        "en": [
+          "PvP view: automatic switch. The meter turns to PvP in the Abyss or as soon as you trade hits with a player (arena, battlefield, open world), and back to damage 45 s after the last hit outside the Abyss.",
+          "Your own choice comes first: switch back to damage during PvP and it stays until the fight is over; turn PvP on yourself and it stays.",
+          "AUTO button at the top of the PvP view to turn the automatic switch on or off."
+        ]
+      }
+    },
+    {
       "version": "2.1.77",
       "date": "2026-12-21",
       "notes": {
@@ -38,14 +54,6 @@
       "notes": {
         "fr": "**Rotation et percentile**\n- Détails d'un combat : nouvelle section **Rotation**. Les sorts du joueur dans l'ordre où il les lance, avec l'heure de chaque lancer, les buffs qu'il gagne entre deux (les siens en vert, ceux du groupe en or), une ligne par phase et ses sorts les plus lancés.\n- Le percentile ne s'affiche plus dès le premier coup sur un boss d'un donjon refait : il attend la mort du boss.",
         "en": "**Rotation and percentile**\n- Fight details: new **Rotation** section, the player's skills in cast order with the buffs gained between them.\n- The percentile no longer shows from the first hit on a boss of a repeated dungeon: it waits for the kill."
-      }
-    },
-    {
-      "version": "2.1.72",
-      "date": "2026-12-19",
-      "notes": {
-        "fr": "**Mes records, Précision et correctifs d'A2Tools 2.1.29**\n- Ma fiche › Mes records : chaque record (ton DPS, kill le plus rapide, DPS du groupe) ouvre son propre combat, et une étoile marque ceux battus cette semaine.\n- Paliers de Transcendance affichés avec la numérotation de la saison 2 (les anciens combats gardent la leur).\n- Détails : ta Précision (coups touchés sur coups tentés) et un bouton pour envoyer le combat ouvert.\n- Historique : badges séparés pour ton meilleur DPS, le kill le plus rapide et le meilleur DPS du groupe.\n- Buffs à cumul : cumul moyen pendant le temps actif ; nouveau mannequin d'entraînement reconnu.",
-        "en": "**My records, Accuracy and A2Tools 2.1.29 fixes**\n- My sheet › My records: each record (your DPS, fastest kill, party DPS) opens its own fight; a star marks this week's.\n- Transcendence stages numbered as in Season 2 (older fights keep theirs).\n- Details: your Accuracy and an upload button for the open fight.\n- Battle History: separate badges for your best DPS, fastest kill and party best.\n- Stacking buffs: average stacks while up; new training scarecrow recognised."
       }
     }
   ]
