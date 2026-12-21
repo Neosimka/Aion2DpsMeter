@@ -131,7 +131,7 @@ const TARGET_MENU_MODES = [
   ["trainTargets", "TRAIN", "header.targetMode.trainTargets", "Training dummies"],
   ["allTargets", "ALL", "header.targetMode.allTargets", "Every enemy, combined"],
   // Aion2DpsMeter : la vue PvP (a2dPvp.js), côté page seulement.
-  ["pvp", "PVP", "header.targetMode.a2dPvp", "Joueurs tués et AP gagnés"],
+  ["pvp", "PVP", "header.targetMode.a2dPvp", "Joueurs tués et AP gagnés · se met tout seul en PvP"],
 ];
 
 const METER_SHORTCUTS = {
@@ -8773,7 +8773,7 @@ class DpsApp {
     // Aion2DpsMeter : la vue PvP ouverte, ses combats (« clique pour le
     // détail ») restent cliquables même verrouillé, avec le bouton du cadenas.
     const pvp = window.A2dPvp?.isOn?.()
-      ? [...document.querySelectorAll(".meter .a2dPvpEv, .meter .a2dPvpMore, .meter .a2dPvpReset")]
+      ? [...document.querySelectorAll(".meter .a2dPvpEv, .meter .a2dPvpMore, .meter .a2dPvpAuto, .meter .a2dPvpReset")]
       : [];
     if (pvp.length && !this._lockKeepButtons) {
       const rects = [this.lockBtn, ...pvp]
@@ -8788,7 +8788,7 @@ class DpsApp {
     }
     if (this._lockKeepButtons) {
       const parts = [
-        ...document.querySelectorAll(".meter .headerBtn, .meter .footerBtn, .meter .footerInfo, .meter .a2dPvpEv, .meter .a2dPvpMore, .meter .a2dPvpReset"),
+        ...document.querySelectorAll(".meter .headerBtn, .meter .footerBtn, .meter .footerInfo, .meter .a2dPvpEv, .meter .a2dPvpMore, .meter .a2dPvpAuto, .meter .a2dPvpReset"),
         this.metricMenuEl, this.targetMenuEl, this.footerMenuEl,
       ];
       const rects = parts

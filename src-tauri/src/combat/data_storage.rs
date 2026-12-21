@@ -3111,6 +3111,7 @@ impl DataStorage {
                 && inner.known_player_ids.contains(&attacker)
             {
                 self.death_recaps.lock().note_hit(attacker, pdp.timestamp(), pdp.total_damage() as i64, skill_code);
+                self.kda.lock().note_pvp(pdp.timestamp());
             }
             // Your own hit on an enemy, for an assist: a heal or buff on
             // someone in your party is no part of one.
@@ -3119,6 +3120,7 @@ impl DataStorage {
                 self.kda.lock().note_my_hit(target, pdp.timestamp());
                 // Aion2DpsMeter : tes coups sur un joueur, pour le détail de sa mort (vue PvP).
                 if inner.known_player_ids.contains(&target) {
+                    self.kda.lock().note_pvp(pdp.timestamp());
                     crate::a2d_pvp::my_hit(target, pdp.timestamp(), skill_code, pdp.total_damage() as i64, pdp.is_crit());
                 }
             }
@@ -4453,6 +4455,11 @@ impl DataStorage {
     /// A zone load named the map it loads (`21 36`). The map, once known, is
     /// what says where the player is; see `dungeon_of_map`.
     /// La carte où se trouve le personnage (dernier chargement vu).
+    /// Aion2DpsMeter : le dernier coup échangé avec un joueur (vue PvP auto).
+    pub fn last_pvp_at(&self) -> Option<i64> {
+        self.kda.lock().last_pvp()
+    }
+
     pub fn current_map_id(&self) -> Option<i32> {
         self.inner.read().current_map_id
     }
