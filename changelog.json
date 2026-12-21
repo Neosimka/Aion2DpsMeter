@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "2.1.76",
+      "date": "2026-12-21",
+      "notes": {
+        "fr": "**Vue PvP**\n- Plus compacte : 5 joueurs et les 5 derniers combats, une ligne chacun ; le reste au clic.\n- Meter verrouillé : les derniers combats restent cliquables pour leur détail.\n- Points abyssaux : lus à nouveau depuis la mise à jour du 16/12 (ils restaient à +0 AP).",
+        "en": "**PvP view**\n- More compact: 5 players and the last 5 fights, one line each.\n- Locked meter: recent fights stay clickable for their detail.\n- Abyss Points read again since the Dec 16 patch."
+      }
+    },
+    {
       "version": "2.1.75",
       "date": "2026-12-20",
       "notes": {
@@ -38,14 +46,6 @@
       "notes": {
         "fr": "**Saison 2 : nouveaux donjons et correctifs d'A2Tools 2.1.25**\n- Nouveaux donjons et boss de la saison 2 reconnus (Dying Dramata's Nest, Submerged Life Temple, Deus Research Base, Shattered Arkanis…) et noms de sorts et de PNJ mis à jour.\n- Historique des combats : ton percentile DPS sur chaque combat, avec un filtre par tranche.\n- Taille de l'interface réglable de 60 à 150 % (Paramètres).\n- Coups ratés affichés dans les chiffres flottants.\n- Plantage en donjon sous Windows corrigé, moins de lag près des boss de monde et dans l'Abysse, classes mieux reconnues dans les logs.",
         "en": "**Season 2: new dungeons and A2Tools 2.1.25 fixes**\n- Season 2 dungeons and bosses recognised, skill and NPC names refreshed.\n- Battle History: your DPS percentile on each fight, with a filter.\n- Interface size 60-150% (Settings).\n- Missed hits in floating numbers.\n- Windows crash in dungeons fixed, less lag at world bosses and in the Abyss, classes read more reliably in logs."
-      }
-    },
-    {
-      "version": "2.1.70",
-      "date": "2026-12-17",
-      "notes": {
-        "fr": "**Mise à jour de la saison 2 (16/12)**\n- Recharges : les icônes repartent bien en recharge. Depuis le patch, le jeu ne signale plus les sorts lancés comme avant ; le meter lit maintenant tes lancers (sans les effets déclenchés ni les mantras, avec les procs de passif comme Drain de sang).\n- Recharges et charges de la saison 2 : une trentaine de sorts changés, nouveaux sorts du Spiritualiste, durées selon la spécialisation.\n- Noms des sorts : Pugiliste traduit en français, sorts renommés par le jeu (Appel de la tempête, Fureur...).",
-        "en": "**Season 2 update (Dec 16)**\n- Cooldowns start again: since the patch the game no longer reports your skill uses as before; the meter now reads your casts.\n- Season 2 cooldowns and charges, new Spiritmaster skills.\n- Skill names refreshed, Brawler translated."
       }
     }
   ]
