@@ -11,6 +11,7 @@
   let more = false; // menu « autres joueurs » ouvert
   let openKey = ""; // le combat déplié dans « Derniers combats »
   let moreRecent = false; // tous les derniers combats, pas seulement 5
+  let lastHtml = "";
   const CLASS_FR = { gladiator: "Gladiateur", templar: "Templier", ranger: "Rôdeur", assassin: "Assassin", sorcerer: "Sorcier",
     cleric: "Clerc", elementalist: "Spiritualiste", chanter: "Aède", fighter: "Pugiliste" };
   const short = (n) => { n = Number(n) || 0; return n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(".", ",")}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1).replace(".", ",")}k` : fmt(n); };
@@ -84,9 +85,13 @@
     if (!list) return null;
     box = document.createElement("div");
     box.className = "a2dPvp";
+    box.setAttribute("data-no-drag", "");
     box.hidden = true;
     list.insertAdjacentElement("afterend", box);
-    box.addEventListener("click", (e) => {
+    // À l'appui du bouton, pas au clic entier : rien ne se perd entre l'appui
+    // et le relâchement, et la fenêtre ne part pas en déplacement (data-no-drag).
+    box.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
       const ev = e.target.closest("[data-pvp-ev]");
       if (ev) {
         e.stopPropagation();
@@ -156,7 +161,12 @@
         : "") +
       (v?.otherAp ? `<div class="a2dPvpOther">+${fmt(v.otherAp)} AP gagnés hors PvP</div>` : "") +
       recentHtml(v?.recent);
-    if (b.innerHTML !== html) {
+    // Comparé au dernier HTML écrit, pas à b.innerHTML : le navigateur le
+    // réécrit autrement (guillemets, entités), si bien que la vue était
+    // remplacée chaque seconde, et un clic à cheval sur ce remplacement
+    // (bouton enfoncé sur l'ancienne ligne, relâché sur la nouvelle) se perdait.
+    if (html !== lastHtml) {
+      lastHtml = html;
       b.innerHTML = html;
       // Les zones cliquables même verrouillé suivent les lignes (core.js).
       requestAnimationFrame(() => window._dpsApp?._sendLockBtnRect?.());
