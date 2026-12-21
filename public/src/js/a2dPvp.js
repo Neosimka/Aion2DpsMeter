@@ -10,6 +10,7 @@
   let timer = null;
   let more = false; // menu « autres joueurs » ouvert
   let openKey = ""; // le combat déplié dans « Derniers combats »
+  let moreRecent = false; // tous les derniers combats, pas seulement 5
   const CLASS_FR = { gladiator: "Gladiateur", templar: "Templier", ranger: "Rôdeur", assassin: "Assassin", sorcerer: "Sorcier",
     cleric: "Clerc", elementalist: "Spiritualiste", chanter: "Aède", fighter: "Pugiliste" };
   const short = (n) => { n = Number(n) || 0; return n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(".", ",")}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1).replace(".", ",")}k` : fmt(n); };
@@ -28,9 +29,12 @@
 
   // « Derniers combats » : tes kills, assists, kills du groupe et tes morts face
   // à un joueur ; un clic déplie le détail (a2d_pvp.rs, récap de mort d'A2Tools).
+  const RECENT = 5;
   function recentHtml(list) {
     if (!list?.length) return "";
-    const rows = list.map((e) => {
+    // v2 compacte : les 5 derniers, le reste au clic (le combat ouvert reste).
+    const shown = moreRecent ? list : list.filter((e, i) => i < RECENT || keyOf(e) === openKey);
+    const rows = shown.map((e) => {
       const k = keyOf(e);
       const open = k === openKey;
       if (e.type === "death") {
@@ -67,7 +71,9 @@
         <span class="a2dPvpEvIc">${ic}</span><span class="a2dPvpEvWho">${label} <b>${esc(e.name)}</b>${f ? `<small>${f.hits} coups · ${secs(f.durationMs)}</small>` : ""}</span>
         <span class="a2dPvpEvV">${f ? short(f.damage) : e.ap ? `+${fmt(e.ap)} AP` : "—"}<small>${hhmm(e.at)}</small></span></div>${detail}`;
     }).join("");
-    return `<div class="a2dPvpRecentHead">Derniers combats <small>clique pour le détail</small></div><div class="a2dPvpRecent">${rows}</div>`;
+    const extra = list.length - RECENT;
+    return `<div class="a2dPvpRecentHead">Derniers combats <small>clique pour le détail</small></div><div class="a2dPvpRecent">${rows}</div>` +
+      (extra > 0 ? `<button type="button" class="a2dPvpMore a2dPvpMoreRecent">${moreRecent ? "▴ moins" : `▾ ${extra} combat${extra > 1 ? "s" : ""} de plus`}</button>` : "");
   }
   const fmt = (n) => Math.round(n).toLocaleString("fr-FR");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -85,6 +91,13 @@
       if (ev) {
         e.stopPropagation();
         openKey = openKey === ev.dataset.pvpEv ? "" : ev.dataset.pvpEv;
+        tick();
+        requestAnimationFrame(() => window.javaBridge?.updateOverlaySize?.());
+        return;
+      }
+      if (e.target.closest(".a2dPvpMoreRecent")) {
+        e.stopPropagation();
+        moreRecent = !moreRecent;
         tick();
         requestAnimationFrame(() => window.javaBridge?.updateOverlaySize?.());
         return;
@@ -109,7 +122,8 @@
     if (!b) return;
     // 9 joueurs (les plus rentables), les autres dans un menu déroulant ;
     // les totaux comptent tout le monde.
-    const MAX_ROWS = 9;
+    // v2 compacte : 5 joueurs, une ligne chacun ; le reste dans le menu.
+    const MAX_ROWS = 5;
     const all = v?.players || [];
     const players = all.slice(0, MAX_ROWS);
     const rest = all.slice(MAX_ROWS);
@@ -142,7 +156,11 @@
         : "") +
       (v?.otherAp ? `<div class="a2dPvpOther">+${fmt(v.otherAp)} AP gagnés hors PvP</div>` : "") +
       recentHtml(v?.recent);
-    if (b.innerHTML !== html) b.innerHTML = html;
+    if (b.innerHTML !== html) {
+      b.innerHTML = html;
+      // Les zones cliquables même verrouillé suivent les lignes (core.js).
+      requestAnimationFrame(() => window._dpsApp?._sendLockBtnRect?.());
+    }
   }
 
   async function tick() {
@@ -159,7 +177,7 @@
     clearInterval(timer);
     timer = on ? setInterval(tick, 1000) : null;
     if (on) tick();
-    requestAnimationFrame(() => window.javaBridge?.updateOverlaySize?.());
+    requestAnimationFrame(() => { window.javaBridge?.updateOverlaySize?.(); window._dpsApp?._sendLockBtnRect?.(); });
   }
 
   window.A2dPvp = {
