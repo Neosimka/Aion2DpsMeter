@@ -12433,3 +12433,18 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .rotPause::before, .rotPause::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.08); }
 .rotPause::before { flex: 0 0 18px; }
 .rotEmpty { margin: 2px 0; color: rgba(255,255,255,.55); font-size: .85em; }
+
+/* Aion2DpsMeter : vue PvP compacte (v2), quel que soit le style du meter */
+.meter .a2dPvp .a2dPvpRows { gap: 2px; }
+.meter .a2dPvp .a2dPvpRow { height: 22px; min-height: 0; padding: 0 8px; gap: 6px; }
+.meter .a2dPvp .a2dPvpRow > span { line-height: 22px; white-space: nowrap; }
+.meter .a2dPvp .a2dPvpName { font-size: 13px; }
+.meter .a2dPvp .a2dPvpAp { font-size: 12.5px; flex: none; }
+.meter .a2dPvp .a2dPvpRank { font-size: 11px; width: 14px; }
+.meter .a2dPvp .a2dPvpMore { margin-top: 3px; padding: 2px 8px; font-size: 11.5px; }
+.meter .a2dPvp .a2dPvpRecentHead { margin: 6px 2px 3px; }
+.meter .a2dPvp .a2dPvpEv { min-height: 20px; padding: 1px 8px; }
+.meter .a2dPvp .a2dPvpEvWho, .meter .a2dPvp .a2dPvpEvV { line-height: 18px; white-space: nowrap; }
+.meter .a2dPvp .a2dPvpEvWho { font-size: 12px; }
+.meter .a2dPvp .a2dPvpEvV { font-size: 12px; }
+.meter .a2dPvp .a2dPvpHead { padding: 2px 4px 4px; }
