@@ -12470,3 +12470,25 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .a2dRunToast small { color: rgba(255,255,255,.75); }
 .a2dRunToast .a2dRunOpen { margin-left: auto; color: #e3bd62; font-weight: 700; }
 .a2dRunToast .a2dRunClose { border: 0; background: none; color: rgba(255,255,255,.6); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; padding: 0 2px; }
+
+/* Aion2DpsMeter : fiche du jour quand le meter est en pause (a2dDayCard.js). */
+.a2dDayCard { margin: 0 0 6px; padding: 8px 10px; border-radius: var(--rounded, 6px); color: #fff; text-shadow: var(--text-shadow);
+  background: linear-gradient(180deg, rgba(30,24,16,.85), rgba(20,16,11,.8)); box-shadow: inset 0 0 0 1px rgba(227,189,98,.35); }
+.a2dDayCard[hidden] { display: none; }
+.a2dDayCard .dcTop { display: flex; align-items: center; gap: 10px; border-left: 3px solid var(--c); padding-left: 8px; }
+.a2dDayCard .dcWho b { display: block; font-size: 16px; color: var(--c); }
+.a2dDayCard small { color: rgba(255,255,255,.6); font-size: 10px; }
+.a2dDayCard .dcCp { margin-left: auto; text-align: right; display: grid; }
+.a2dDayCard .dcCp b { font-size: 15px; }
+.a2dDayCard .dcStats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 8px 0 6px; background: rgba(0,0,0,.25); border-radius: 6px; }
+.a2dDayCard .dcStats > div { display: grid; justify-items: center; padding: 5px 2px; }
+.a2dDayCard .dcStats > div + div { border-left: 1px solid rgba(255,255,255,.08); }
+.a2dDayCard .dcStats b { font-size: 14px; display: flex; align-items: center; gap: 3px; }
+.a2dDayCard .dcStats small { font-size: 9px; letter-spacing: .04em; }
+.a2dDayCard .dcBest { color: #e268a8; }
+.a2dDayCard .dcP { font-size: 10px; padding: 0 3px; border-radius: 4px; background: rgba(0,0,0,.35); }
+.a2dDayCard .dcFoot { display: flex; gap: 12px; align-items: baseline; font-size: 11px; }
+.a2dDayCard .dcFoot b { color: #46c29b; }
+.a2dDayCard .dcNote { margin-left: auto; color: rgba(255,255,255,.45); font-size: 10px; }
+.a2dDayCard .t0 { color: #9d9d9d; } .a2dDayCard .t25 { color: #1eff00; } .a2dDayCard .t50 { color: #4aa3ff; } .a2dDayCard .t75 { color: #b56cff; }
+.a2dDayCard .t95 { color: #ff8000; } .a2dDayCard .t99 { color: #e268a8; } .a2dDayCard .t100 { color: #e5cc80; }
