@@ -60,12 +60,19 @@
   async function readChar() {
     try {
       state.char = await invoke("a2d_character"); state.charAt = Date.now();
+      window.A2dWeek?.noteAp(state.char, state.charAt);
       const id = Number(state.char?.serverId);
       if (id >= 1000) store.set("a2d.lastServer", String(id));
       if (state.char?.name) store.set("a2d.hubName", state.char.name);
     } catch {}
   }
   async function readFights() { try { state.fights = await invoke("get_fight_history"); } catch { state.fights = state.fights || []; } }
+  // Le butin du jour (journal du meter, depuis la réinitialisation quotidienne).
+  async function readLoot() {
+    const W = window.A2dWeek;
+    if (!W) return;
+    try { const r = await invoke("a2d_loot_since", { since: W.lastDaily(Date.now()) }); state.farm = W.farmToday(r?.events); } catch {}
+  }
   async function readPets() { try { const s = await invoke("a2d_radar_state"); state.pets = s?.pets || null; } catch {} }
   async function readFull(id) {
     if (!id || state.full[id]) return;
@@ -456,6 +463,49 @@
     return `${banner}<div class="camp"><div>${c?.name ? alerts : noChar}</div><div>${horloge(now)}${gaz}${chron}${pets}</div></div>`;
   }
 
+  // ---------- la semaine (a2dWeek.js) : farm et PA du jour, Transcendance, rappel ----------
+  let weekNames = null;
+  function weekDungeonName(id) {
+    if (!weekNames) {
+      weekNames = {};
+      fetch("./i18n/dungeons/en.json").then((r) => r.json()).then((d) => { weekNames = d || {}; render(); }).catch(() => {});
+    }
+    return weekNames[String(id)]?.name || "";
+  }
+  let weekCache = null;
+  function weekTr(c, now) {
+    const W = window.A2dWeek;
+    if (!W) return null;
+    const key = `${c.name}|${W.lastWeekly(now)}|${Object.keys(weekNames || {}).length}`;
+    if (weekCache && weekCache.fights === state.fights && weekCache.key === key) return weekCache.tr;
+    const tr = W.weekTranscendence(state.fights, c.name, now, weekDungeonName);
+    weekCache = { fights: state.fights, key, tr };
+    return tr;
+  }
+  function weekRowsDaily(c, now) {
+    const W = window.A2dWeek;
+    if (!W) return [];
+    const f = state.farm, apd = W.apToday(c, now);
+    const farmVal = f ? (f.kills || f.items || f.kinah ? `${fmt(f.kills)} monstre${f.kills > 1 ? "s" : ""}` : "rien encore") : "—";
+    const farmSub = f && (f.kills || f.items || f.kinah) ? [f.kinah ? `${short(f.kinah)} Kinah ramassés` : "", f.items ? `${fmt(f.items)} objet${f.items > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ") || "aucun butin" : "depuis que le meter tourne aujourd'hui";
+    return [
+      lrow({ ic: "⚒", name: "Farm du jour", scope: "perso", sub: farmSub, val: farmVal, pct: null, per: "quotidien" }),
+      lrow({ ic: "◆", name: "Points d'Abysse du jour", scope: "perso", sub: "depuis la première lecture du jour par le meter", val: apd == null ? "pas lu" : `+${short(apd)}`, pct: null, per: "quotidien" }),
+    ];
+  }
+  function weekRowsWeekly(c, now) {
+    const tr = weekTr(c, now);
+    if (!tr) return [];
+    const sub = tr.kills ? tr.byDungeon.map((d) => `${d.name} ×${d.n}`).join(" · ") : "kills du dernier boss, d'après tes combats gardés";
+    return [lrow({ ic: "✧", name: "Transcendance", scope: "perso", sub, val: `${tr.kills} kill${tr.kills > 1 ? "s" : ""}`, pct: null, per: "hebdomadaire" })];
+  }
+  function remindSelect() {
+    const W = window.A2dWeek;
+    if (!W) return "";
+    const h = W.remindHours();
+    return `<label class="note" title="Une alerte du meter avant la nouvelle semaine, s'il reste des points d'Abysse ou une case à cocher">Rappel <select data-week-remind>${W.REMIND_CHOICES.map((v) => `<option value="${v}"${v === h ? " selected" : ""}>${v ? `${v} h avant` : "aucun"}</option>`).join("")}</select></label>`;
+  }
+
   // ---------- Routine (checklist) ----------
   function pageChecklist(now, embed = false) {
     const c = state.char;
@@ -474,15 +524,17 @@
       lrow({ ic: "★", name: "Missions de vocation", scope: "serveur", sub: "lues à chaque réussite", val: duty ? `${fmt(duty[1])} / 5` : "pas lu", pct: duty ? duty[1] / 5 : 0, per: "quotidien" }, { done: duty && duty[1] >= 5 }),
       lrow({ ic: "◉", name: "Plafond de Kinah", scope: "perso", sub: "1 000 000 par jour", val: c.kinahToday == null ? "pas lu" : `${short(c.kinahToday)} / 1M`, pct: (c.kinahToday || 0) / 1e6, per: "quotidien" }, { done: c.kinahToday >= 1e6 }),
       lrow({ ic: "◌", name: "Corridors d'Abysse", scope: "perso", sub: "temps restant des passages ouverts", val: passages.length ? passages.map(([, [ms]]) => left(ms)).join(" · ") : "aucun", pct: null, per: "quotidien" }),
+      ...weekRowsDaily(c, now),
     ].join("");
     const semaine = [
       lrow({ ic: "◆", name: "Points d'Abysse", scope: "perso", sub: "limite de la semaine", val: ap ? `${short(ap[0])} / ${short(ap[1])}` : "pas lu", pct: ap && ap[1] ? ap[0] / ap[1] : 0, per: "hebdomadaire" }, { done: ap && ap[0] >= ap[1] }),
+      ...weekRowsWeekly(c, now),
       lrow({ ic: "⚡", name: "Énergie d'Od achetée", scope: "perso", sub: "lue à l'ouverture de la boutique", val: bought ? fmt(bought[0]) : "ouvre la boutique", pct: null, per: "hebdomadaire" }),
       lrow({ ic: "⚗", name: "Énergie d'Od transmutée", scope: "serveur", sub: "lue à l'ouverture de l'artisanat", val: craftS != null || craftC != null ? `${fmt(craftS || 0)} · ${fmt(craftC || 0)} perso` : "ouvre l'artisanat", pct: null, per: "hebdomadaire" }),
       ...MANUAL.weekly.map(([id, ic, name]) => { const done = isChecked(id, "weekly", now); return lrow({ ic, name, scope: "perso", sub: "le jeu ne l'envoie pas : coche-le", val: done ? "fait" : "à faire", pct: null, per: "hebdomadaire" }, { check: id, done }); }),
     ].join("");
     const lists = `<section class="ledger"><header><h3>Chaque jour</h3><small>nouveau jour dans ${left(nextDaily(now) - now)}</small></header>${jour}</section>
-        <section class="ledger"><header><h3>Chaque semaine</h3><small>nouvelle semaine dans ${left(nextWeekly(now) - now)}</small></header>${semaine}</section>`;
+        <section class="ledger"><header><h3>Chaque semaine</h3><small>nouvelle semaine dans ${left(nextWeekly(now) - now)}</small><span class="grow"></span>${remindSelect()}</header>${semaine}</section>`;
     if (embed) return `${lists}${reserves}`;
     return page("", "Routine", `Ce que le jeu compte pour ${esc(c.name)}, jour après jour.`, `${top}${reserves}
       <div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${lists}</div>`);
@@ -1019,6 +1071,7 @@
   document.addEventListener("change", (e) => {
     const t = e.target;
     if (t.matches("[data-farm-map]")) { state.farmMap = Number(t.value); state.farmNpc = null; state.farmZoom = 1; render(); return; }
+    if (t.matches("[data-week-remind]")) { window.A2dWeek?.setRemindHours(t.value); render(); return; }
     if (t.matches("[data-rk-dungeon]")) { state.rkDungeon = t.value; state.rkBoss = null; render(); return; }
     if (t.matches("[data-leg-sort]")) { state.leg.sort = t.value; render(); }
     else if (t.matches("[data-leg-grade]")) { state.leg.grade = t.value; render(); }
@@ -1035,15 +1088,16 @@
   state.page = PAGES[start] && start !== "checklist" ? start : "accueil";
   invoke("get_app_version").then((v) => { state.version = v; }).catch(() => {});
   setInterval(readGazette, 30 * 60_000);
-  Promise.allSettled([readChar(), readFights(), readPets(), readGazette(), readMarket()]).then(() => { readFeed().then(render); render(); });
+  Promise.allSettled([readChar(), readFights(), readPets(), readGazette(), readMarket(), readLoot()]).then(() => { readFeed().then(render); render(); });
   render();
   setInterval(() => { readChar().then(render); }, 10_000);
-  setInterval(() => { readFights(); readPets(); readMarket(); }, 30_000);
+  setInterval(() => { readFights(); readPets(); readMarket(); readLoot(); }, 30_000);
   setInterval(() => { if (state.page === "minuteurs") readFeed(); }, 60_000);
   // Les comptes à rebours : chaque seconde sur le Campement et l'Horloge seulement.
   setInterval(() => {
     if (document.hidden) return;
-    const typing = ["hubSearch", "hubLegionSearch"].includes(document.activeElement?.id);
+    // Une liste déroulante ouverte (le rappel de la semaine) se refermerait.
+    const typing = ["hubSearch", "hubLegionSearch"].includes(document.activeElement?.id) || document.activeElement?.tagName === "SELECT";
     if (!typing && (state.page === "accueil" || state.page === "minuteurs")) render();
   }, 1000);
   setInterval(() => { if (!document.hidden && state.page !== "accueil" && state.page !== "minuteurs") render(); }, 15_000);
