@@ -307,6 +307,8 @@ impl StreamProcessor {
         // Aion2DpsMeter : recharges et buffs pour les barres (a2d_cd.rs).
         #[cfg(feature = "desktop")]
         crate::a2d_cd::frame(packet);
+        // Aion2DpsMeter : cube caché à proximité (a2d_cube.rs).
+        crate::a2d_cube::frame(packet);
 
         // Buffs, debuffs and stats, recorded alongside (see `capture::abnormal`).
         self.data_storage.note_abnormal_packet(packet);

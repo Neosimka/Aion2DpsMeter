@@ -1452,6 +1452,7 @@ impl DataStorage {
     pub fn note_zone_change(&self) -> bool {
         #[cfg(feature = "desktop")]
         crate::a2d_radar::note_zone_change();
+        crate::a2d_cube::note_zone_change();
         let now = now_ms();
         if now.saturating_sub(self.last_damage_ms.load(Ordering::Relaxed)) < ZONE_RESET_LULL_MS {
             return false; // mid-combat teleport — ignore

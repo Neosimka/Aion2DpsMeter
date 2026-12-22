@@ -104,6 +104,7 @@ mod a2d_hub;
 // Aion2DpsMeter : barres de recharges et de buffs.
 #[cfg(feature = "desktop")]
 mod a2d_cd;
+mod a2d_cube;
 #[cfg(feature = "desktop")]
 mod damage_numbers;
 #[cfg(feature = "desktop")]

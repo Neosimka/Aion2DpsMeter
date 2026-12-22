@@ -8772,9 +8772,13 @@ class DpsApp {
   _sendLockBtnRect() {
     // Aion2DpsMeter : la vue PvP ouverte, ses combats (« clique pour le
     // détail ») restent cliquables même verrouillé, avec le bouton du cadenas.
-    const pvp = window.A2dPvp?.isOn?.()
-      ? [...document.querySelectorAll(".meter .a2dPvpEv, .meter .a2dPvpMore, .meter .a2dPvpAuto, .meter .a2dPvpReset")]
-      : [];
+    const pvp = [
+      ...(window.A2dPvp?.isOn?.()
+        ? document.querySelectorAll(".meter .a2dPvpEv, .meter .a2dPvpMore, .meter .a2dPvpAuto, .meter .a2dPvpReset")
+        : []),
+      // Le carillon du bandeau « Cube caché à proximité » (a2dCube.js).
+      ...(window.A2dCube?.isShown?.() ? document.querySelectorAll(".meter .a2dCubeAlert .a2dCubeMute") : []),
+    ];
     if (pvp.length && !this._lockKeepButtons) {
       const rects = [this.lockBtn, ...pvp]
         .filter((el) => el && !el.hidden && el.style.display !== "none")
@@ -8788,7 +8792,7 @@ class DpsApp {
     }
     if (this._lockKeepButtons) {
       const parts = [
-        ...document.querySelectorAll(".meter .headerBtn, .meter .footerBtn, .meter .footerInfo, .meter .a2dPvpEv, .meter .a2dPvpMore, .meter .a2dPvpAuto, .meter .a2dPvpReset"),
+        ...document.querySelectorAll(".meter .headerBtn, .meter .footerBtn, .meter .footerInfo, .meter .a2dPvpEv, .meter .a2dPvpMore, .meter .a2dPvpAuto, .meter .a2dPvpReset, .meter .a2dCubeMute"),
         this.metricMenuEl, this.targetMenuEl, this.footerMenuEl,
       ];
       const rects = parts

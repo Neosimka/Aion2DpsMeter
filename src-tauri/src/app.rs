@@ -5645,6 +5645,7 @@ pub fn run() {
             crate::a2d_pvp::a2d_pvp_state,
             crate::a2d_pvp::a2d_pvp_reset,
             crate::a2d_pvp::a2d_pvp_auto,
+            crate::a2d_cube::a2d_cube_state,
             crate::a2d_radar::a2d_radar_state,
             crate::a2d_capture::a2d_capture_start,
             crate::a2d_capture::a2d_capture_stop,
