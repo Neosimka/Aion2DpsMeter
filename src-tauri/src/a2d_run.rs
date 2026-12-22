@@ -1,0 +1,336 @@
+//! Aion2DpsMeter : le bilan d'une run de donjon.
+//!
+//! À la mort du boss final, les combats de boss de la run (même donjon, à la
+//! suite, moins de 30 min entre deux) sont repris de l'historique et résumés :
+//! le temps du premier boss au boss final, les morts, et pour chaque joueur
+//! son DPS et son percentile boss par boss. Les noms des membres du groupe,
+//! masqués dans l'historique, sont repris du groupe du moment (par dbid). Le
+//! bilan est gardé sur le PC (`a2d_runs.json`, les 40 derniers), rien n'est
+//! envoyé.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use serde_json::{json, Value};
+
+use crate::entity::fight_record::{FightRecord, FightSummary};
+
+const FILE: &str = "a2d_runs.json";
+const KEEP: usize = 40;
+/// Plus que ça entre la fin d'un combat de boss et le début du suivant :
+/// une autre run.
+const GAP_MS: i64 = 30 * 60 * 1000;
+
+fn path(dir: &Path) -> PathBuf {
+    dir.join(FILE)
+}
+
+fn read_all(dir: &Path) -> Vec<Value> {
+    std::fs::read(path(dir))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Vec<Value>>(&b).ok())
+        .unwrap_or_default()
+}
+
+fn write_all(dir: &Path, runs: &[Value]) {
+    if let Ok(bytes) = serde_json::to_vec(runs) {
+        let tmp = dir.join(format!("{FILE}.tmp"));
+        if std::fs::write(&tmp, bytes).is_ok() {
+            let _ = std::fs::rename(&tmp, path(dir));
+        }
+    }
+}
+
+fn end_of(s: &FightSummary) -> i64 {
+    s.start_time_ms + s.duration_ms.max(0)
+}
+
+/// Les combats de la run qui finit (ou passe) par `id`, dans l'ordre.
+pub fn run_fights(all: &[FightSummary], id: &str) -> Vec<FightSummary> {
+    let mut list: Vec<&FightSummary> = all.iter().filter(|s| !s.is_train && s.dungeon_id != 0).collect();
+    list.sort_by_key(|s| s.start_time_ms);
+    let Some(at) = list.iter().position(|s| s.id == id) else { return Vec::new() };
+    let dungeon = list[at].dungeon_id;
+    let is_end = |s: &FightSummary| s.final_boss && s.outcome == "kill";
+    // En arrière : même donjon, sans trou de plus de 30 min, et pas au-delà
+    // du boss final d'une run précédente.
+    let mut first = at;
+    while first > 0 {
+        let (prev, cur) = (list[first - 1], list[first]);
+        if prev.dungeon_id != dungeon || cur.start_time_ms - end_of(prev) > GAP_MS || is_end(prev) {
+            break;
+        }
+        first -= 1;
+    }
+    // En avant, jusqu'au boss final tué.
+    let mut last = at;
+    while !is_end(list[last]) && last + 1 < list.len() {
+        let (cur, next) = (list[last], list[last + 1]);
+        if next.dungeon_id != dungeon || next.start_time_ms - end_of(cur) > GAP_MS {
+            break;
+        }
+        last += 1;
+    }
+    list[first..=last].iter().map(|s| (*s).clone()).collect()
+}
+
+#[derive(Default)]
+struct Player {
+    name: String,
+    job: String,
+    me: bool,
+    deaths: u32,
+    dmg: i64,
+    ms: i64,
+    bosses: HashMap<i32, Value>,
+}
+
+/// Le bilan, des combats complets de la run. `names` : dbid → nom (le
+/// groupe du moment), `me` : ton nom.
+pub fn build(records: &[FightRecord], names: &HashMap<u64, String>, me_name: &str) -> Option<Value> {
+    let last = records.last()?;
+    // Les boss dans l'ordre de leur premier essai ; pour chacun, le combat
+    // retenu : le dernier tué, sinon le dernier essai.
+    let mut order: Vec<i32> = Vec::new();
+    let mut chosen: HashMap<i32, &FightRecord> = HashMap::new();
+    let mut tries: HashMap<i32, u32> = HashMap::new();
+    for r in records {
+        if !order.contains(&r.mob_code) {
+            order.push(r.mob_code);
+        }
+        *tries.entry(r.mob_code).or_default() += 1;
+        let killed = crate::history::summary::outcome(r) == "kill";
+        let keep = match chosen.get(&r.mob_code) {
+            Some(prev) => killed || crate::history::summary::outcome(prev) != "kill",
+            None => true,
+        };
+        if keep {
+            chosen.insert(r.mob_code, r);
+        }
+    }
+    let mut players: HashMap<String, Player> = HashMap::new();
+    let key_of = |a: &crate::entity::details_context::DetailsActorSummary| {
+        if a.dbid != 0 { format!("d{}", a.dbid) } else { format!("n{}", a.nickname) }
+    };
+    // Les morts, sur tous les combats de boss (essais compris).
+    for r in records {
+        for d in r.details.deaths.iter().flatten() {
+            if let Some(a) = r.actors.iter().find(|a| a.actor_id == d.actor_id) {
+                players.entry(key_of(a)).or_default().deaths += 1;
+            }
+        }
+    }
+    let mut bosses = Vec::new();
+    for code in &order {
+        let r = chosen[code];
+        let ms = r.duration_ms.max(1);
+        let mut dmg: HashMap<i32, i64> = HashMap::new();
+        for s in &r.details.skills {
+            *dmg.entry(s.actor_id).or_default() += i64::from(s.dmg.max(0));
+        }
+        for a in &r.actors {
+            let d = dmg.get(&a.actor_id).copied().unwrap_or(0);
+            if d <= 0 {
+                continue;
+            }
+            let p = players.entry(key_of(a)).or_default();
+            let mine = r.local_actor_id == Some(a.actor_id);
+            if p.name.is_empty() || p.name.contains('*') {
+                p.name = if mine && !me_name.is_empty() {
+                    me_name.to_string()
+                } else {
+                    names.get(&a.dbid).cloned().unwrap_or_else(|| a.nickname.clone())
+                };
+            }
+            p.me |= mine;
+            if p.job.is_empty() {
+                p.job = a.job.clone();
+            }
+            p.dmg += d;
+            p.ms += ms;
+            let pct = |x: &Option<crate::ranks::Parse>| x.as_ref().and_then(|p| p.pct);
+            p.bosses.insert(
+                *code,
+                json!({ "dps": d as f64 * 1000.0 / ms as f64, "parse": pct(&a.parse), "parseCp": pct(&a.parse_cp) }),
+            );
+        }
+        bosses.push(json!({
+            "mob": code,
+            "name": r.boss_name,
+            "fightId": r.id,
+            "killed": crate::history::summary::outcome(r) == "kill",
+            "tries": tries[code],
+            "durationMs": r.duration_ms,
+            "final": crate::history::summary::of(r).final_boss,
+        }));
+    }
+    let mut rows: Vec<Value> = players
+        .into_values()
+        .filter(|p| p.dmg > 0)
+        .map(|p| {
+            let per: serde_json::Map<String, Value> = p.bosses.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+            json!({
+                "name": p.name, "job": p.job, "me": p.me, "deaths": p.deaths,
+                "dps": p.dmg as f64 * 1000.0 / p.ms.max(1) as f64, "bosses": per,
+            })
+        })
+        .collect();
+    rows.sort_by(|a, b| b["dps"].as_f64().partial_cmp(&a["dps"].as_f64()).unwrap_or(std::cmp::Ordering::Equal));
+    let first = records.first()?;
+    let start = first.start_time_ms;
+    let end = last.start_time_ms + last.duration_ms.max(0);
+    let summary = crate::history::summary::of(last);
+    Some(json!({
+        "id": last.id,
+        "dungeonId": last.dungeon_id,
+        "start": start,
+        "end": end,
+        "durationMs": end - start,
+        "complete": summary.final_boss && summary.outcome == "kill",
+        "deaths": rows.iter().map(|r| r["deaths"].as_u64().unwrap_or(0)).sum::<u64>(),
+        "groupDps": rows.iter().map(|r| r["dps"].as_f64().unwrap_or(0.0)).sum::<f64>(),
+        "bosses": bosses,
+        "players": rows,
+    }))
+}
+
+fn names_now(state: &crate::app::AppState) -> HashMap<u64, String> {
+    state.data_storage.get_party_members().into_iter().filter(|(_, m)| m.dbid != 0).map(|(n, m)| (m.dbid, n)).collect()
+}
+
+fn make(state: &crate::app::AppState, id: &str) -> Option<Value> {
+    let all = state.fight_history.list_fights();
+    let fights = run_fights(&all, id);
+    let me_name = fights.iter().rev().map(|s| s.my_name.clone()).find(|n| !n.is_empty() && !n.contains('*')).unwrap_or_default();
+    let records: Vec<FightRecord> = fights.iter().filter_map(|s| state.fight_history.load_fight(&s.id).ok()).collect();
+    build(&records, &names_now(state), &me_name)
+}
+
+/// Après l'enregistrement des combats : un boss final tué fait le bilan.
+pub fn on_fights_saved(app: &tauri::AppHandle, state: &crate::app::AppState, records: &[FightRecord]) {
+    for r in records {
+        let s = crate::history::summary::of(r);
+        if r.is_train || r.dungeon_id == 0 || !s.final_boss || s.outcome != "kill" {
+            continue;
+        }
+        let Some(run) = make(state, &r.id) else { continue };
+        let mut runs = read_all(&state.app_data_dir);
+        let ready = json!({ "id": run["id"], "dungeonId": run["dungeonId"], "durationMs": run["durationMs"], "deaths": run["deaths"] });
+        runs.retain(|x| x["id"] != run["id"]);
+        runs.insert(0, run);
+        runs.truncate(KEEP);
+        write_all(&state.app_data_dir, &runs);
+        tracing::info!("bilan de run : donjon {} ({})", r.dungeon_id, r.id);
+        use tauri::Emitter;
+        let _ = app.emit("a2d-run-ready", ready);
+    }
+}
+
+/// Les bilans gardés, le plus récent d'abord.
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub async fn a2d_runs(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
+    use tauri::Manager;
+    crate::blocking::HISTORY.run(move || read_all(&app.state::<crate::app::AppState>().app_data_dir)).await
+}
+
+/// Le bilan de la run d'un combat de l'historique (fait à la demande).
+#[cfg(feature = "desktop")]
+#[tauri::command]
+pub async fn a2d_run_of(app: tauri::AppHandle, id: String) -> Result<Option<Value>, String> {
+    use tauri::Manager;
+    crate::blocking::HISTORY.run(move || make(&app.state::<crate::app::AppState>(), &id)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn s(id: &str, dungeon: i32, start: i64, dur: i64, final_boss: bool, outcome: &str) -> FightSummary {
+        let mut v: FightSummary = serde_json::from_value(json!({
+            "id": id, "bossName": id, "targetId": 1, "startTimeMs": start, "durationMs": dur, "totalDamage": 1, "jobs": []
+        }))
+        .unwrap();
+        v.dungeon_id = dungeon;
+        v.final_boss = final_boss;
+        v.outcome = outcome.to_string();
+        v
+    }
+
+    #[test]
+    fn a_run_is_the_same_dungeon_in_a_row_up_to_its_final_boss() {
+        let min = 60_000;
+        let all = vec![
+            s("old-final", 600_011, 0, min, true, "kill"),
+            s("b1", 600_011, 10 * min, min, false, "kill"),
+            s("b2-wipe", 600_011, 15 * min, min, false, "wipe"),
+            s("b2", 600_011, 18 * min, min, false, "kill"),
+            s("final", 600_011, 25 * min, 2 * min, true, "kill"),
+            s("next-run", 600_011, 40 * min, min, false, "kill"),
+        ];
+        let ids = |v: Vec<FightSummary>| v.into_iter().map(|s| s.id).collect::<Vec<_>>();
+        assert_eq!(ids(run_fights(&all, "final")), ["b1", "b2-wipe", "b2", "final"]);
+        // Ouvert depuis un boss du milieu : la même run.
+        assert_eq!(ids(run_fights(&all, "b2")), ["b1", "b2-wipe", "b2", "final"]);
+    }
+
+    fn rec(id: &str, mob: i32, start: i64, dur: i64, killed: bool, hits: &[(i32, i32)], deaths: &[i32]) -> FightRecord {
+        let skills: Vec<Value> = hits.iter().map(|(a, d)| json!({"actorId": a, "code": 1, "name": "x", "time": 1, "dmg": d, "multiHitCount": 0, "multiHitDamage": 0, "crit": 0, "parry": 0, "back": 0, "perfect": 0, "double": 0, "smite": 0, "powershard": 0, "regen": 0})).collect();
+        let deaths: Vec<Value> = deaths.iter().map(|a| json!({"actorId": a, "tsMs": 1})).collect();
+        let mut r: FightRecord = serde_json::from_value(json!({
+            "id": id, "bossName": format!("Boss {mob}"), "targetId": 1, "startTimeMs": start, "durationMs": dur, "totalDamage": 1, "jobs": [],
+            "details": {"targetId": 1, "maxHp": 0, "totalTargetDamage": 1, "battleTime": dur, "startTime": 0, "skills": skills,
+                        "pingHistory": [], "healSkills": [], "deaths": deaths},
+            "actors": [
+                {"actorId": 1, "nickname": "NeoSimka", "job": "GLADIATOR", "jobId": 11, "dbid": 11,
+                 "parse": {"pct": 84, "n": 50, "builtMs": 0}, "parseCp": {"pct": 90, "n": 50, "builtMs": 0}},
+                {"actorId": 2, "nickname": "S****", "job": "CLERIC", "jobId": 17, "dbid": 22,
+                 "parse": {"pct": 41, "n": 50, "builtMs": 0}}
+            ]
+        }))
+        .unwrap();
+        r.mob_code = mob;
+        r.dungeon_id = 600_011;
+        r.local_actor_id = Some(1);
+        r.killed = Some(killed);
+        r
+    }
+
+    #[test]
+    fn the_report_keeps_each_boss_kill_the_deaths_and_the_real_names() {
+        let s = 1000;
+        let records = vec![
+            rec("a", 100, 0, 10 * s, true, &[(1, 1_000_000), (2, 500_000)], &[]),
+            rec("b-wipe", 200, 60 * s, 5 * s, false, &[(1, 100_000)], &[2]),
+            rec("b", 200, 120 * s, 20 * s, true, &[(1, 3_000_000), (2, 1_000_000)], &[2]),
+        ];
+        let names = HashMap::from([(22u64, "Sailor".to_string())]);
+        let run = build(&records, &names, "NeoSimka").unwrap();
+        assert_eq!(run["durationMs"], 140 * s);
+        assert_eq!(run["bosses"].as_array().unwrap().len(), 2);
+        assert_eq!(run["bosses"][1]["tries"], 2);
+        assert_eq!(run["bosses"][1]["fightId"], "b");
+        let me = &run["players"][0];
+        assert_eq!((me["name"].as_str(), me["me"].as_bool()), (Some("NeoSimka"), Some(true)));
+        // (1M + 3M) sur 30 s de boss tués.
+        assert_eq!(me["dps"].as_f64().unwrap().round(), 133_333.0);
+        assert_eq!(me["bosses"]["200"]["parseCp"], 90);
+        let other = &run["players"][1];
+        assert_eq!(other["name"], "Sailor");
+        assert_eq!(other["deaths"], 2);
+        assert_eq!(run["deaths"], 2);
+    }
+
+    #[test]
+    fn another_dungeon_or_a_long_break_starts_a_new_run() {
+        let min = 60_000;
+        let all = vec![
+            s("other", 600_001, 0, min, false, "kill"),
+            s("b1", 600_011, 5 * min, min, false, "kill"),
+            s("late", 600_011, 80 * min, min, true, "kill"),
+        ];
+        let ids = |v: Vec<FightSummary>| v.into_iter().map(|s| s.id).collect::<Vec<_>>();
+        assert_eq!(ids(run_fights(&all, "late")), ["late"]);
+        assert_eq!(ids(run_fights(&all, "b1")), ["b1"]);
+    }
+}

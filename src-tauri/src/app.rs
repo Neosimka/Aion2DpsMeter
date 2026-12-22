@@ -791,6 +791,8 @@ fn save_fight_records(app: &tauri::AppHandle, state: &AppState, records: Vec<Fig
         #[cfg(feature = "online")]
         crate::backup::maybe_auto(app);
     }
+    // Aion2DpsMeter : un boss final tué fait le bilan de la run.
+    crate::a2d_run::on_fights_saved(app, state, &records);
     // Aion2DpsMeter : les combats terminés partent sur le site de La Chevrerie.
     #[cfg(feature = "online")]
     crate::chevrerie::on_fights_saved(app, state, &records);
@@ -5645,6 +5647,8 @@ pub fn run() {
             crate::a2d_pvp::a2d_pvp_state,
             crate::a2d_pvp::a2d_pvp_reset,
             crate::a2d_pvp::a2d_pvp_auto,
+            crate::a2d_run::a2d_runs,
+            crate::a2d_run::a2d_run_of,
             crate::a2d_radar::a2d_radar_state,
             crate::a2d_capture::a2d_capture_start,
             crate::a2d_capture::a2d_capture_stop,
