@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "2.1.82",
+      "date": "2026-12-22",
+      "notes": {
+        "fr": [
+          "Bilan de run : à la mort du boss final, le meter fait le bilan de la run (temps, morts, DPS du groupe, percentile de chaque joueur boss par boss). Un bandeau doré dans le meter l'ouvre.",
+          "Nouvelle page Bilans dans la fenêtre principale : les 40 dernières runs, et la carte « Ta journée » (boss tués, runs, meilleur DPS, temps en combat, Kinah, AP). Bouton « Bilan de la run » dans les Chroniques.",
+          "Fiche du jour dans le meter, en pause et entre deux combats (après 1 min sans coup), cachée dès le premier coup et en vue PvP."
+        ],
+        "en": [
+          "Run report: when the final boss dies, the meter sums up the run (time, deaths, group DPS, each player's percentile boss by boss). A gold banner in the meter opens it.",
+          "New Reports page in the main window: the last 40 runs, and a \"Your day\" card (bosses killed, runs, best DPS, time in combat, Kinah, AP). \"Run report\" button in the Chronicles.",
+          "Day card in the meter while paused and between fights (after 1 min without a hit), hidden at the first hit and in the PvP view."
+        ]
+      }
+    },
+    {
       "version": "2.1.81",
       "date": "2026-12-22",
       "notes": {
@@ -72,14 +88,6 @@
       "notes": {
         "fr": "**Vue PvP : le détail s'ouvre**\n- Un clic sur un des derniers combats ouvre bien son détail : la vue ne se redessine plus chaque seconde (ce qui perdait les clics), et le détail s'ouvre dès l'appui.",
         "en": "**PvP view: details open**\n- Clicking a recent fight opens its details reliably (the view no longer redraws every second, and opens on press)."
-      }
-    },
-    {
-      "version": "2.1.76",
-      "date": "2026-12-21",
-      "notes": {
-        "fr": "**Vue PvP**\n- Plus compacte : 5 joueurs et les 5 derniers combats, une ligne chacun ; le reste au clic.\n- Meter verrouillé : les derniers combats restent cliquables pour leur détail.\n- Points abyssaux : lus à nouveau depuis la mise à jour du 16/12 (ils restaient à +0 AP).",
-        "en": "**PvP view**\n- More compact: 5 players and the last 5 fights, one line each.\n- Locked meter: recent fights stay clickable for their detail.\n- Abyss Points read again since the Dec 16 patch."
       }
     }
   ]
