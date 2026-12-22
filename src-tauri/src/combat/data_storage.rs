@@ -178,6 +178,11 @@ pub fn is_open_world_map(map_id: i32) -> bool {
     OPEN_WORLD_MAPS.contains(&map_id)
 }
 
+/// Aion2DpsMeter : une carte de donjon (600000 à 699999, voir `dungeon_of_map`).
+pub fn is_dungeon_map(map_id: i32) -> bool {
+    (600_000..700_000).contains(&map_id)
+}
+
 /// The dungeon the player is in, from the roster's dungeon and the last map
 /// load.
 ///
@@ -3112,12 +3117,23 @@ impl DataStorage {
         // Another player's hit on you, for a death recap.
         if let Some(me) = inner.local_player_id.and_then(|id| i32::try_from(id).ok()) {
             let attacker = summon_resolver::resolve(actor_id, &inner.summon_storage);
+            // Aion2DpsMeter : ce qui fait passer la vue en PvP toute seule. Pas
+            // dans un donjon (aucun joueur ennemi, seulement le groupe, dont
+            // les soins et buffs passent aussi par ici), pas un membre du
+            // groupe, et des dégâts réels.
+            let pvp_target = summon_resolver::resolve(target_id, &inner.summon_storage);
+            let counts_as_pvp = pdp.total_damage() > 0
+                && !inner.current_map_id.is_some_and(is_dungeon_map)
+                && !in_party(&inner, attacker)
+                && !in_party(&inner, pvp_target);
             if summon_resolver::resolve(target_id, &inner.summon_storage) == me
                 && attacker != me
                 && inner.known_player_ids.contains(&attacker)
             {
                 self.death_recaps.lock().note_hit(attacker, pdp.timestamp(), pdp.total_damage() as i64, skill_code);
-                self.kda.lock().note_pvp(pdp.timestamp());
+                if counts_as_pvp {
+                    self.kda.lock().note_pvp(pdp.timestamp());
+                }
             }
             // Your own hit on an enemy, for an assist: a heal or buff on
             // someone in your party is no part of one.
@@ -3126,7 +3142,9 @@ impl DataStorage {
                 self.kda.lock().note_my_hit(target, pdp.timestamp());
                 // Aion2DpsMeter : tes coups sur un joueur, pour le détail de sa mort (vue PvP).
                 if inner.known_player_ids.contains(&target) {
-                    self.kda.lock().note_pvp(pdp.timestamp());
+                    if counts_as_pvp {
+                        self.kda.lock().note_pvp(pdp.timestamp());
+                    }
                     crate::a2d_pvp::my_hit(target, pdp.timestamp(), skill_code, pdp.total_damage() as i64, pdp.is_crit());
                 }
             }

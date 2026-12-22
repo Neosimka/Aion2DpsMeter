@@ -231,8 +231,10 @@
     try { s = await invoke("a2d_pvp_auto"); } catch { return; }
     const now = Number(s?.now) || Date.now();
     const last = Number(s?.lastPvp) || 0;
-    const fresh = !!s?.abyss || (last > 0 && now - last < PVP_FRESH_MS);
-    const quiet = !s?.abyss && (!last || now - last > PVP_QUIET_MS);
+    // En donjon, jamais de PvP : retour aux dégâts dès l'entrée.
+    const dungeon = !!s?.dungeon;
+    const fresh = !dungeon && (!!s?.abyss || (last > 0 && now - last < PVP_FRESH_MS));
+    const quiet = dungeon || (!s?.abyss && (!last || now - last > PVP_QUIET_MS));
     if (quiet) held = false;
     if (!auto) return;
     if (!on && fresh && !held) autoSet(true);
