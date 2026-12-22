@@ -229,6 +229,7 @@ class DpsApp {
       showBossStagger: "dpsMeter.showBossStagger",
       statColours: "dpsMeter.statColours",
       showDeaths: "dpsMeter.showDeaths",
+      showCrit: "dpsMeter.showCrit",
       showRank: "dpsMeter.showRank",
       showParse: "dpsMeter.showParse",
       parseMode: "dpsMeter.parseMode",
@@ -825,6 +826,9 @@ class DpsApp {
       ? parseModeAtStart(getStored, setStored)
       : getStored(this.storageKeys.parseMode) === "overall" ? "overall" : "cp";
     document.body.classList.toggle("noDeaths", !this.showDeaths);
+    // Aion2DpsMeter : le taux de critique sur chaque ligne, en option.
+    this.showCrit = this.safeGetStorage(this.storageKeys.showCrit) !== "false";
+    document.body.classList.toggle("noCrit", !this.showCrit);
     // The numbers before the rows (their place in the sort): on unless turned off.
     this.showRank = this.safeGetStorage(this.storageKeys.showRank) !== "false";
     document.body.classList.toggle("noRank", !this.showRank);
@@ -6788,6 +6792,13 @@ class DpsApp {
         this.renderMetricMenu();
         return;
       }
+      if (mode === "crit") {
+        this.showCrit = !this.showCrit;
+        this.safeSetStorage(this.storageKeys.showCrit, String(this.showCrit));
+        document.body.classList.toggle("noCrit", !this.showCrit);
+        this.renderMetricMenu();
+        return;
+      }
       if (mode === "deaths") {
         this.showDeaths = !this.showDeaths;
         this.safeSetStorage(this.storageKeys.showDeaths, String(this.showDeaths));
@@ -7158,7 +7169,11 @@ class DpsApp {
       sortable: false,
     });
     rank.title = t("header.display.rankTip", "Each row's place in the current sort, before the class icon");
-    menu.append(rank, cp, gs, deaths);
+    const crit = item("crit", t("header.display.names.crit", "Crit rate"), this.showCrit !== false, {
+      sortable: false,
+    });
+    crit.title = t("header.display.critTip", "Each player's crit rate on the fight, beside the DPS");
+    menu.append(rank, cp, gs, deaths, crit);
     // Parse: only in a build that ranks (build_features).
     if (window.a2Build?.parse) {
       const parse = item("parse", t("header.display.names.parse", "DPS percentile"), this.showParse === true, {

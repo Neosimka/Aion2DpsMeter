@@ -348,6 +348,7 @@ pub fn a2d_pvp_auto(state: tauri::State<'_, crate::app::AppState>) -> serde_json
         "now": crate::clock::now_ms(),
         "mapId": map,
         "abyss": map.is_some_and(crate::combat::kda::is_abyss_map),
+        "dungeon": map.is_some_and(crate::combat::data_storage::is_dungeon_map),
         "lastPvp": state.data_storage.last_pvp_at(),
     })
 }
