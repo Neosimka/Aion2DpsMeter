@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "version": "2.1.79",
+      "date": "2026-12-22",
+      "notes": {
+        "fr": [
+          "Mise à jour du jeu du 20/12 (client 2.0.16.0) : le Kinah du jour et les Points d'Abysse sont relus, ainsi que la fiche de connexion (correctifs d'A2Tools 2.1.30).",
+          "Campement, chaque jour : Farm du jour (monstres tués, Kinah ramassés, objets, tant que le meter tourne) et Points d'Abysse gagnés aujourd'hui.",
+          "Campement, chaque semaine : Transcendance, les kills du dernier boss depuis mercredi, par donjon.",
+          "Rappel avant la nouvelle semaine, au choix (3, 6, 12 ou 24 h avant, désactivé par défaut) : une alerte du meter s'il te reste des Points d'Abysse ou des cases à cocher.",
+          "Plugins : les charges de tes compétences (charges restantes, temps avant la suivante) lues correctement."
+        ],
+        "en": [
+          "Game update of 20 Dec (client 2.0.16.0): Kinah today and Abyss Points are read again, and so is the login record (A2Tools 2.1.30 fixes).",
+          "Camp, daily: today's farm (monsters killed, Kinah looted, items, while the meter runs) and Abyss Points gained today.",
+          "Camp, weekly: Transcendence, last-boss kills since Wednesday, by dungeon.",
+          "Optional reminder before the weekly reset (3, 6, 12 or 24 h before, off by default): a meter alert if Abyss Points or checkboxes are left.",
+          "Plugins: your skills' charges (charges left, time to the next) read correctly."
+        ]
+      }
+    },
+    {
       "version": "2.1.78",
       "date": "2026-12-21",
       "notes": {
@@ -46,14 +66,6 @@
       "notes": {
         "fr": "**Rotation plus lisible**\n- Une rangée d'icônes par phase, sans texte sous chaque sort.\n- Tes buffs en petits traits de couleur sous les sorts lancés pendant qu'ils étaient actifs (légende en haut) : tu vois d'un coup d'œil si ton burst est parti sous Frénésie.\n- Heure, coups et buffs actifs au survol d'un sort ; « Mes buffs / Tous / Aucun ».",
         "en": "**Cleaner rotation**\n- One row of icons per phase; your buffs as thin coloured lines under the skills cast while they were up, with a legend; details on hover."
-      }
-    },
-    {
-      "version": "2.1.73",
-      "date": "2026-12-20",
-      "notes": {
-        "fr": "**Rotation et percentile**\n- Détails d'un combat : nouvelle section **Rotation**. Les sorts du joueur dans l'ordre où il les lance, avec l'heure de chaque lancer, les buffs qu'il gagne entre deux (les siens en vert, ceux du groupe en or), une ligne par phase et ses sorts les plus lancés.\n- Le percentile ne s'affiche plus dès le premier coup sur un boss d'un donjon refait : il attend la mort du boss.",
-        "en": "**Rotation and percentile**\n- Fight details: new **Rotation** section, the player's skills in cast order with the buffs gained between them.\n- The percentile no longer shows from the first hit on a boss of a repeated dungeon: it waits for the kill."
       }
     }
   ]
