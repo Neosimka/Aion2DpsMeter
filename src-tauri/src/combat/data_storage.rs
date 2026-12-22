@@ -178,9 +178,21 @@ pub fn is_open_world_map(map_id: i32) -> bool {
     OPEN_WORLD_MAPS.contains(&map_id)
 }
 
-/// Aion2DpsMeter : une carte de donjon (600000 à 699999, voir `dungeon_of_map`).
+/// Aion2DpsMeter : les donjons JcE connus (leurs noms, i18n/dungeons). Une
+/// instance hors de cette liste (arène, champ de bataille…) n'est pas un
+/// donjon : le PvP auto y reste actif.
+static DUNGEON_MAPS: std::sync::LazyLock<HashSet<i32>> = std::sync::LazyLock::new(|| {
+    crate::data_files::table::<std::collections::HashMap<String, serde_json::Value>>(
+        "i18n/dungeons/en.json",
+        include_str!("../../../src/data/i18n/dungeons/en.json"),
+    )
+    .map(|t| t.keys().filter_map(|k| k.parse().ok()).collect())
+    .unwrap_or_default()
+});
+
+/// Aion2DpsMeter : une carte de donjon JcE connue.
 pub fn is_dungeon_map(map_id: i32) -> bool {
-    (600_000..700_000).contains(&map_id)
+    DUNGEON_MAPS.contains(&map_id)
 }
 
 /// The dungeon the player is in, from the roster's dungeon and the last map
@@ -4508,6 +4520,11 @@ impl DataStorage {
             inner.instance_generation += 1;
             inner.instance_started_ms = now_ms();
         }
+        // Aion2DpsMeter : une instance qui n'est ni un donjon connu ni
+        // l'Abysse (arène, champ de bataille ?), notée pour la reconnaître.
+        if !is_open_world_map(map_id) && !is_dungeon_map(map_id) && !crate::combat::kda::is_abyss_map(map_id) {
+            tracing::info!("instance inconnue {map_id} (arène ou champ de bataille ?)");
+        }
         let dungeon = dungeon_of_map(inner.roster_dungeon_id, Some(map_id));
         if dungeon != inner.current_dungeon_id {
             tracing::debug!("Map {map_id}: dungeon {} -> {dungeon}", inner.current_dungeon_id);
@@ -6061,6 +6078,14 @@ pub struct OwnSkills {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn known_dungeons_are_dungeon_maps_and_unknown_instances_are_not() {
+        assert!(is_dungeon_map(600_001));
+        assert!(is_dungeon_map(610_070));
+        assert!(!is_dungeon_map(699_999));
+        assert!(!is_dungeon_map(1010));
+    }
 
     /// The bar plugins see: the quick-slot bar's skills the skill list has.
     /// A preset's record (`93 e2`) leaves it (Catson); a Stigma unlearned in
