@@ -404,3 +404,40 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cdClsHead { font-family: var(--serif); color: var(--gold2); font-size: 15px; margin: 12px 0 6px; }
 .cdHideRow { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--sub); }
 .cdHideRow .cdChk { margin: 0; }
+
+/* Aion2DpsMeter : page Bilans (a2dHubRun.js). */
+.runCard .runTop { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.runCard .runTitle h3 { margin: 0; padding: 0; border: 0; font-size: 18px; }
+.runBig { width: 64px; height: 64px; flex: none; display: grid; place-items: center; border-radius: 12px; font-size: 28px; font-weight: 800; border: 2px solid currentColor; background: rgba(0,0,0,.25); }
+.runT { margin-top: 12px; display: grid; gap: 4px; }
+.runH, .runR { display: grid; align-items: center; gap: 6px; padding: 5px 8px; }
+.runH { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #a99f8c); }
+.runH > span:not(:first-child), .runR > span:not(:first-child) { text-align: center; }
+.runBh { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runBh:hover { color: var(--gold, #e3bd62); }
+.runBh small { margin-left: 2px; opacity: .7; }
+.runR { border-radius: 8px; background: rgba(255,255,255,.03); border-left: 3px solid var(--c); }
+.runR.me { background: rgba(227,189,98,.08); }
+.runR .nm b { display: block; color: var(--c); }
+.runR .nm small { color: var(--muted, #a99f8c); }
+.runR .dead { color: #e0614f; }
+.runR .dps { font-weight: 700; }
+.runP { display: inline-block; min-width: 30px; padding: 2px 4px; border-radius: 6px; font-weight: 700; font-size: 12px; background: rgba(0,0,0,.25); }
+.runP.big { min-width: 40px; font-size: 14px; border: 1px solid currentColor; }
+.runP.none, .runBig.none { color: #8a8272; }
+.t0 { color: #9d9d9d; } .t25 { color: #1eff00; } .t50 { color: #4aa3ff; } .t75 { color: #b56cff; }
+.t95 { color: #ff8000; } .t99 { color: #e268a8; } .t100 { color: #e5cc80; }
+.stat b.good { color: #46c29b; } .stat b.bad { color: #e0614f; }
+.runDay { display: grid; grid-template-columns: minmax(150px, 1fr) auto; gap: 10px 16px; margin-bottom: 14px; border-left: 3px solid var(--c); padding: 14px 16px; }
+.runDayWho b { display: block; font-size: 20px; color: var(--c); }
+.runDayWho small, .runDayCp small, .runDayStats small { color: var(--muted, #a99f8c); }
+.runDayCp { text-align: right; display: grid; justify-items: end; align-content: start; }
+.runDayCp b { font-size: 20px; }
+.runDayStats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); }
+.runDayStats > div { display: grid; justify-items: center; padding: 10px 4px; }
+.runDayStats > div + div { border-left: 1px solid rgba(255,255,255,.08); }
+.runDayStats b { font-size: 18px; }
+.runDayStats b.best { color: #e268a8; }
+.runDayFoot { grid-column: 1 / -1; display: flex; gap: 18px; align-items: baseline; font-size: 13px; }
+.runDayFoot .note { margin-left: auto; }
+.runDayFoot b.good { color: #46c29b; }

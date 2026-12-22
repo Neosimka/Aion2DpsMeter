@@ -632,7 +632,7 @@
       <div class="tags">${f.outcome === "kill" ? `<span class="tag">tué</span>` : f.outcome === "wipe" ? `<span class="tag" style="background:var(--redBg);color:var(--red)">wipe</span>` : ""}${f.finalBoss ? `<span class="tag">boss final</span>` : ""}${f.raid ? `<span class="tag">raid</span>` : ""}</div>
       <div class="stats"><div class="stat"><span class="lbl">Durée</span><b>${dur(f.durationMs)}</b></div><div class="stat"><span class="lbl">Dégâts du groupe</span><b>${short(f.totalDamage)}</b></div><div class="stat"><span class="lbl">Tes dégâts</span><b>${f.myDamage ? short(f.myDamage) : "—"}</b></div><div class="stat"><span class="lbl">Ton DPS</span><b>${f.myDamage && f.durationMs ? `${short(f.myDamage / (f.durationMs / 1000))}/s` : "—"}</b></div></div>
       <div class="lbl" style="margin-bottom:6px">Le groupe</div>${groupTable(f, now)}
-      <div class="btns"><button type="button" class="btn gold" data-open-fight="${esc(f.id)}">Ouvrir le détail (compétences, buffs, morts)</button><button type="button" class="btn" data-open-history>Historique complet</button><button type="button" class="btn" data-url="${SITE}">Voir sur le site de la légion</button></div>
+      <div class="btns"><button type="button" class="btn gold" data-open-fight="${esc(f.id)}">Ouvrir le détail (compétences, buffs, morts)</button>${f.dungeonId && !f.isTrain ? `<button type="button" class="btn" data-run-of="${esc(f.id)}">Bilan de la run</button>` : ""}<button type="button" class="btn" data-open-history>Historique complet</button><button type="button" class="btn" data-url="${SITE}">Voir sur le site de la légion</button></div>
       <p class="note" style="margin-top:12px">Bientôt ici : le replay du combat (positions, incantations, morts) et le récap de mort.</p></div></div>`
       : `<div class="card"><div class="empty"><b>Pas encore de combat</b>Le meter garde chaque combat de boss et de donjon.</div></div>`;
     return page("", "Chroniques", "Chaque combat mesuré et gardé sur ce PC.", `<div class="split">${left}${right}</div>`);
@@ -996,7 +996,7 @@
   }
 
   // ---------- montage ----------
-  const PAGES = { fiche: pageFiche, classement: pageClassement, gazette: pageGazette, accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, recharges: (now) => window.A2D_HUB_CD?.page(now) || "", legion: pageLegion, reglages: pageReglages };
+  const PAGES = { fiche: pageFiche, classement: pageClassement, gazette: pageGazette, accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, recharges: (now) => window.A2D_HUB_CD?.page(now) || "", bilans: (now) => window.A2D_HUB_RUN?.page(now) || "", legion: pageLegion, reglages: pageReglages };
   window.A2D_HUB = { render: () => render(), page, char: () => state.char };
   let lastHtml = "";
   function render() {

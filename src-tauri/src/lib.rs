@@ -105,6 +105,8 @@ mod a2d_hub;
 #[cfg(feature = "desktop")]
 mod a2d_cd;
 #[cfg(feature = "desktop")]
+mod a2d_run;
+#[cfg(feature = "desktop")]
 mod damage_numbers;
 #[cfg(feature = "desktop")]
 mod game_menus;
