@@ -428,3 +428,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .t0 { color: #9d9d9d; } .t25 { color: #1eff00; } .t50 { color: #4aa3ff; } .t75 { color: #b56cff; }
 .t95 { color: #ff8000; } .t99 { color: #e268a8; } .t100 { color: #e5cc80; }
 .stat b.good { color: #46c29b; } .stat b.bad { color: #e0614f; }
+.runDay { display: grid; grid-template-columns: minmax(150px, 1fr) auto; gap: 10px 16px; margin-bottom: 14px; border-left: 3px solid var(--c); padding: 14px 16px; }
+.runDayWho b { display: block; font-size: 20px; color: var(--c); }
+.runDayWho small, .runDayCp small, .runDayStats small { color: var(--muted, #a99f8c); }
+.runDayCp { text-align: right; display: grid; justify-items: end; align-content: start; }
+.runDayCp b { font-size: 20px; }
+.runDayStats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); }
+.runDayStats > div { display: grid; justify-items: center; padding: 10px 4px; }
+.runDayStats > div + div { border-left: 1px solid rgba(255,255,255,.08); }
+.runDayStats b { font-size: 18px; }
+.runDayStats b.best { color: #e268a8; }
+.runDayFoot { grid-column: 1 / -1; display: flex; gap: 18px; align-items: baseline; font-size: 13px; }
+.runDayFoot .note { margin-left: auto; }
+.runDayFoot b.good { color: #46c29b; }

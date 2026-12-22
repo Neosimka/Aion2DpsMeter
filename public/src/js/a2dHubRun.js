@@ -7,7 +7,7 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const hub = () => window.A2D_HUB || {};
   const rerender = () => hub().render?.();
-  const st = { runs: null, loading: false, sel: null, extra: null, names: {} };
+  const st = { runs: null, loading: false, sel: null, extra: null, names: {}, fights: [], farm: null, char: null };
   const CLASS_FR = { GLADIATOR: "Gladiateur", TEMPLAR: "Templier", ASSASSIN: "Assassin", RANGER: "Rôdeur", SORCERER: "Sorcier", SPIRITMASTER: "Spiritualiste", CLERIC: "Clerc", CHANTER: "Aède", BRAWLER: "Pugiliste", FIGHTER: "Pugiliste" };
   const CLASS_COLOR = { Gladiateur: "#e0614f", Templier: "#7fa6e8", Assassin: "#b99be6", "Rôdeur": "#46c29b", Sorcier: "#e3bd62", Spiritualiste: "#d98be0", Clerc: "#f3e6c0", "Aède": "#7fd0e8", Pugiliste: "#f0a13c" };
   const cls = (j) => { const k = String(j ?? "").trim(); return CLASS_FR[k.toUpperCase()] || k; };
@@ -26,6 +26,11 @@
   function load() {
     if (st.loading) return;
     st.loading = true;
+    const W = window.A2dWeek;
+    const since = W?.lastDaily?.(Date.now()) || Date.now() - 86_400_000;
+    invoke("get_fight_history").then((f) => { st.fights = Array.isArray(f) ? f : []; rerender(); }).catch(() => {});
+    invoke("a2d_loot_since", { since }).then((r) => { st.farm = W?.farmToday?.(r?.events) || null; rerender(); }).catch(() => {});
+    invoke("a2d_character").then((c) => { st.char = c || null; rerender(); }).catch(() => {});
     Promise.all([
       invoke("a2d_runs").catch(() => []),
       Object.keys(st.names).length ? Promise.resolve(st.names) : fetch("./i18n/dungeons/en.json").then((r) => r.json()).catch(() => ({})),
@@ -37,6 +42,41 @@
     });
   }
   window.__TAURI__?.event?.listen?.("a2d-run-ready", (e) => { st.sel = e?.payload?.id || st.sel; st.runs = null; load(); });
+
+  // Ta journée, depuis la réinitialisation quotidienne : boss tués, runs,
+  // meilleur DPS (et son percentile), temps en combat, Kinah et AP gagnés.
+  function today(all) {
+    const W = window.A2dWeek;
+    const now = Date.now();
+    const since = W?.lastDaily?.(now) || now - 86_400_000;
+    const fights = (st.fights || []).filter((f) => f.startTimeMs >= since && !f.isTrain);
+    const kills = fights.filter((f) => f.outcome === "kill");
+    let best = null;
+    for (const f of kills) {
+      if (!f.myDamage || !f.durationMs) continue;
+      const dps = f.myDamage / (f.durationMs / 1000);
+      if (!best || dps > best.dps) best = { dps, f };
+    }
+    const runs = all.filter((r) => r.start >= since && r.complete).length;
+    const ms = fights.reduce((n, f) => n + (Number(f.durationMs) || 0), 0);
+    const c = st.char || hub().char?.() || {};
+    const bp = best ? (byCp() ? best.f.myParseCp?.pct ?? best.f.myParse?.pct : best.f.myParse?.pct ?? best.f.myParseCp?.pct) : null;
+    const hm = (t) => { const m = Math.round(t / 60000); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`; };
+    const f = st.farm || {};
+    const apd = W?.apToday?.(c, now);
+    const col = CLASS_COLOR[cls(c.class)] || "var(--gold)";
+    return `<div class="card runDay" style="--c:${col}">
+      <div class="runDayWho"><b>${esc(c.name || "Ton personnage")}</b><small>${[cls(c.class), c.level ? `niv. ${c.level}` : ""].filter(Boolean).map(esc).join(" · ") || "lance AION 2"}</small></div>
+      <div class="runDayCp">${c.combatPower ? `<b>${short(c.combatPower)}</b><small>puissance</small>` : ""}${c.gearScore ? `<small>GS ${Number(c.gearScore).toLocaleString("fr-FR")}</small>` : ""}</div>
+      <div class="runDayStats">
+        <div><b>${kills.length}</b><small>boss tués</small></div>
+        <div><b>${runs}</b><small>runs</small></div>
+        <div title="${best ? esc(best.f.bossName || "") : ""}"><b class="best">${best ? short(best.dps) : "—"}${bp != null ? ` <span class="runP ${tier(bp)}">${bp}</span>` : ""}</b><small>meilleur DPS${best ? ` · ${esc((best.f.bossName || "").split(/[\s,]+/)[0])}` : ""}</small></div>
+        <div><b>${hm(ms)}</b><small>en combat</small></div>
+      </div>
+      <div class="runDayFoot"><span>◈ Kinah <b class="good">+${short(f.kinah || 0)}</b></span>${apd != null || f.abyss ? `<span>✧ AP <b class="good">+${short(apd ?? f.abyss ?? 0)}</b></span>` : ""}<span class="note">depuis la réinitialisation de ${new Date(since).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span></div>
+    </div>`;
+  }
 
   function card(r) {
     const final = r.bosses.find((b) => b.final) || r.bosses[r.bosses.length - 1];
@@ -79,7 +119,7 @@
     }
     const left = `<div class="card fightList"><h3>Runs <small>${all.length} gardées</small></h3><div class="rows">${list || `<div class="row note">Aucun bilan pour l'instant : il se fait tout seul à la mort du boss final.</div>`}</div></div>`;
     const right = cur ? card(cur) : `<div class="card"><div class="empty"><b>Pas encore de bilan</b>Finis un donjon avec le meter ouvert : le bilan se fait à la mort du boss final. Tu peux aussi en faire un depuis les Chroniques (« Bilan de la run »).</div></div>`;
-    return hub().page?.("", "Bilans", "Chaque run de donjon, boss par boss.", `<div class="split">${left}${right}</div>`) || "";
+    return hub().page?.("", "Bilans", "Ta journée, et chaque run de donjon boss par boss.", `${today(all)}<div class="split">${left}${right}</div>`) || "";
   }
 
   document.addEventListener("click", (e) => {
