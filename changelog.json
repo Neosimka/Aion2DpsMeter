@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "2.1.80",
+      "date": "2026-12-22",
+      "notes": {
+        "fr": [
+          "Vue PvP automatique : ne se met plus en PvP en donjon. Les soins et buffs du groupe ne comptent plus comme des coups échangés avec un joueur, et la vue revient aux dégâts dès l'entrée dans un donjon.",
+          "Taux de critique en option : nouvelle ligne « Taux de critique » dans le menu d'affichage du meter pour cacher ou montrer le « % crit » de chaque ligne."
+        ],
+        "en": [
+          "Automatic PvP view: no longer turns on in dungeons. Party heals and buffs no longer count as trading hits with a player, and the view goes back to damage on entering a dungeon.",
+          "Crit rate is now optional: a new \"Crit rate\" line in the meter's display menu hides or shows each row's \"% crit\"."
+        ]
+      }
+    },
+    {
       "version": "2.1.79",
       "date": "2026-12-22",
       "notes": {
@@ -58,14 +72,6 @@
       "notes": {
         "fr": "**Lancers lisibles**\n- La frise des Lancers montre un lancer par icône, plus chaque coup : fini le mur d'icônes sur les sorts multi-coups.\n- Deux lancers trop proches : le second devient un trait fin ; zoomer les remet en icônes.",
         "en": "**Readable casts**\n- The Casts lanes show one icon per cast, not per hit; casts too close together become thin ticks (zoom in to see icons)."
-      }
-    },
-    {
-      "version": "2.1.74",
-      "date": "2026-12-20",
-      "notes": {
-        "fr": "**Rotation plus lisible**\n- Une rangée d'icônes par phase, sans texte sous chaque sort.\n- Tes buffs en petits traits de couleur sous les sorts lancés pendant qu'ils étaient actifs (légende en haut) : tu vois d'un coup d'œil si ton burst est parti sous Frénésie.\n- Heure, coups et buffs actifs au survol d'un sort ; « Mes buffs / Tous / Aucun ».",
-        "en": "**Cleaner rotation**\n- One row of icons per phase; your buffs as thin coloured lines under the skills cast while they were up, with a legend; details on hover."
       }
     }
   ]
