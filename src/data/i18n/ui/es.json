@@ -27,7 +27,8 @@
         "statColours": "Colores por estadística",
         "deaths": "Contador de muertes",
         "parse": "Percentil de DPS",
-        "rank": "Números de posición"
+        "rank": "Números de posición",
+        "crit": "Crit rate"
       },
       "sortBy": "Ordenar por esto",
       "menuTip": "Elige qué muestran las filas. Rueda o clic derecho: siguiente métrica",
@@ -40,7 +41,8 @@
       "parseOverallTip": "Frente a todos los registros de este jefe con esta clase",
       "parseByCpTip": "Frente a registros de jugadores con un poder de combate similar",
       "parseTip": "Dónde queda el DPS de cada jugador, de 0 a 100, entre los registros de a2tools.app de este jefe y clase",
-      "rankTip": "La posición de cada fila en el orden actual, antes del icono de clase"
+      "rankTip": "La posición de cada fila en el orden actual, antes del icono de clase",
+      "critTip": "Each player's crit rate on the fight, beside the DPS"
     },
     "updates": {
       "meter": "A2Tools DPS Meter {version} está disponible",

@@ -27,7 +27,8 @@
         "statColours": "項目の色分け",
         "deaths": "死亡回数",
         "parse": "DPS パーセンタイル",
-        "rank": "順位番号"
+        "rank": "順位番号",
+        "crit": "Crit rate"
       },
       "sortBy": "この項目で並べ替え",
       "menuTip": "行に表示する項目を選びます。ホイールまたは右クリック：次の項目",
@@ -40,7 +41,8 @@
       "parseOverallTip": "このボス・クラスの全ログと比較",
       "parseByCpTip": "戦闘力が近いプレイヤーのログと比較",
       "parseTip": "このボスとクラスの a2tools.app のログの中での各プレイヤーの DPS の順位（0〜100）",
-      "rankTip": "現在の並び順での各行の順位(職業アイコンの前)"
+      "rankTip": "現在の並び順での各行の順位(職業アイコンの前)",
+      "critTip": "Each player's crit rate on the fight, beside the DPS"
     },
     "updates": {
       "meter": "A2Tools DPS Meter {version} にアップデートできます",

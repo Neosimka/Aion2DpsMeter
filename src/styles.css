@@ -3206,6 +3206,7 @@ body.mainPlayerNamesBold .settingsPanel .themeDropdownMenu .settingsDropdownItem
   white-space: nowrap;
 }
 body.noDeaths .list .item .deathCount { display: none !important; }
+body.noCrit .list .item .critRate { display: none !important; }
 /* The parse (meter.js parseView): the percentile in its tier's colour, set
    inline; dimmed while the pool has few logs. */
 .parseBadge:is(.list .item *, .detailsPanel .detailsPartyBar *) {
