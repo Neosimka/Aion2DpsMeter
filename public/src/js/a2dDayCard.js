@@ -1,5 +1,5 @@
-// Aion2DpsMeter : la fiche du jour dans le meter quand il est en pause
-// (bouton ⏻). Ton personnage, puis depuis la réinitialisation quotidienne :
+// Aion2DpsMeter : la fiche du jour dans le meter, en pause (bouton ⏻) et
+// entre deux combats. Ton personnage, puis depuis la réinitialisation quotidienne :
 // boss tués, runs finies, meilleur DPS (et son percentile), temps en combat,
 // Kinah et AP gagnés. Tout vient de l'historique et du journal du meter.
 (() => {
@@ -70,14 +70,20 @@
         <div><b>${runs}</b><small>RUNS</small></div>
         <div title="${best ? esc(best.f.bossName || "") : ""}"><b class="dcBest">${best ? short(best.dps) : "—"}${bp != null ? `<span class="dcP ${tier(bp)}">${bp}</span>` : ""}</b><small>MEILLEUR DPS</small></div>
         <div><b>${hm(ms)}</b><small>EN COMBAT</small></div></div>
-      <div class="dcFoot"><span>◈ <b>+${short(kinah)}</b> Kinah</span>${apd != null ? `<span>✧ <b>+${short(apd)}</b> AP</span>` : ""}<span class="dcNote">aujourd'hui · en pause</span></div>`;
+      <div class="dcFoot"><span>◈ <b>+${short(kinah)}</b> Kinah</span>${apd != null ? `<span>✧ <b>+${short(apd)}</b> AP</span>` : ""}<span class="dcNote">aujourd'hui${st.pause ? " · en pause" : " · hors combat"}</span></div>`;
   }
 
   async function tick() {
     const b = node();
     const app = window._dpsApp || window.dpsApp;
     if (!b || !app) return;
-    const show = !!app._captureSuspended;
+    // En pause, ou entre deux combats : plus de coup depuis une minute
+    // (chrono du meter « inactif »), ou rien à afficher. Pas en vue PvP.
+    const idle = app.battleTime?.getState?.() === "state-idle";
+    const empty = ![...document.querySelectorAll(".meter .list:not(.barPreviewList) .item")].some((el) => el.offsetParent !== null);
+    const pause = !!app._captureSuspended;
+    const show = pause || (!window.A2dPvp?.isOn?.() && (idle || empty));
+    st.pause = pause;
     if (show && Date.now() - st.at > 30_000) await refresh();
     const h = show ? html() : "";
     if (h !== lastHtml || b.hidden === show) {
