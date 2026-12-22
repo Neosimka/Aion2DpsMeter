@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "2.1.81",
+      "date": "2026-12-22",
+      "notes": {
+        "fr": [
+          "Entrée dans un donjon : le meter ferme la vue PvP et passe en mode BOSS (une fois à l'entrée ; un autre mode choisi ensuite est gardé).",
+          "PvP auto : seuls les donjons JcE connus le bloquent. En arène et sur les champs de bataille, la vue passe en PvP au premier coup échangé avec un adversaire ; dans l'Abysse, dès l'entrée.",
+          "Les instances inconnues (arènes ?) sont notées dans le journal du meter, pour les reconnaître dès l'entrée plus tard."
+        ],
+        "en": [
+          "Entering a dungeon: the meter closes the PvP view and switches to BOSS mode (once on entry; another mode picked afterwards is kept).",
+          "Automatic PvP: only known PvE dungeons block it. In arenas and battlefields the view turns to PvP at the first hit traded with an opponent; in the Abyss, on entry.",
+          "Unknown instances (arenas?) are written to the meter's log, so they can be recognised on entry later."
+        ]
+      }
+    },
+    {
       "version": "2.1.80",
       "date": "2026-12-22",
       "notes": {
@@ -64,14 +80,6 @@
       "notes": {
         "fr": "**Vue PvP**\n- Plus compacte : 5 joueurs et les 5 derniers combats, une ligne chacun ; le reste au clic.\n- Meter verrouillé : les derniers combats restent cliquables pour leur détail.\n- Points abyssaux : lus à nouveau depuis la mise à jour du 16/12 (ils restaient à +0 AP).",
         "en": "**PvP view**\n- More compact: 5 players and the last 5 fights, one line each.\n- Locked meter: recent fights stay clickable for their detail.\n- Abyss Points read again since the Dec 16 patch."
-      }
-    },
-    {
-      "version": "2.1.75",
-      "date": "2026-12-20",
-      "notes": {
-        "fr": "**Lancers lisibles**\n- La frise des Lancers montre un lancer par icône, plus chaque coup : fini le mur d'icônes sur les sorts multi-coups.\n- Deux lancers trop proches : le second devient un trait fin ; zoomer les remet en icônes.",
-        "en": "**Readable casts**\n- The Casts lanes show one icon per cast, not per hit; casts too close together become thin ticks (zoom in to see icons)."
       }
     }
   ]
