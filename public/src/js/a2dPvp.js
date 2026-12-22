@@ -23,6 +23,7 @@
   let autoOn = false; // la vue PvP a été mise par le passage auto
   let held = false; // remise à la main en dégâts pendant un PvP : on n'y touche plus jusqu'à la fin
   let autoTimer = null;
+  let dungeonMap = null; // le donjon où l'on est entré (BOSS mis une fois à l'entrée)
   const CLASS_FR = { gladiator: "Gladiateur", templar: "Templier", ranger: "Rôdeur", assassin: "Assassin", sorcerer: "Sorcier",
     cleric: "Clerc", elementalist: "Spiritualiste", chanter: "Aède", fighter: "Pugiliste" };
   const short = (n) => { n = Number(n) || 0; return n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(".", ",")}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1).replace(".", ",")}k` : fmt(n); };
@@ -224,6 +225,22 @@
     if (!v) app?.fetchDps?.();
   }
 
+  function enterDungeon() {
+    const app = window._dpsApp || window.dpsApp;
+    if (on) {
+      on = false;
+      autoOn = false;
+      try { localStorage.setItem(KEY, "0"); } catch {}
+      apply();
+    }
+    if (app && app.targetSelection !== "bossTargets") {
+      app.setTargetSelection?.("bossTargets", { syncBackend: true, reason: "dungeon entered" });
+      app.renderTargetMenu?.();
+    }
+    app?.updateTargetModeButton?.();
+    if (app && !app.isCollapse) app.fetchDps?.();
+  }
+
   async function autoTick() {
     const invoke = window.__TAURI__?.core?.invoke;
     if (!invoke) return;
@@ -233,6 +250,13 @@
     const last = Number(s?.lastPvp) || 0;
     // En donjon, jamais de PvP : retour aux dégâts dès l'entrée.
     const dungeon = !!s?.dungeon;
+    // Entrée dans un donjon : vue des dégâts et mode BOSS, une seule fois
+    // (un autre mode choisi à la main dans le donjon est gardé).
+    const map = dungeon ? Number(s?.mapId) || 0 : null;
+    if (map !== dungeonMap) {
+      dungeonMap = map;
+      if (map) enterDungeon();
+    }
     const fresh = !dungeon && (!!s?.abyss || (last > 0 && now - last < PVP_FRESH_MS));
     const quiet = dungeon || (!s?.abyss && (!last || now - last > PVP_QUIET_MS));
     if (quiet) held = false;
