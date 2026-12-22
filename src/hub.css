@@ -182,6 +182,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ledger > header h3 { margin: 0; font-family: var(--serif); font-size: 19px; font-weight: 600; color: var(--gold2); }
 .ledger > header small { color: var(--sub); font-size: 12px; }
 .ledger > header .grow { flex: 1; }
+.ledger > header select { background: var(--panel2); color: var(--tx); border: 1px solid var(--line2); border-radius: 7px; padding: 3px 8px; font: inherit; font-size: 12px; margin-left: 6px; }
 .lrow { display: grid; grid-template-columns: 28px minmax(0,1fr) 140px 110px; gap: 12px; align-items: center; padding: 9px 16px; border-top: 1px solid var(--line); }
 .lrow .ic { font-size: 16px; text-align: center; color: var(--gold); }
 .lrow .nm b { display: block; font-weight: 500; } .lrow .nm small { color: var(--sub); font-size: 12px; }
