@@ -36,7 +36,7 @@
       const ko = KO_BY_ID[p.jobId] || p.job;
       const fr = FR_BY_ID[p.jobId] || KO_FR[p.job] || cls(p.job);
       return `<div class="dcRow${p.me ? " me" : ""}" style="${cols};--c:${CLASS_COLOR[fr] || "#e3bd62"}">
-        <span class="dcName"><img src="./assets/${encodeURIComponent(ko)}.png" alt="" onerror="this.remove()"><b>${esc(p.name || "?")}</b>${p.deaths ? `<i>☠${p.deaths}</i>` : ""}</span>
+        <span class="dcName"><img src="./assets/${encodeURIComponent(ko)}.png" alt=""><b>${esc(p.name || "?")}</b>${p.deaths ? `<i>☠${p.deaths}</i>` : ""}</span>
         <span class="dcDps">${short(p.dps)}</span>${bosses.map((b) => badge(pick(p.bosses[b.mob]))).join("")}${final ? badge(pick(p.bosses[final.mob]), true) : "<span></span>"}</div>`;
     }).join("");
     return `<div class="dcRunHead"><span class="dcBig ${tier(myFinal)}" title="Ton percentile sur le boss final">${myFinal ?? "—"}</span>
@@ -137,6 +137,8 @@
     if (h !== lastHtml || b.hidden === show) {
       lastHtml = h;
       b.innerHTML = h;
+      // Une icône de classe introuvable disparaît (pas de gestionnaire en ligne : CSP).
+      b.querySelectorAll(".dcName img").forEach((img) => img.addEventListener("error", () => img.remove(), { once: true }));
       b.hidden = !show;
       document.body.classList.toggle("a2dDayOn", show);
       requestAnimationFrame(() => { window.javaBridge?.updateOverlaySize?.(); window._dpsApp?._sendLockBtnRect?.(); });

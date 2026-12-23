@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "2.1.85",
+      "date": "2026-12-23",
+      "notes": {
+        "fr": [
+          "Bouton ✦ BILAN sur la fiche du jour : le bilan de ta dernière run s'ouvre dans le meter (percentile du boss final, temps, DPS du groupe, morts, une ligne par joueur avec icône de classe et percentile par boss). ✕ pour revenir à ta journée.",
+          "Le bandeau doré de fin de donjon est retiré."
+        ],
+        "en": [
+          "✦ BILAN button on the day card: your last run's report opens inside the meter (final boss percentile, time, group DPS, deaths, one row per player with class icon and per-boss percentile). ✕ to go back to your day.",
+          "The gold end-of-dungeon banner is removed."
+        ]
+      }
+    },
+    {
       "version": "2.1.84",
       "date": "2026-12-23",
       "notes": {
@@ -75,26 +89,6 @@
         "en": [
           "Automatic PvP view: no longer turns on in dungeons. Party heals and buffs no longer count as trading hits with a player, and the view goes back to damage on entering a dungeon.",
           "Crit rate is now optional: a new \"Crit rate\" line in the meter's display menu hides or shows each row's \"% crit\"."
-        ]
-      }
-    },
-    {
-      "version": "2.1.79",
-      "date": "2026-12-22",
-      "notes": {
-        "fr": [
-          "Mise à jour du jeu du 20/12 (client 2.0.16.0) : le Kinah du jour et les Points d'Abysse sont relus, ainsi que la fiche de connexion (correctifs d'A2Tools 2.1.30).",
-          "Campement, chaque jour : Farm du jour (monstres tués, Kinah ramassés, objets, tant que le meter tourne) et Points d'Abysse gagnés aujourd'hui.",
-          "Campement, chaque semaine : Transcendance, les kills du dernier boss depuis mercredi, par donjon.",
-          "Rappel avant la nouvelle semaine, au choix (3, 6, 12 ou 24 h avant, désactivé par défaut) : une alerte du meter s'il te reste des Points d'Abysse ou des cases à cocher.",
-          "Plugins : les charges de tes compétences (charges restantes, temps avant la suivante) lues correctement."
-        ],
-        "en": [
-          "Game update of 20 Dec (client 2.0.16.0): Kinah today and Abyss Points are read again, and so is the login record (A2Tools 2.1.30 fixes).",
-          "Camp, daily: today's farm (monsters killed, Kinah looted, items, while the meter runs) and Abyss Points gained today.",
-          "Camp, weekly: Transcendence, last-boss kills since Wednesday, by dungeon.",
-          "Optional reminder before the weekly reset (3, 6, 12 or 24 h before, off by default): a meter alert if Abyss Points or checkboxes are left.",
-          "Plugins: your skills' charges (charges left, time to the next) read correctly."
         ]
       }
     }
