@@ -559,6 +559,20 @@ pub async fn a2d_fight_names(state: tauri::State<'_, AppState>, id: String) -> R
     Ok(names)
 }
 
+/// Aion2DpsMeter : les vrais pseudos d'un combat, sans attendre (bilan de
+/// run) : ceux retrouvés à la fin du combat, le groupe et les noms vus en
+/// jeu, puis la liste de la légion déjà en mémoire.
+pub fn names_now(state: &AppState, record: &FightRecord) -> HashMap<i32, String> {
+    let mut names = entry(&state.app_data_dir, &record.id).names;
+    for (k, v) in resolve_names(record, &state.data_storage.get_party_members(), &state.data_storage.get_nicknames()) {
+        names.entry(k).or_insert(v);
+    }
+    if let Some((_, list)) = MEMBERS.lock().ok().and_then(|c| c.clone()) {
+        resolve_with_members(record, &mut names, &list);
+    }
+    names
+}
+
 /// « Meter en ligne » pour la page Légion : le nom du personnage, toutes les
 /// 2 minutes tant que le jeu tourne et que le partage avec la légion est actif.
 static LAST_PING: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
