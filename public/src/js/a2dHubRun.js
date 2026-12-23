@@ -10,7 +10,9 @@
   const st = { runs: null, loading: false, sel: null, extra: null, names: {}, fights: [], farm: null, char: null };
   const CLASS_FR = { GLADIATOR: "Gladiateur", TEMPLAR: "Templier", ASSASSIN: "Assassin", RANGER: "Rôdeur", SORCERER: "Sorcier", SPIRITMASTER: "Spiritualiste", CLERIC: "Clerc", CHANTER: "Aède", BRAWLER: "Pugiliste", FIGHTER: "Pugiliste" };
   const CLASS_COLOR = { Gladiateur: "#e0614f", Templier: "#7fa6e8", Assassin: "#b99be6", "Rôdeur": "#46c29b", Sorcier: "#e3bd62", Spiritualiste: "#d98be0", Clerc: "#f3e6c0", "Aède": "#7fd0e8", Pugiliste: "#f0a13c" };
-  const cls = (j) => { const k = String(j ?? "").trim(); return CLASS_FR[k.toUpperCase()] || k; };
+  const KO = { "검성": "Gladiateur", "수호성": "Templier", "살성": "Assassin", "궁성": "Rôdeur", "마도성": "Sorcier", "정령성": "Spiritualiste", "치유성": "Clerc", "호법성": "Aède", "권성": "Pugiliste" };
+  const BY_ID = { 11: "Gladiateur", 12: "Templier", 13: "Assassin", 14: "Rôdeur", 15: "Sorcier", 16: "Spiritualiste", 17: "Clerc", 18: "Aède", 19: "Pugiliste" };
+  const cls = (j, id) => { if (BY_ID[id]) return BY_ID[id]; const k = String(j ?? "").trim(); return CLASS_FR[k.toUpperCase()] || KO[k] || k; };
   const short = (n) => { n = Number(n) || 0; return n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(Math.round(n)); };
   const clock = (ms) => { const s = Math.max(0, Math.round((Number(ms) || 0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   const day = (ms) => new Date(ms).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
@@ -85,7 +87,7 @@
     const cols = r.bosses.map((b) => `<span class="runBh" title="${esc(b.name)}${b.tries > 1 ? ` · ${b.tries} essais` : ""}${b.killed ? "" : " · pas tué"}" data-open-fight="${esc(b.fightId)}">${esc((b.name || "?").split(/[\s,]+/)[0])}${b.tries > 1 ? `<small>×${b.tries}</small>` : ""}</span>`).join("");
     const grid = `grid-template-columns:minmax(0,1.6fr) 80px repeat(${r.bosses.length},46px) 70px`;
     const rows = r.players.map((p) => {
-      const c = cls(p.job);
+      const c = cls(p.job, p.jobId);
       return `<div class="runR${p.me ? " me" : ""}" style="${grid};--c:${CLASS_COLOR[c] || "var(--gold)"}">
         <span class="nm"><b>${esc(p.name || "?")}</b><small>${esc(c)}${p.deaths ? ` · <span class="dead">☠ ${p.deaths}</span>` : ""}</small></span>
         <span class="dps">${short(p.dps)}</span>
@@ -96,7 +98,7 @@
         <div class="runBig ${tier(myFinal)}" title="Ton percentile sur le boss final">${myFinal ?? "—"}</div>
         <div class="runTitle"><h3>${esc(dungeonName(r.dungeonId))}${diff(r.dungeonId) ? ` <small>${diff(r.dungeonId)}</small>` : ""}</h3>
           <div class="note">${esc(final?.name || "")} · ${day(r.start)} à ${hhmm(r.start)}${r.complete ? "" : " · run pas finie"}</div></div></div>
-      <div class="stats"><div class="stat"><span class="lbl">Temps de la run</span><b class="good">${clock(r.durationMs)}</b><small class="note">du premier boss au boss final</small></div>
+      <div class="stats"><div class="stat"><span class="lbl">Temps de la run</span><b class="good">${clock(r.durationMs)}</b><small class="note">${r.gameTime ? "de l'entrée à la fin, d'après le jeu" : "du premier boss au dernier"}</small></div>
         <div class="stat"><span class="lbl">DPS du groupe</span><b>${short(r.groupDps)}</b></div>
         <div class="stat"><span class="lbl">Morts</span><b class="${r.deaths ? "bad" : ""}">${r.deaths}</b><small class="note">pendant les boss</small></div>
         <div class="stat"><span class="lbl">Boss</span><b>${r.bosses.filter((b) => b.killed).length} / ${r.bosses.length}</b></div></div>

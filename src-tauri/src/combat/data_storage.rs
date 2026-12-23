@@ -850,6 +850,9 @@ struct Inner {
     current_map_id: Option<i32>,
     /// The game's last word on the dungeon run (`00 61`).
     dungeon_run: Option<DungeonRun>,
+    /// Aion2DpsMeter : l'entrée dans la run en cours (contenu, heure du jeu),
+    /// pour le temps de la run du bilan.
+    dungeon_entered: Option<(u32, i64)>,
     /// Your character's id, from the login record (`53 20`).
     local_dbid: Option<u64>,
     /// Power-scalar values observed per actor in its damage records. A summon
@@ -1134,6 +1137,7 @@ impl DataStorage {
                 roster_dungeon_id: 0,
                 current_map_id: None,
                 dungeon_run: None,
+                dungeon_entered: None,
                 local_dbid: None,
                 actor_power_scalars: HashMap::new(),
                 hostile_target_ids: HashSet::new(),
@@ -4482,6 +4486,12 @@ impl DataStorage {
                 run.deadline
             );
         }
+        // Aion2DpsMeter : le début de la run, « entré » (1), sinon le premier
+        // « en cours » (2) vu pour ce contenu.
+        let fresh = inner.dungeon_entered.is_none_or(|(c, _)| c != run.content);
+        if run.state == 1 || (run.state == 2 && fresh) {
+            inner.dungeon_entered = Some((run.content, run.time));
+        }
         inner.dungeon_run = Some(run);
         let id = run.content as i32;
         if inner.current_map_id.is_none() && (600_000..700_000).contains(&id) && inner.current_dungeon_id != id {
@@ -4493,6 +4503,11 @@ impl DataStorage {
     /// The last dungeon run state the game sent, if any.
     pub fn dungeon_run(&self) -> Option<DungeonRun> {
         self.inner.read().dungeon_run
+    }
+
+    /// Aion2DpsMeter : l'entrée dans la run en cours (contenu, heure du jeu).
+    pub fn dungeon_entered(&self) -> Option<(u32, i64)> {
+        self.inner.read().dungeon_entered
     }
 
     /// A zone load named the map it loads (`21 36`). The map, once known, is

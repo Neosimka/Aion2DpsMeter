@@ -16,6 +16,8 @@ use serde_json::{json, Value};
 use crate::entity::fight_record::{FightRecord, FightSummary};
 
 const FILE: &str = "a2d_runs.json";
+/// Les fiches d'une version plus ancienne sont refaites à la lecture.
+const VERSION: u32 = 2;
 const KEEP: usize = 40;
 /// Plus que ça entre la fin d'un combat de boss et le début du suivant :
 /// une autre run.
@@ -52,6 +54,10 @@ pub fn run_fights(all: &[FightSummary], id: &str) -> Vec<FightSummary> {
     let Some(at) = list.iter().position(|s| s.id == id) else { return Vec::new() };
     let dungeon = list[at].dungeon_id;
     let is_end = |s: &FightSummary| s.final_boss && s.outcome == "kill";
+    let kill = |s: &FightSummary| s.outcome == "kill";
+    // Les boss tués dans la run : un boss déjà tué qui revient, c'est une
+    // autre run (utile pour un donjon dont on ne connaît pas le boss final).
+    let mut killed: Vec<i32> = if kill(list[at]) { vec![list[at].mob_code] } else { Vec::new() };
     // En arrière : même donjon, sans trou de plus de 30 min, et pas au-delà
     // du boss final d'une run précédente.
     let mut first = at;
@@ -60,14 +66,23 @@ pub fn run_fights(all: &[FightSummary], id: &str) -> Vec<FightSummary> {
         if prev.dungeon_id != dungeon || cur.start_time_ms - end_of(prev) > GAP_MS || is_end(prev) {
             break;
         }
+        if kill(prev) {
+            if killed.contains(&prev.mob_code) {
+                break;
+            }
+            killed.push(prev.mob_code);
+        }
         first -= 1;
     }
     // En avant, jusqu'au boss final tué.
     let mut last = at;
     while !is_end(list[last]) && last + 1 < list.len() {
         let (cur, next) = (list[last], list[last + 1]);
-        if next.dungeon_id != dungeon || next.start_time_ms - end_of(cur) > GAP_MS {
+        if next.dungeon_id != dungeon || next.start_time_ms - end_of(cur) > GAP_MS || (kill(next) && killed.contains(&next.mob_code)) {
             break;
+        }
+        if kill(next) {
+            killed.push(next.mob_code);
         }
         last += 1;
     }
@@ -78,6 +93,7 @@ pub fn run_fights(all: &[FightSummary], id: &str) -> Vec<FightSummary> {
 struct Player {
     name: String,
     job: String,
+    job_id: i32,
     me: bool,
     deaths: u32,
     dmg: i64,
@@ -87,7 +103,7 @@ struct Player {
 
 /// Le bilan, des combats complets de la run. `names` : dbid → nom (le
 /// groupe du moment), `me` : ton nom.
-pub fn build(records: &[FightRecord], names: &HashMap<u64, String>, me_name: &str) -> Option<Value> {
+pub fn build(records: &[FightRecord], names: &HashMap<String, HashMap<i32, String>>, me_name: &str) -> Option<Value> {
     let last = records.last()?;
     // Les boss dans l'ordre de leur premier essai ; pour chacun, le combat
     // retenu : le dernier tué, sinon le dernier essai.
@@ -109,14 +125,28 @@ pub fn build(records: &[FightRecord], names: &HashMap<u64, String>, me_name: &st
         }
     }
     let mut players: HashMap<String, Player> = HashMap::new();
-    let key_of = |a: &crate::entity::details_context::DetailsActorSummary| {
-        if a.dbid != 0 { format!("d{}", a.dbid) } else { format!("n{}", a.nickname) }
+    // Le nom d'un joueur dans un combat : le vrai si on l'a retrouvé.
+    let name_in = |r: &FightRecord, a: &crate::entity::details_context::DetailsActorSummary| -> String {
+        if r.local_actor_id == Some(a.actor_id) && !me_name.is_empty() {
+            return me_name.to_string();
+        }
+        names.get(&r.id).and_then(|m| m.get(&a.actor_id)).cloned().unwrap_or_else(|| a.nickname.clone())
+    };
+    // Un joueur, d'un combat à l'autre : toi, puis son dbid, puis son nom.
+    let key_of = |r: &FightRecord, a: &crate::entity::details_context::DetailsActorSummary| {
+        if r.local_actor_id == Some(a.actor_id) {
+            "me".to_string()
+        } else if a.dbid != 0 {
+            format!("d{}", a.dbid)
+        } else {
+            format!("n{}", name_in(r, a))
+        }
     };
     // Les morts, sur tous les combats de boss (essais compris).
     for r in records {
         for d in r.details.deaths.iter().flatten() {
             if let Some(a) = r.actors.iter().find(|a| a.actor_id == d.actor_id) {
-                players.entry(key_of(a)).or_default().deaths += 1;
+                players.entry(key_of(r, a)).or_default().deaths += 1;
             }
         }
     }
@@ -133,16 +163,16 @@ pub fn build(records: &[FightRecord], names: &HashMap<u64, String>, me_name: &st
             if d <= 0 {
                 continue;
             }
-            let p = players.entry(key_of(a)).or_default();
+            let p = players.entry(key_of(r, a)).or_default();
             let mine = r.local_actor_id == Some(a.actor_id);
-            if p.name.is_empty() || p.name.contains('*') {
-                p.name = if mine && !me_name.is_empty() {
-                    me_name.to_string()
-                } else {
-                    names.get(&a.dbid).cloned().unwrap_or_else(|| a.nickname.clone())
-                };
+            let n = name_in(r, a);
+            if p.name.is_empty() || (p.name.contains('*') && !n.contains('*')) {
+                p.name = n;
             }
             p.me |= mine;
+            if p.job_id == 0 {
+                p.job_id = a.job_id;
+            }
             if p.job.is_empty() {
                 p.job = a.job.clone();
             }
@@ -170,7 +200,7 @@ pub fn build(records: &[FightRecord], names: &HashMap<u64, String>, me_name: &st
         .map(|p| {
             let per: serde_json::Map<String, Value> = p.bosses.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
             json!({
-                "name": p.name, "job": p.job, "me": p.me, "deaths": p.deaths,
+                "name": p.name, "job": p.job, "jobId": p.job_id, "me": p.me, "deaths": p.deaths,
                 "dps": p.dmg as f64 * 1000.0 / p.ms.max(1) as f64, "bosses": per,
             })
         })
@@ -181,6 +211,7 @@ pub fn build(records: &[FightRecord], names: &HashMap<u64, String>, me_name: &st
     let end = last.start_time_ms + last.duration_ms.max(0);
     let summary = crate::history::summary::of(last);
     Some(json!({
+        "v": VERSION,
         "id": last.id,
         "dungeonId": last.dungeon_id,
         "start": start,
@@ -194,8 +225,17 @@ pub fn build(records: &[FightRecord], names: &HashMap<u64, String>, me_name: &st
     }))
 }
 
-fn names_now(state: &crate::app::AppState) -> HashMap<u64, String> {
-    state.data_storage.get_party_members().into_iter().filter(|(_, m)| m.dbid != 0).map(|(n, m)| (m.dbid, n)).collect()
+/// Les vrais pseudos de chaque combat (masqués dans l'historique).
+fn names_of(state: &crate::app::AppState, records: &[FightRecord]) -> HashMap<String, HashMap<i32, String>> {
+    #[cfg(feature = "online")]
+    {
+        records.iter().map(|r| (r.id.clone(), crate::chevrerie::names_now(state, r))).collect()
+    }
+    #[cfg(not(feature = "online"))]
+    {
+        let _ = (state, records);
+        HashMap::new()
+    }
 }
 
 fn make(state: &crate::app::AppState, id: &str) -> Option<Value> {
@@ -203,11 +243,29 @@ fn make(state: &crate::app::AppState, id: &str) -> Option<Value> {
 }
 
 fn make_run(state: &crate::app::AppState, id: &str, cleared: bool) -> Option<Value> {
+    make_run_since(state, id, cleared, None)
+}
+
+/// `entered` : l'entrée et la fin de la run d'après le jeu ; les combats
+/// d'avant l'entrée n'en sont pas, et le temps de la run est celui du jeu.
+fn make_run_since(state: &crate::app::AppState, id: &str, cleared: bool, entered: Option<(i64, i64)>) -> Option<Value> {
     let all = state.fight_history.list_fights();
-    let fights = run_fights(&all, id);
+    let mut fights = run_fights(&all, id);
+    if let Some((from, _)) = entered {
+        fights.retain(|s| s.start_time_ms >= from - 5_000);
+    }
     let me_name = fights.iter().rev().map(|s| s.my_name.clone()).find(|n| !n.is_empty() && !n.contains('*')).unwrap_or_default();
     let records: Vec<FightRecord> = fights.iter().filter_map(|s| state.fight_history.load_fight(&s.id).ok()).collect();
-    let mut run = build(&records, &names_now(state), &me_name)?;
+    let mut run = build(&records, &names_of(state, &records), &me_name)?;
+    if let Some((from, to)) = entered {
+        // Le temps de la run d'après le jeu : de l'entrée à « terminé ».
+        if to > from && to - from < 4 * 3_600_000 {
+            run["durationMs"] = json!(to - from);
+            run["start"] = json!(from);
+            run["end"] = json!(to);
+            run["gameTime"] = json!(true);
+        }
+    }
     if cleared {
         // Le jeu a dit « donjon terminé » : la run est finie, et son dernier
         // boss est le boss final, même si nos données ne le connaissent pas.
@@ -226,7 +284,9 @@ fn keep(app: &tauri::AppHandle, state: &crate::app::AppState, run: Value) -> boo
         return false;
     }
     let ready = json!({ "id": run["id"], "dungeonId": run["dungeonId"], "durationMs": run["durationMs"], "deaths": run["deaths"] });
-    runs.retain(|x| x["id"] != run["id"]);
+    // Une seule fiche par run : le jeu peut annoncer « terminé » plusieurs
+    // fois ; la fiche la plus complète (même début, même donjon) remplace.
+    runs.retain(|x| x["id"] != run["id"] && !(x["start"] == run["start"] && x["dungeonId"] == run["dungeonId"]));
     runs.insert(0, run);
     runs.truncate(KEEP);
     write_all(&state.app_data_dir, &runs);
@@ -267,7 +327,12 @@ pub fn start(app: tauri::AppHandle) {
                 .map(|s| s.id.clone());
             match last {
                 Some(id) => {
-                    if let Some(r) = make_run(&state, &id, true) {
+                    let entered = state
+                        .data_storage
+                        .dungeon_entered()
+                        .filter(|(c, t)| *c == run.content && *t < run.time)
+                        .map(|(_, t)| (t, run.time));
+                    if let Some(r) = make_run_since(&state, &id, true, entered) {
                         if keep(&app, &state, r) {
                             tracing::info!("bilan de run : donjon {dungeon} terminé ({id})");
                         }
@@ -301,7 +366,42 @@ pub fn on_fights_saved(app: &tauri::AppHandle, state: &crate::app::AppState, rec
 #[tauri::command]
 pub async fn a2d_runs(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
     use tauri::Manager;
-    crate::blocking::HISTORY.run(move || read_all(&app.state::<crate::app::AppState>().app_data_dir)).await
+    crate::blocking::HISTORY
+        .run(move || {
+            let state = app.state::<crate::app::AppState>();
+            let mut runs = read_all(&state.app_data_dir);
+            // Les fiches faites avant la 2.1.84 (noms masqués, toi en double,
+            // deux runs collées) sont refaites une fois.
+            let mut changed = false;
+            for r in runs.iter_mut() {
+                if r["v"] == json!(VERSION) || r["redone"] == json!(VERSION) {
+                    continue;
+                }
+                let id = r["id"].as_str().unwrap_or_default().to_string();
+                let complete = r["complete"] == json!(true);
+                if let Some(mut fresh) = make_run(&state, &id, complete) {
+                    if complete {
+                        fresh["complete"] = json!(true);
+                    }
+                    *r = fresh;
+                }
+                r["redone"] = json!(VERSION);
+                changed = true;
+            }
+            if changed {
+                // Une fiche par run, la plus longue gardée.
+                let mut seen: Vec<(Value, Value)> = Vec::new();
+                runs.sort_by_key(|r| -r["durationMs"].as_i64().unwrap_or(0));
+                runs.retain(|r| {
+                    let k = (r["start"].clone(), r["dungeonId"].clone());
+                    if seen.contains(&k) { false } else { seen.push(k); true }
+                });
+                runs.sort_by_key(|r| -r["end"].as_i64().unwrap_or(0));
+                write_all(&state.app_data_dir, &runs);
+            }
+            runs
+        })
+        .await
 }
 
 /// Le bilan de la run d'un combat de l'historique (fait à la demande).
@@ -322,6 +422,8 @@ mod tests {
         }))
         .unwrap();
         v.dungeon_id = dungeon;
+        // Un boss par nom (« b2-wipe » est le même boss que « b2 »).
+        v.mob_code = id.trim_end_matches("-wipe").bytes().map(i32::from).sum();
         v.final_boss = final_boss;
         v.outcome = outcome.to_string();
         v
@@ -374,7 +476,8 @@ mod tests {
             rec("b-wipe", 200, 60 * s, 5 * s, false, &[(1, 100_000)], &[2]),
             rec("b", 200, 120 * s, 20 * s, true, &[(1, 3_000_000), (2, 1_000_000)], &[2]),
         ];
-        let names = HashMap::from([(22u64, "Sailor".to_string())]);
+        let names: HashMap<String, HashMap<i32, String>> =
+            ["a", "b-wipe", "b"].iter().map(|id| (id.to_string(), HashMap::from([(2, "Sailor".to_string())]))).collect();
         let run = build(&records, &names, "NeoSimka").unwrap();
         assert_eq!(run["durationMs"], 140 * s);
         assert_eq!(run["bosses"].as_array().unwrap().len(), 2);
@@ -389,6 +492,36 @@ mod tests {
         assert_eq!(other["name"], "Sailor");
         assert_eq!(other["deaths"], 2);
         assert_eq!(run["deaths"], 2);
+    }
+
+    #[test]
+    fn you_stay_one_row_even_when_your_dbid_is_missing_in_a_fight() {
+        let s = 1000;
+        let mut b = rec("b", 200, 60 * s, 10 * s, true, &[(1, 1_000_000)], &[]);
+        b.actors[0].dbid = 0;
+        let records = vec![rec("a", 100, 0, 10 * s, true, &[(1, 1_000_000)], &[]), b];
+        let run = build(&records, &HashMap::new(), "NeoSimka").unwrap();
+        let mine: Vec<_> = run["players"].as_array().unwrap().iter().filter(|p| p["name"] == "NeoSimka").collect();
+        assert_eq!(mine.len(), 1);
+        assert_eq!(mine[0]["jobId"], 11);
+    }
+
+    #[test]
+    fn a_boss_killed_again_starts_a_new_run_when_the_final_boss_is_unknown() {
+        let min = 60_000;
+        let mut v = vec![
+            s("r1-a", 610_120, 0, min, false, "kill"),
+            s("r1-b", 610_120, 10 * min, min, false, "kill"),
+            s("r2-a", 610_120, 15 * min, min, false, "kill"),
+            s("r2-b", 610_120, 25 * min, min, false, "kill"),
+        ];
+        v[0].mob_code = 1;
+        v[1].mob_code = 2;
+        v[2].mob_code = 1;
+        v[3].mob_code = 2;
+        let ids = |v: Vec<FightSummary>| v.into_iter().map(|s| s.id).collect::<Vec<_>>();
+        assert_eq!(ids(run_fights(&v, "r2-b")), ["r2-a", "r2-b"]);
+        assert_eq!(ids(run_fights(&v, "r1-a")), ["r1-a", "r1-b"]);
     }
 
     #[test]
