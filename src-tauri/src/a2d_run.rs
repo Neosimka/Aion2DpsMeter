@@ -16,6 +16,8 @@ use serde_json::{json, Value};
 use crate::entity::fight_record::{FightRecord, FightSummary};
 
 const FILE: &str = "a2d_runs.json";
+/// Les fiches d'une version plus ancienne sont refaites à la lecture.
+const VERSION: u32 = 2;
 const KEEP: usize = 40;
 /// Plus que ça entre la fin d'un combat de boss et le début du suivant :
 /// une autre run.
@@ -52,6 +54,10 @@ pub fn run_fights(all: &[FightSummary], id: &str) -> Vec<FightSummary> {
     let Some(at) = list.iter().position(|s| s.id == id) else { return Vec::new() };
     let dungeon = list[at].dungeon_id;
     let is_end = |s: &FightSummary| s.final_boss && s.outcome == "kill";
+    let kill = |s: &FightSummary| s.outcome == "kill";
+    // Les boss tués dans la run : un boss déjà tué qui revient, c'est une
+    // autre run (utile pour un donjon dont on ne connaît pas le boss final).
+    let mut killed: Vec<i32> = if kill(list[at]) { vec![list[at].mob_code] } else { Vec::new() };
     // En arrière : même donjon, sans trou de plus de 30 min, et pas au-delà
     // du boss final d'une run précédente.
     let mut first = at;
@@ -60,14 +66,23 @@ pub fn run_fights(all: &[FightSummary], id: &str) -> Vec<FightSummary> {
         if prev.dungeon_id != dungeon || cur.start_time_ms - end_of(prev) > GAP_MS || is_end(prev) {
             break;
         }
+        if kill(prev) {
+            if killed.contains(&prev.mob_code) {
+                break;
+            }
+            killed.push(prev.mob_code);
+        }
         first -= 1;
     }
     // En avant, jusqu'au boss final tué.
     let mut last = at;
     while !is_end(list[last]) && last + 1 < list.len() {
         let (cur, next) = (list[last], list[last + 1]);
-        if next.dungeon_id != dungeon || next.start_time_ms - end_of(cur) > GAP_MS {
+        if next.dungeon_id != dungeon || next.start_time_ms - end_of(cur) > GAP_MS || (kill(next) && killed.contains(&next.mob_code)) {
             break;
+        }
+        if kill(next) {
+            killed.push(next.mob_code);
         }
         last += 1;
     }
@@ -196,6 +211,7 @@ pub fn build(records: &[FightRecord], names: &HashMap<String, HashMap<i32, Strin
     let end = last.start_time_ms + last.duration_ms.max(0);
     let summary = crate::history::summary::of(last);
     Some(json!({
+        "v": VERSION,
         "id": last.id,
         "dungeonId": last.dungeon_id,
         "start": start,
@@ -227,11 +243,29 @@ fn make(state: &crate::app::AppState, id: &str) -> Option<Value> {
 }
 
 fn make_run(state: &crate::app::AppState, id: &str, cleared: bool) -> Option<Value> {
+    make_run_since(state, id, cleared, None)
+}
+
+/// `entered` : l'entrée et la fin de la run d'après le jeu ; les combats
+/// d'avant l'entrée n'en sont pas, et le temps de la run est celui du jeu.
+fn make_run_since(state: &crate::app::AppState, id: &str, cleared: bool, entered: Option<(i64, i64)>) -> Option<Value> {
     let all = state.fight_history.list_fights();
-    let fights = run_fights(&all, id);
+    let mut fights = run_fights(&all, id);
+    if let Some((from, _)) = entered {
+        fights.retain(|s| s.start_time_ms >= from - 5_000);
+    }
     let me_name = fights.iter().rev().map(|s| s.my_name.clone()).find(|n| !n.is_empty() && !n.contains('*')).unwrap_or_default();
     let records: Vec<FightRecord> = fights.iter().filter_map(|s| state.fight_history.load_fight(&s.id).ok()).collect();
     let mut run = build(&records, &names_of(state, &records), &me_name)?;
+    if let Some((from, to)) = entered {
+        // Le temps de la run d'après le jeu : de l'entrée à « terminé ».
+        if to > from && to - from < 4 * 3_600_000 {
+            run["durationMs"] = json!(to - from);
+            run["start"] = json!(from);
+            run["end"] = json!(to);
+            run["gameTime"] = json!(true);
+        }
+    }
     if cleared {
         // Le jeu a dit « donjon terminé » : la run est finie, et son dernier
         // boss est le boss final, même si nos données ne le connaissent pas.
@@ -293,7 +327,12 @@ pub fn start(app: tauri::AppHandle) {
                 .map(|s| s.id.clone());
             match last {
                 Some(id) => {
-                    if let Some(r) = make_run(&state, &id, true) {
+                    let entered = state
+                        .data_storage
+                        .dungeon_entered()
+                        .filter(|(c, t)| *c == run.content && *t < run.time)
+                        .map(|(_, t)| (t, run.time));
+                    if let Some(r) = make_run_since(&state, &id, true, entered) {
                         if keep(&app, &state, r) {
                             tracing::info!("bilan de run : donjon {dungeon} terminé ({id})");
                         }
@@ -331,12 +370,11 @@ pub async fn a2d_runs(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
         .run(move || {
             let state = app.state::<crate::app::AppState>();
             let mut runs = read_all(&state.app_data_dir);
-            // Les fiches aux noms masqués (« H**** ») ou faites avant la
-            // 2.1.84 sont refaites une fois, avec les noms retrouvés.
+            // Les fiches faites avant la 2.1.84 (noms masqués, toi en double,
+            // deux runs collées) sont refaites une fois.
             let mut changed = false;
             for r in runs.iter_mut() {
-                let masked = r["players"].as_array().is_some_and(|p| p.iter().any(|x| x["name"].as_str().is_some_and(|n| n.contains('*')) || x.get("jobId").is_none()));
-                if !masked || r["redone"] == json!(true) {
+                if r["v"] == json!(VERSION) || r["redone"] == json!(VERSION) {
                     continue;
                 }
                 let id = r["id"].as_str().unwrap_or_default().to_string();
@@ -347,7 +385,7 @@ pub async fn a2d_runs(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
                     }
                     *r = fresh;
                 }
-                r["redone"] = json!(true);
+                r["redone"] = json!(VERSION);
                 changed = true;
             }
             if changed {
@@ -384,6 +422,8 @@ mod tests {
         }))
         .unwrap();
         v.dungeon_id = dungeon;
+        // Un boss par nom (« b2-wipe » est le même boss que « b2 »).
+        v.mob_code = id.trim_end_matches("-wipe").bytes().map(i32::from).sum();
         v.final_boss = final_boss;
         v.outcome = outcome.to_string();
         v
@@ -464,6 +504,24 @@ mod tests {
         let mine: Vec<_> = run["players"].as_array().unwrap().iter().filter(|p| p["name"] == "NeoSimka").collect();
         assert_eq!(mine.len(), 1);
         assert_eq!(mine[0]["jobId"], 11);
+    }
+
+    #[test]
+    fn a_boss_killed_again_starts_a_new_run_when_the_final_boss_is_unknown() {
+        let min = 60_000;
+        let mut v = vec![
+            s("r1-a", 610_120, 0, min, false, "kill"),
+            s("r1-b", 610_120, 10 * min, min, false, "kill"),
+            s("r2-a", 610_120, 15 * min, min, false, "kill"),
+            s("r2-b", 610_120, 25 * min, min, false, "kill"),
+        ];
+        v[0].mob_code = 1;
+        v[1].mob_code = 2;
+        v[2].mob_code = 1;
+        v[3].mob_code = 2;
+        let ids = |v: Vec<FightSummary>| v.into_iter().map(|s| s.id).collect::<Vec<_>>();
+        assert_eq!(ids(run_fights(&v, "r2-b")), ["r2-a", "r2-b"]);
+        assert_eq!(ids(run_fights(&v, "r1-a")), ["r1-a", "r1-b"]);
     }
 
     #[test]

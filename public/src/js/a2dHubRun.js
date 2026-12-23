@@ -98,7 +98,7 @@
         <div class="runBig ${tier(myFinal)}" title="Ton percentile sur le boss final">${myFinal ?? "—"}</div>
         <div class="runTitle"><h3>${esc(dungeonName(r.dungeonId))}${diff(r.dungeonId) ? ` <small>${diff(r.dungeonId)}</small>` : ""}</h3>
           <div class="note">${esc(final?.name || "")} · ${day(r.start)} à ${hhmm(r.start)}${r.complete ? "" : " · run pas finie"}</div></div></div>
-      <div class="stats"><div class="stat"><span class="lbl">Temps de la run</span><b class="good">${clock(r.durationMs)}</b><small class="note">du premier boss au boss final</small></div>
+      <div class="stats"><div class="stat"><span class="lbl">Temps de la run</span><b class="good">${clock(r.durationMs)}</b><small class="note">${r.gameTime ? "de l'entrée à la fin, d'après le jeu" : "du premier boss au dernier"}</small></div>
         <div class="stat"><span class="lbl">DPS du groupe</span><b>${short(r.groupDps)}</b></div>
         <div class="stat"><span class="lbl">Morts</span><b class="${r.deaths ? "bad" : ""}">${r.deaths}</b><small class="note">pendant les boss</small></div>
         <div class="stat"><span class="lbl">Boss</span><b>${r.bosses.filter((b) => b.killed).length} / ${r.bosses.length}</b></div></div>
