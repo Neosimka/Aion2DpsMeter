@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "2.1.83",
+      "date": "2026-12-23",
+      "notes": {
+        "fr": [
+          "Bilan de run aussi pour un nouveau donjon (Nid de Dramata mourant) : il se fait quand le jeu annonce le donjon terminé, le dernier boss tué servant de boss final.",
+          "Entrée dans un nouveau donjon : le meter le reconnaît d'après le jeu et passe en mode BOSS.",
+          "Percentile : pas encore de tableau de classement pour les boss du nouveau donjon ; il viendra avec les données d'A2Tools."
+        ],
+        "en": [
+          "Run report also for a new dungeon (Dying Dramata's Nest): it is made when the game says the dungeon is cleared, the last boss killed counting as the final boss.",
+          "Entering a new dungeon: the meter recognises it from the game and switches to BOSS mode.",
+          "Percentile: no ranking pool yet for the new dungeon's bosses; it will come with A2Tools' data."
+        ]
+      }
+    },
+    {
       "version": "2.1.82",
       "date": "2026-12-22",
       "notes": {
@@ -80,14 +96,6 @@
           "Your own choice comes first: switch back to damage during PvP and it stays until the fight is over; turn PvP on yourself and it stays.",
           "AUTO button at the top of the PvP view to turn the automatic switch on or off."
         ]
-      }
-    },
-    {
-      "version": "2.1.77",
-      "date": "2026-12-21",
-      "notes": {
-        "fr": "**Vue PvP : le détail s'ouvre**\n- Un clic sur un des derniers combats ouvre bien son détail : la vue ne se redessine plus chaque seconde (ce qui perdait les clics), et le détail s'ouvre dès l'appui.",
-        "en": "**PvP view: details open**\n- Clicking a recent fight opens its details reliably (the view no longer redraws every second, and opens on press)."
       }
     }
   ]
