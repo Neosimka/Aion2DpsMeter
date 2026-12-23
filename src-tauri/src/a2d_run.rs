@@ -199,11 +199,87 @@ fn names_now(state: &crate::app::AppState) -> HashMap<u64, String> {
 }
 
 fn make(state: &crate::app::AppState, id: &str) -> Option<Value> {
+    make_run(state, id, false)
+}
+
+fn make_run(state: &crate::app::AppState, id: &str, cleared: bool) -> Option<Value> {
     let all = state.fight_history.list_fights();
     let fights = run_fights(&all, id);
     let me_name = fights.iter().rev().map(|s| s.my_name.clone()).find(|n| !n.is_empty() && !n.contains('*')).unwrap_or_default();
     let records: Vec<FightRecord> = fights.iter().filter_map(|s| state.fight_history.load_fight(&s.id).ok()).collect();
-    build(&records, &names_now(state), &me_name)
+    let mut run = build(&records, &names_now(state), &me_name)?;
+    if cleared {
+        // Le jeu a dit « donjon terminé » : la run est finie, et son dernier
+        // boss est le boss final, même si nos données ne le connaissent pas.
+        run["complete"] = json!(true);
+        if let Some(last) = run["bosses"].as_array_mut().and_then(|b| b.last_mut()) {
+            last["final"] = json!(true);
+        }
+    }
+    Some(run)
+}
+
+/// Garde le bilan et prévient les fenêtres. Faux s'il était déjà fait.
+fn keep(app: &tauri::AppHandle, state: &crate::app::AppState, run: Value) -> bool {
+    let mut runs = read_all(&state.app_data_dir);
+    if runs.iter().any(|x| x["id"] == run["id"] && x["complete"] == run["complete"]) {
+        return false;
+    }
+    let ready = json!({ "id": run["id"], "dungeonId": run["dungeonId"], "durationMs": run["durationMs"], "deaths": run["deaths"] });
+    runs.retain(|x| x["id"] != run["id"]);
+    runs.insert(0, run);
+    runs.truncate(KEEP);
+    write_all(&state.app_data_dir, &runs);
+    use tauri::Emitter;
+    let _ = app.emit("a2d-run-ready", ready);
+    true
+}
+
+/// Un nouveau donjon que nos données ne connaissent pas encore n'a pas de
+/// « boss final » : le bilan se fait alors quand le jeu dit que le donjon
+/// est terminé (`00 61`, état 3), une fois le dernier combat enregistré.
+pub fn start(app: tauri::AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        use tauri::Manager;
+        let mut done: Option<(u32, i64)> = None;
+        let mut since: Option<i64> = None;
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+            let Some(state) = app.try_state::<crate::app::AppState>() else { continue };
+            let Some(run) = state.data_storage.dungeon_run() else { continue };
+            let key = (run.content, run.time);
+            if run.state != 3 || done == Some(key) {
+                since = None;
+                continue;
+            }
+            let now = crate::clock::now_ms();
+            let first = *since.get_or_insert(now);
+            // Le dernier combat s'enregistre quelques secondes après le kill.
+            if now - first < 8_000 {
+                continue;
+            }
+            let dungeon = run.content as i32;
+            let all = state.fight_history.list_fights();
+            let last = all
+                .iter()
+                .filter(|s| !s.is_train && s.dungeon_id == dungeon && now - end_of(s) < GAP_MS)
+                .max_by_key(|s| s.start_time_ms)
+                .map(|s| s.id.clone());
+            match last {
+                Some(id) => {
+                    if let Some(r) = make_run(&state, &id, true) {
+                        if keep(&app, &state, r) {
+                            tracing::info!("bilan de run : donjon {dungeon} terminé ({id})");
+                        }
+                    }
+                    done = Some(key);
+                }
+                // Rien d'enregistré une minute après : pas de bilan.
+                None if now - first > 60_000 => done = Some(key),
+                None => {}
+            }
+        }
+    });
 }
 
 /// Après l'enregistrement des combats : un boss final tué fait le bilan.
@@ -214,15 +290,9 @@ pub fn on_fights_saved(app: &tauri::AppHandle, state: &crate::app::AppState, rec
             continue;
         }
         let Some(run) = make(state, &r.id) else { continue };
-        let mut runs = read_all(&state.app_data_dir);
-        let ready = json!({ "id": run["id"], "dungeonId": run["dungeonId"], "durationMs": run["durationMs"], "deaths": run["deaths"] });
-        runs.retain(|x| x["id"] != run["id"]);
-        runs.insert(0, run);
-        runs.truncate(KEEP);
-        write_all(&state.app_data_dir, &runs);
-        tracing::info!("bilan de run : donjon {} ({})", r.dungeon_id, r.id);
-        use tauri::Emitter;
-        let _ = app.emit("a2d-run-ready", ready);
+        if keep(app, state, run) {
+            tracing::info!("bilan de run : donjon {} ({})", r.dungeon_id, r.id);
+        }
     }
 }
 

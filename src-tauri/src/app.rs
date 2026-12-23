@@ -4803,6 +4803,7 @@ pub fn run() {
             crate::damage_numbers::sync(&app.handle().clone());
             // Aion2DpsMeter : les barres de recharges allumées la dernière fois.
             crate::a2d_cd::init(&app.handle().clone());
+            crate::a2d_run::start(app.handle().clone());
             // Update packages earlier runs left in the temp folder.
             #[cfg(feature = "online")]
             std::thread::spawn(clean_old_update_downloads);
