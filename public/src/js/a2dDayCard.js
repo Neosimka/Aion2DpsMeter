@@ -13,7 +13,40 @@
   const hm = (t) => { const s = Math.round((Number(t) || 0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   const byCp = () => { try { return localStorage.getItem("dpsMeter.parseMode") !== "overall"; } catch { return true; } };
   const tier = (p) => (p == null ? "none" : p >= 100 ? "t100" : p >= 99 ? "t99" : p >= 95 ? "t95" : p >= 75 ? "t75" : p >= 50 ? "t50" : p >= 25 ? "t25" : "t0");
-  const st = { char: null, fights: [], runs: [], farm: null, at: 0 };
+  const st = { char: null, fights: [], runs: [], farm: null, at: 0, view: "day" };
+  // Le bilan de la dernière run, dans le meter (bouton BILAN de la fiche).
+  const KO_BY_ID = { 11: "검성", 12: "수호성", 13: "살성", 14: "궁성", 15: "마도성", 16: "정령성", 17: "치유성", 18: "호법성", 19: "권성" };
+  const FR_BY_ID = { 11: "Gladiateur", 12: "Templier", 13: "Assassin", 14: "Rôdeur", 15: "Sorcier", 16: "Spiritualiste", 17: "Clerc", 18: "Aède", 19: "Pugiliste" };
+  const KO_FR = Object.fromEntries(Object.entries(KO_BY_ID).map(([id, ko]) => [ko, FR_BY_ID[id]]));
+  const pick = (b) => (b ? (byCp() ? b.parseCp ?? b.parse : b.parse ?? b.parseCp) : null);
+  const badge = (p, big) => `<span class="dcP ${tier(p)}${big ? " big" : ""}">${p == null ? "—" : p}</span>`;
+  let dungeonNames = null;
+  fetch("./i18n/dungeons/en.json").then((r) => r.json()).then((d) => { dungeonNames = d; lastHtml = ""; }).catch(() => {});
+
+  function runHtml(r) {
+    if (!r) return `<div class="dcRunHead"><b>Pas encore de bilan</b><button type="button" class="dcBtn dcBack">✕</button></div><p class="dcNote">Le bilan se fait à la fin d'un donjon.</p>`;
+    const final = r.bosses.find((b) => b.final) || r.bosses[r.bosses.length - 1];
+    const me = r.players.find((p) => p.me);
+    const myFinal = me && final ? pick(me.bosses[final.mob]) : null;
+    const dn = dungeonNames?.[r.dungeonId];
+    const diff = { normal: "Normal", hard: "Difficile", exploration: "Exploration" }[dn?.difficulty] || "";
+    const bosses = r.bosses.slice(-4);
+    const cols = `grid-template-columns:minmax(0,1fr) 46px repeat(${bosses.length},26px) 32px`;
+    const rows = r.players.map((p) => {
+      const ko = KO_BY_ID[p.jobId] || p.job;
+      const fr = FR_BY_ID[p.jobId] || KO_FR[p.job] || cls(p.job);
+      return `<div class="dcRow${p.me ? " me" : ""}" style="${cols};--c:${CLASS_COLOR[fr] || "#e3bd62"}">
+        <span class="dcName"><img src="./assets/${encodeURIComponent(ko)}.png" alt="" onerror="this.remove()"><b>${esc(p.name || "?")}</b>${p.deaths ? `<i>☠${p.deaths}</i>` : ""}</span>
+        <span class="dcDps">${short(p.dps)}</span>${bosses.map((b) => badge(pick(p.bosses[b.mob]))).join("")}${final ? badge(pick(p.bosses[final.mob]), true) : "<span></span>"}</div>`;
+    }).join("");
+    return `<div class="dcRunHead"><span class="dcBig ${tier(myFinal)}" title="Ton percentile sur le boss final">${myFinal ?? "—"}</span>
+        <span class="dcRunT"><b>${esc(dn?.name || `Donjon ${r.dungeonId}`)}${diff ? ` · ${diff}` : ""}</b><small>${esc(final?.name || "")}</small></span>
+        <button type="button" class="dcBtn dcBack" title="Revenir à ta journée">✕</button></div>
+      <div class="dcStats dcRunStats"><div><b class="dcGood">${hm(r.durationMs)}</b><small>TEMPS</small></div><div><b>${short(r.groupDps)}</b><small>DPS GROUPE</small></div><div><b class="${r.deaths ? "dcBad" : ""}">${r.deaths}</b><small>MORTS</small></div></div>
+      <div class="dcRow dcRowH" style="${cols}"><span>Groupe</span><span>DPS</span>${bosses.map((b) => `<span title="${esc(b.name)}">${esc((b.name || "?").slice(0, 3))}</span>`).join("")}<span>Final</span></div>
+      ${rows}
+      <button type="button" class="dcBtn dcOpen">Ouvrir dans les Bilans ↗</button>`;
+  }
   let box = null, lastHtml = "";
 
   function node() {
@@ -22,8 +55,20 @@
     if (!list) return null;
     box = document.createElement("div");
     box.className = "a2dDayCard";
+    box.setAttribute("data-no-drag", "");
     box.hidden = true;
     list.insertAdjacentElement("beforebegin", box);
+    box.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const b = e.target.closest(".dcBtn");
+      if (!b) return;
+      e.stopPropagation();
+      if (b.classList.contains("dcBilan")) st.view = "run";
+      else if (b.classList.contains("dcBack")) st.view = "day";
+      else if (b.classList.contains("dcOpen")) invoke("a2d_hub_open", { page: "bilans" }).catch(() => {});
+      lastHtml = "";
+      tick();
+    });
     return box;
   }
 
@@ -62,8 +107,10 @@
     const k = cls(c.class);
     const apd = W?.apToday?.(c, now);
     const kinah = st.farm?.kinah || 0;
+    if (st.view === "run") return runHtml(st.runs[0]);
     return `<div class="dcTop" style="--c:${CLASS_COLOR[k] || "#e3bd62"}">
         <div class="dcWho"><b>${esc(c.name || "Ton personnage")}</b><small>${[k, c.level ? `niv. ${c.level}` : ""].filter(Boolean).map(esc).join(" · ") || "lance AION 2"}</small></div>
+        <button type="button" class="dcBtn dcBilan" title="Le bilan de ta dernière run">✦ BILAN</button>
         <div class="dcCp">${c.combatPower ? `<b>${short(c.combatPower)}</b>` : ""}<small>${c.combatPower ? "puissance" : ""}</small></div></div>
       <div class="dcStats">
         <div><b>${kills.length}</b><small>BOSS</small></div>
@@ -83,6 +130,7 @@
     const empty = ![...document.querySelectorAll(".meter .list:not(.barPreviewList) .item")].some((el) => el.offsetParent !== null);
     const pause = !!app._captureSuspended;
     const show = pause || (!window.A2dPvp?.isOn?.() && (idle || empty));
+    if (!show) st.view = "day";
     st.pause = pause;
     if (show && Date.now() - st.at > 30_000) await refresh();
     const h = show ? html() : "";
@@ -91,10 +139,13 @@
       b.innerHTML = h;
       b.hidden = !show;
       document.body.classList.toggle("a2dDayOn", show);
-      requestAnimationFrame(() => window.javaBridge?.updateOverlaySize?.());
+      requestAnimationFrame(() => { window.javaBridge?.updateOverlaySize?.(); window._dpsApp?._sendLockBtnRect?.(); });
     }
   }
-  window.A2dDayCard = { refresh, tick };
+  // A2dDayCard.show(true) / .view("run") : pour les tests et l'aperçu.
+  window.A2dDayCard = { refresh, tick, isShown: () => !!box && !box.hidden, setView: (v) => { st.view = v; lastHtml = ""; tick(); } };
+  // Un nouveau bilan : la fiche se rafraîchit à la prochaine pause.
+  window.__TAURI__?.event?.listen?.("a2d-run-ready", () => { st.at = 0; });
   const start = () => { setInterval(tick, 1500); tick(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start, 500));
   else setTimeout(start, 500);
