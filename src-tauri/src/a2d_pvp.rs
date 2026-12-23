@@ -348,7 +348,14 @@ pub fn a2d_pvp_auto(state: tauri::State<'_, crate::app::AppState>) -> serde_json
         "now": crate::clock::now_ms(),
         "mapId": map,
         "abyss": map.is_some_and(crate::combat::kda::is_abyss_map),
-        "dungeon": map.is_some_and(crate::combat::data_storage::is_dungeon_map),
+        // Un donjon connu, ou un nouveau que le jeu annonce comme une run de
+        // donjon (`00 61`) sur la carte où l'on est.
+        "dungeon": map.is_some_and(|m| {
+            crate::combat::data_storage::is_dungeon_map(m)
+                || state.data_storage.dungeon_run().is_some_and(|r| {
+                    r.content as i32 == m && (1..=3).contains(&r.state) && (600_000..700_000).contains(&m)
+                })
+        }),
         "lastPvp": state.data_storage.last_pvp_at(),
     })
 }
