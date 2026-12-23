@@ -8791,8 +8791,8 @@ class DpsApp {
       ...(window.A2dPvp?.isOn?.()
         ? document.querySelectorAll(".meter .a2dPvpEv, .meter .a2dPvpMore, .meter .a2dPvpAuto, .meter .a2dPvpReset")
         : []),
-      // Le bandeau « Bilan de la run » (a2dRunToast.js).
-      ...(window.A2dRunToast?.isShown?.() ? document.querySelectorAll(".meter .a2dRunToast") : []),
+      // Les boutons de la fiche du jour (a2dDayCard.js).
+      ...(window.A2dDayCard?.isShown?.() ? document.querySelectorAll(".meter .a2dDayCard .dcBtn") : []),
     ];
     if (pvp.length && !this._lockKeepButtons) {
       const rects = [this.lockBtn, ...pvp]

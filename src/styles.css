@@ -12458,18 +12458,6 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 }
 .a2dPvpAuto.isOn { color: #e3bd62; border-color: rgba(227,189,98,.55); background: rgba(227,189,98,.12); }
 
-/* Aion2DpsMeter : bandeau « Bilan de la run » (a2dRunToast.js). */
-.a2dRunToast {
-  display: flex; align-items: center; gap: 8px; margin: 0 0 4px; padding: 4px 8px; cursor: pointer;
-  border-radius: var(--rounded, 4px); font-size: 12px; color: #fff; text-shadow: var(--text-shadow);
-  background: linear-gradient(90deg, rgba(227,189,98,.45), rgba(227,189,98,.1));
-  box-shadow: inset 0 0 0 1px rgba(227,189,98,.6);
-}
-.a2dRunToast[hidden] { display: none; }
-.a2dRunToast .a2dRunIcon { color: #e3bd62; }
-.a2dRunToast small { color: rgba(255,255,255,.75); }
-.a2dRunToast .a2dRunOpen { margin-left: auto; color: #e3bd62; font-weight: 700; }
-.a2dRunToast .a2dRunClose { border: 0; background: none; color: rgba(255,255,255,.6); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; padding: 0 2px; }
 
 /* Aion2DpsMeter : fiche du jour quand le meter est en pause (a2dDayCard.js). */
 .a2dDayCard { margin: 0 0 6px; padding: 8px 10px; border-radius: var(--rounded, 6px); color: #fff; text-shadow: var(--text-shadow);
@@ -12492,3 +12480,30 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .a2dDayCard .dcNote { margin-left: auto; color: rgba(255,255,255,.45); font-size: 10px; }
 .a2dDayCard .t0 { color: #9d9d9d; } .a2dDayCard .t25 { color: #1eff00; } .a2dDayCard .t50 { color: #4aa3ff; } .a2dDayCard .t75 { color: #b56cff; }
 .a2dDayCard .t95 { color: #ff8000; } .a2dDayCard .t99 { color: #e268a8; } .a2dDayCard .t100 { color: #e5cc80; }
+.a2dDayCard .dcBtn { border: 1px solid rgba(227,189,98,.5); background: rgba(227,189,98,.12); color: #e3bd62; border-radius: 999px;
+  font: inherit; font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 8px; cursor: pointer; }
+.a2dDayCard .dcBtn:hover { background: rgba(227,189,98,.25); }
+.a2dDayCard .dcTop .dcBilan { margin-left: auto; }
+.a2dDayCard .dcTop .dcBilan + .dcCp { margin-left: 8px; }
+.a2dDayCard .dcRunHead { display: flex; align-items: center; gap: 10px; }
+.a2dDayCard .dcBig { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 8px; border: 2px solid currentColor;
+  background: rgba(0,0,0,.3); font-size: 17px; font-weight: 800; }
+.a2dDayCard .dcBig.none { color: #8a8272; }
+.a2dDayCard .dcRunT { display: grid; min-width: 0; }
+.a2dDayCard .dcRunT b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a2dDayCard .dcRunHead .dcBack { margin-left: auto; padding: 2px 6px; }
+.a2dDayCard .dcRunStats { grid-template-columns: repeat(3, 1fr); }
+.a2dDayCard .dcGood { color: #46c29b; } .a2dDayCard .dcBad { color: #e0614f; }
+.a2dDayCard .dcRow { display: grid; align-items: center; gap: 4px; padding: 3px 4px; font-size: 11px; border-radius: 4px; }
+.a2dDayCard .dcRow > span:not(:first-child) { text-align: center; }
+.a2dDayCard .dcRow.me { background: rgba(227,189,98,.1); }
+.a2dDayCard .dcRowH { font-size: 9px; color: rgba(255,255,255,.5); text-transform: uppercase; }
+.a2dDayCard .dcName { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.a2dDayCard .dcName img { width: 14px; height: 14px; }
+.a2dDayCard .dcName b { color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a2dDayCard .dcName i { font-style: normal; color: #e0614f; font-size: 10px; }
+.a2dDayCard .dcDps { font-weight: 700; }
+.a2dDayCard .dcRow .dcP { display: inline-block; min-width: 22px; text-align: center; font-weight: 700; }
+.a2dDayCard .dcRow .dcP.big { border: 1px solid currentColor; padding: 1px 3px; }
+.a2dDayCard .dcRow .dcP.none { color: #8a8272; }
+.a2dDayCard .dcOpen { display: block; width: 100%; margin-top: 6px; border-radius: 6px; }
