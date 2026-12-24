@@ -12507,3 +12507,14 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .a2dDayCard .dcRow .dcP.big { border: 1px solid currentColor; padding: 1px 3px; }
 .a2dDayCard .dcRow .dcP.none { color: #8a8272; }
 .a2dDayCard .dcOpen { display: block; width: 100%; margin-top: 6px; border-radius: 6px; }
+
+/* Aion2DpsMeter : nom de la cible en entier (a2dFullName.js). Trop long pour
+   tenir à côté des boutons : il passe sur sa ligne, sous eux, et peut aller
+   à la ligne. */
+.header.a2dNameWrap { flex-wrap: wrap; row-gap: 3px; }
+.header.a2dNameWrap .bossNames { order: 3; flex: 1 0 100%; }
+.header.a2dNameWrap .bossNames .bossName {
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
+.header.a2dNameWrap .bossIcon { order: 1; margin-left: auto; }
+.header.a2dNameWrap .headerBtns { order: 2; }
