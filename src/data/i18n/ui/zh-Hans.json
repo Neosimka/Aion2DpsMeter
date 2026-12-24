@@ -28,7 +28,8 @@
         "deaths": "死亡次数",
         "parse": "DPS 百分位",
         "rank": "名次数字",
-        "crit": "Crit rate"
+        "crit": "Crit rate",
+        "soloSkills": "Skills when solo"
       },
       "sortBy": "按此排序",
       "menuTip": "选择各行显示的项目。滚轮或右键：下一个项目",
@@ -42,7 +43,8 @@
       "parseByCpTip": "与战斗力相近玩家的记录比较",
       "parseTip": "每位玩家的 DPS 在 a2tools.app 此首领与职业的记录中的排名（0～100）",
       "rankTip": "每行在当前排序中的名次,显示在职业图标前",
-      "critTip": "Each player's crit rate on the fight, beside the DPS"
+      "critTip": "Each player's crit rate on the fight, beside the DPS",
+      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list"
     },
     "updates": {
       "meter": "A2Tools DPS Meter {version} 可更新",

@@ -6792,6 +6792,11 @@ class DpsApp {
         this.renderMetricMenu();
         return;
       }
+      if (mode === "soloSkills") {
+        window.A2dSolo?.setEnabled?.(!window.A2dSolo?.enabled?.());
+        this.renderMetricMenu();
+        return;
+      }
       if (mode === "crit") {
         this.showCrit = !this.showCrit;
         this.safeSetStorage(this.storageKeys.showCrit, String(this.showCrit));
@@ -7173,7 +7178,11 @@ class DpsApp {
       sortable: false,
     });
     crit.title = t("header.display.critTip", "Each player's crit rate on the fight, beside the DPS");
-    menu.append(rank, cp, gs, deaths, crit);
+    const solo = item("soloSkills", t("header.display.names.soloSkills", "Skills when solo"), window.A2dSolo?.enabled?.() !== false, {
+      sortable: false,
+    });
+    solo.title = t("header.display.soloSkillsTip", "Alone on the target: your skills under your row instead of a one-row list");
+    menu.append(rank, cp, gs, deaths, crit, solo);
     // Parse: only in a build that ranks (build_features).
     if (window.a2Build?.parse) {
       const parse = item("parse", t("header.display.names.parse", "DPS percentile"), this.showParse === true, {

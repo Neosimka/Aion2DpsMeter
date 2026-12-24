@@ -28,7 +28,8 @@
         "deaths": "Число смертей",
         "parse": "Процентиль DPS",
         "rank": "Номера мест",
-        "crit": "Crit rate"
+        "crit": "Crit rate",
+        "soloSkills": "Skills when solo"
       },
       "sortBy": "Сортировать по этому",
       "menuTip": "Выберите, что показывают строки. Колесо или правый клик: следующий показатель",
@@ -42,7 +43,8 @@
       "parseByCpTip": "Среди логов игроков с похожей боевой мощью",
       "parseTip": "Место DPS каждого игрока, от 0 до 100, среди логов a2tools.app по этому боссу и классу",
       "rankTip": "Место каждой строки в текущей сортировке, перед значком класса",
-      "critTip": "Each player's crit rate on the fight, beside the DPS"
+      "critTip": "Each player's crit rate on the fight, beside the DPS",
+      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list"
     },
     "updates": {
       "meter": "Доступна версия A2Tools DPS Meter {version}",
