@@ -29,7 +29,8 @@
         "parse": "DPS percentile",
         "rank": "Rank numbers",
         "hits": "Hit count",
-        "crit": "Crit rate"
+        "crit": "Crit rate",
+        "soloSkills": "Skills when solo"
       },
       "sortBy": "Sort by this",
       "menuTip": "Pick what the rows show. Wheel or right-click: next metric",
@@ -47,7 +48,8 @@
       "ariaDeaths": "Showing deaths",
       "hits": "HITS",
       "ariaHits": "Showing hit count",
-      "critTip": "Each player's crit rate on the fight, beside the DPS"
+      "critTip": "Each player's crit rate on the fight, beside the DPS",
+      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list"
     },
     "updates": {
       "meter": "Aion2DpsMeter {version} is available",

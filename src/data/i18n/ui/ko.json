@@ -28,7 +28,8 @@
         "deaths": "사망 횟수",
         "parse": "DPS 백분위",
         "rank": "순위 번호",
-        "crit": "Crit rate"
+        "crit": "Crit rate",
+        "soloSkills": "Skills when solo"
       },
       "sortBy": "이 항목으로 정렬",
       "menuTip": "행에 표시할 항목을 고릅니다. 휠 또는 우클릭: 다음 항목",
@@ -42,7 +43,8 @@
       "parseByCpTip": "전투력이 비슷한 플레이어의 로그와 비교",
       "parseTip": "이 보스와 직업의 a2tools.app 로그 중 각 플레이어 DPS의 순위(0~100)",
       "rankTip": "현재 정렬에서 각 줄의 순위, 직업 아이콘 앞에 표시",
-      "critTip": "Each player's crit rate on the fight, beside the DPS"
+      "critTip": "Each player's crit rate on the fight, beside the DPS",
+      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list"
     },
     "updates": {
       "meter": "A2Tools DPS Meter {version} 업데이트가 있습니다",

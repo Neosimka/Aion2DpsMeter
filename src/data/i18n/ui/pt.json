@@ -28,7 +28,8 @@
         "deaths": "Contador de mortes",
         "parse": "Percentil de DPS",
         "rank": "Números de posição",
-        "crit": "Crit rate"
+        "crit": "Crit rate",
+        "soloSkills": "Skills when solo"
       },
       "sortBy": "Ordenar por isto",
       "menuTip": "Escolha o que as linhas mostram. Roda ou clique direito: próxima métrica",
@@ -42,7 +43,8 @@
       "parseByCpTip": "Contra registros de jogadores com poder de combate parecido",
       "parseTip": "Onde o DPS de cada jogador fica, de 0 a 100, entre os registros do a2tools.app deste chefe e classe",
       "rankTip": "A posição de cada linha na ordenação atual, antes do ícone da classe",
-      "critTip": "Each player's crit rate on the fight, beside the DPS"
+      "critTip": "Each player's crit rate on the fight, beside the DPS",
+      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list"
     },
     "updates": {
       "meter": "A2Tools DPS Meter {version} está disponível",

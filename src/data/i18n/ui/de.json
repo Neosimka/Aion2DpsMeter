@@ -28,7 +28,8 @@
         "deaths": "Todeszähler",
         "parse": "DPS-Perzentil",
         "rank": "Rangnummern",
-        "crit": "Crit rate"
+        "crit": "Crit rate",
+        "soloSkills": "Skills when solo"
       },
       "sortBy": "Danach sortieren",
       "menuTip": "Wähle, was die Zeilen zeigen. Mausrad oder Rechtsklick: nächster Wert",
@@ -42,7 +43,8 @@
       "parseByCpTip": "Gegen Logs von Spielern mit ähnlicher Kampfkraft",
       "parseTip": "Wo die DPS jedes Spielers liegt, 0 bis 100, unter den Logs auf a2tools.app zu diesem Boss und dieser Klasse",
       "rankTip": "Der Platz jeder Zeile in der aktuellen Sortierung, vor dem Klassensymbol",
-      "critTip": "Each player's crit rate on the fight, beside the DPS"
+      "critTip": "Each player's crit rate on the fight, beside the DPS",
+      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list"
     },
     "updates": {
       "meter": "A2Tools DPS-Meter {version} ist verfügbar",

@@ -29,7 +29,8 @@
         "parse": "Percentile de DPS",
         "rank": "Numéros de rang",
         "hits": "Nombre de coups",
-        "crit": "Taux de critique"
+        "crit": "Taux de critique",
+        "soloSkills": "Compétences en solo"
       },
       "sortBy": "Trier par ceci",
       "menuTip": "Choisissez ce qu'affichent les lignes. Molette ou clic droit : métrique suivante",
@@ -47,7 +48,8 @@
       "ariaDeaths": "Affiche les morts",
       "hits": "COUPS",
       "ariaHits": "Affiche le nombre de coups",
-      "critTip": "Le taux de critique de chaque joueur sur le combat, à côté du DPS"
+      "critTip": "Le taux de critique de chaque joueur sur le combat, à côté du DPS",
+      "soloSkillsTip": "Seul sur la cible : tes compétences sous ta ligne, au lieu d'une liste à une ligne"
     },
     "updates": {
       "meter": "Aion2DpsMeter {version} est disponible",
