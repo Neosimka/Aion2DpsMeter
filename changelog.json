@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "2.1.87",
+      "date": "2026-12-24",
+      "notes": {
+        "fr": [
+          "Vue Sceau (option du menu d'affichage) : le meter en cercle. Anneau doré : la vie du boss, aiguille rouge : le temps avant l'enrage, anneau de couleurs : la part de chaque joueur. Au centre, ton DPS, ta place et ton percentile ; le groupe en pastilles dessous.",
+          "Fiche du jour : ne s'affiche plus en plein combat quand la liste est cachée."
+        ],
+        "en": [
+          "Seal view (display menu option): the meter as a circle. Gold ring: boss HP, red needle: time to enrage, coloured ring: each player's share. In the centre, your DPS, rank and percentile; the party as chips below.",
+          "Day card: no longer shows mid-fight when the list is hidden."
+        ]
+      }
+    },
+    {
       "version": "2.1.86",
       "date": "2026-12-24",
       "notes": {
@@ -73,22 +87,6 @@
           "Run report: when the final boss dies, the meter sums up the run (time, deaths, group DPS, each player's percentile boss by boss). A gold banner in the meter opens it.",
           "New Reports page in the main window: the last 40 runs, and a \"Your day\" card (bosses killed, runs, best DPS, time in combat, Kinah, AP). \"Run report\" button in the Chronicles.",
           "Day card in the meter while paused and between fights (after 1 min without a hit), hidden at the first hit and in the PvP view."
-        ]
-      }
-    },
-    {
-      "version": "2.1.81",
-      "date": "2026-12-22",
-      "notes": {
-        "fr": [
-          "Entrée dans un donjon : le meter ferme la vue PvP et passe en mode BOSS (une fois à l'entrée ; un autre mode choisi ensuite est gardé).",
-          "PvP auto : seuls les donjons JcE connus le bloquent. En arène et sur les champs de bataille, la vue passe en PvP au premier coup échangé avec un adversaire ; dans l'Abysse, dès l'entrée.",
-          "Les instances inconnues (arènes ?) sont notées dans le journal du meter, pour les reconnaître dès l'entrée plus tard."
-        ],
-        "en": [
-          "Entering a dungeon: the meter closes the PvP view and switches to BOSS mode (once on entry; another mode picked afterwards is kept).",
-          "Automatic PvP: only known PvE dungeons block it. In arenas and battlefields the view turns to PvP at the first hit traded with an opponent; in the Abyss, on entry.",
-          "Unknown instances (arenas?) are written to the meter's log, so they can be recognised on entry later."
         ]
       }
     }
