@@ -3601,7 +3601,8 @@ class DpsApp {
     });
     this.applyTheme(storedTheme || this.theme, { persist: false });
     this.applyA2dSkin?.(this.safeGetSetting?.(this.storageKeys?.a2dSkin ?? "dpsMeter.a2dSkin"));
-    this.applySettingsTheme(this.safeGetSetting(this.storageKeys.settingsTheme));
+    // Aion2DpsMeter : plus de choix des couleurs des paramètres, elles suivent le meter.
+    this.applySettingsTheme("meter");
     this.applyFont(this.safeGetSetting(this.storageKeys.font));
     if (storedLanguage && storedLanguage !== this.i18n?.getLanguage?.()) {
       this.i18n?.setLanguage?.(storedLanguage, { persist: false });
