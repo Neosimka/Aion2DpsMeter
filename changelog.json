@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "2.1.88",
+      "date": "2026-12-24",
+      "notes": {
+        "fr": [
+          "Ménage dans les Paramètres : plus de compte, de sauvegarde, d'envoi ni d'avis A2 Tools (l'envoi automatique sur a2tools.app est coupé), plus de plugins ni de stream, plus de texture des barres.",
+          "Retirés aussi : les deux thèmes de couleurs (le meter garde le sien), « Masquer hors combat » (la fiche du jour prend le relais), quelques réglages fins (espacement, taille du titre, intensité des couleurs, fenêtre de toutes les cibles, fréquence de mise à jour) et les vues « Étourdissement » et « Nombre de coups » du menu DPS."
+        ],
+        "en": [
+          "Settings clean-up: no more A2 Tools account, backup, upload or feedback (automatic upload to a2tools.app is off), no more plugins or streaming, no more bar texture.",
+          "Also removed: the two colour themes (the meter keeps its own), \"Hide out of combat\" (the day card takes over), a few fine settings (spacing, title size, colour strength, All Targets window, update rate) and the Stagger and Hits views of the DPS menu."
+        ]
+      }
+    },
+    {
       "version": "2.1.87",
       "date": "2026-12-24",
       "notes": {
@@ -71,22 +85,6 @@
           "Run report also for a new dungeon (Dying Dramata's Nest): it is made when the game says the dungeon is cleared, the last boss killed counting as the final boss.",
           "Entering a new dungeon: the meter recognises it from the game and switches to BOSS mode.",
           "Percentile: no ranking pool yet for the new dungeon's bosses; it will come with A2Tools' data."
-        ]
-      }
-    },
-    {
-      "version": "2.1.82",
-      "date": "2026-12-22",
-      "notes": {
-        "fr": [
-          "Bilan de run : à la mort du boss final, le meter fait le bilan de la run (temps, morts, DPS du groupe, percentile de chaque joueur boss par boss). Un bandeau doré dans le meter l'ouvre.",
-          "Nouvelle page Bilans dans la fenêtre principale : les 40 dernières runs, et la carte « Ta journée » (boss tués, runs, meilleur DPS, temps en combat, Kinah, AP). Bouton « Bilan de la run » dans les Chroniques.",
-          "Fiche du jour dans le meter, en pause et entre deux combats (après 1 min sans coup), cachée dès le premier coup et en vue PvP."
-        ],
-        "en": [
-          "Run report: when the final boss dies, the meter sums up the run (time, deaths, group DPS, each player's percentile boss by boss). A gold banner in the meter opens it.",
-          "New Reports page in the main window: the last 40 runs, and a \"Your day\" card (bosses killed, runs, best DPS, time in combat, Kinah, AP). \"Run report\" button in the Chronicles.",
-          "Day card in the meter while paused and between fights (after 1 min without a hit), hidden at the first hit and in the PvP view."
         ]
       }
     }
