@@ -3695,7 +3695,8 @@ class DpsApp {
     this.settingsSelections.discordStat = pickSettingChoice("discordStat", this.safeGetSetting(this.storageKeys.discordStat));
     this.settingsSelections.clearOnZone = pickSettingChoice("clearOnZone", this.safeGetSetting(this.storageKeys.clearOnZone));
     this.settingsSelections.meterAnchor = pickSettingChoice("meterAnchor", this.safeGetSetting(this.storageKeys.meterAnchor));
-    this.settingsSelections.hideOutOfCombat = pickSettingChoice("hideOutOfCombat", this.safeGetSetting(this.storageKeys.hideOutOfCombat));
+    // Aion2DpsMeter : « Masquer hors combat » retiré (la fiche du jour prend le relais).
+    this.settingsSelections.hideOutOfCombat = "0";
     this.barTexture = pickSettingChoice("barTexture", this.safeGetSetting(this.storageKeys.barTexture));
     this.settingsSelections.barTexture = this.barTexture;
     this.applyBarTexture(this.barTexture);
@@ -6669,7 +6670,8 @@ class DpsApp {
 
   /** The display modes after DPS, in the menu's order. */
   displayModes() {
-    return ["totalDamage", "damageReceived", "hps", "totalHeal", "stagger", "hits"];
+    // Aion2DpsMeter : « Étourdissement » et « Nombre de coups » retirés du menu.
+    return ["totalDamage", "damageReceived", "hps", "totalHeal"];
   }
 
   setDisplayMode(mode, { persist = false } = {}) {

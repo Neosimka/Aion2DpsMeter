@@ -60,8 +60,8 @@
             <div class="headerBtn suspendBtn" style="display:none"><i data-lucide="power"></i></div>
             <div class="headerBtn a2dHubBtn" role="button" tabindex="0" aria-label="Ouvrir Aion2DpsMeter" title="Ouvrir la fenêtre Aion2DpsMeter (accueil, checklist, minuteurs…)"><i data-lucide="layout-dashboard"></i></div>
             <div class="headerBtn a2dEventsBtn" role="button" tabindex="0" aria-label="Événements" title="Événements et boss"><i data-lucide="calendar-clock"></i></div>
-            <div class="headerBtn dockBtn" style="display:none" role="button" tabindex="0" aria-label="Plugin dock" title="Plugin dock" data-i18n-aria-label="header.pluginDock" data-i18n-title="header.pluginDock"><i data-lucide="puzzle"></i></div>
-            <button class="headerBtn meterShortcutBtn refreshPluginsShortcut" type="button" hidden aria-label="Refresh plugins" title="Refresh plugins" data-i18n-aria-label="header.refreshPlugins" data-i18n-title="header.refreshPlugins"><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
+            <div class="headerBtn dockBtn a2dRetire" style="display:none" role="button" tabindex="0" aria-label="Plugin dock" title="Plugin dock" data-i18n-aria-label="header.pluginDock" data-i18n-title="header.pluginDock"><i data-lucide="puzzle"></i></div>
+            <button class="headerBtn meterShortcutBtn refreshPluginsShortcut a2dRetire" type="button" hidden aria-label="Refresh plugins" title="Refresh plugins" data-i18n-aria-label="header.refreshPlugins" data-i18n-title="header.refreshPlugins"><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
             <button class="headerBtn meterShortcutBtn editLayoutShortcut" type="button" hidden aria-label="Edit layout" title="Edit layout" data-i18n-aria-label="settings.editLayoutBtn" data-i18n-title="settings.editLayoutBtn"><i data-lucide="layout-grid" aria-hidden="true"></i></button>
             <div class="headerBtn chatCopyBtn" role="button" tabindex="0" aria-label="Copy your result for the game's chat" title="Copy your result for the game's chat" data-i18n-aria-label="chatCopy.title" data-i18n-title="chatCopy.title"><i data-lucide="message-square-text"></i></div>
             <div class="headerBtn historyBtn" role="button" tabindex="0" aria-label="Fight history" data-i18n-aria-label="history.title"><i data-lucide="scroll-text"></i></div>
@@ -92,7 +92,7 @@
                 <button class="detailsModeBtn" type="button" data-mode="heal" data-i18n="details.mode.heal">HEAL</button>
               </div>
               <div class="detailsScreenshotWrapper">
-                <button class="detailsUploadBtn" type="button" hidden aria-label="Upload this fight to a2tools.app and get a link to share" title="Upload this fight to a2tools.app and get a link to share"></button>
+                <button class="detailsUploadBtn a2dRetire" type="button" hidden aria-label="Upload this fight to a2tools.app and get a link to share" title="Upload this fight to a2tools.app and get a link to share"></button>
                 <button class="detailsChatCopyBtn" type="button" aria-label="Copy your result for the game's chat" title="Copy your result for the game's chat" data-i18n-aria-label="chatCopy.title" data-i18n-title="chatCopy.title">
                   <i data-lucide="message-square-text"></i>
                 </button>
@@ -492,16 +492,16 @@
               <div class="settingsTabs" role="tablist" aria-orientation="vertical">
                 <button class="settingsNavItem isActive" type="button" role="tab" id="settingsTab-connection" aria-controls="settingsSection-connection" aria-selected="true" tabindex="0" data-section="connection"><i data-lucide="plug" aria-hidden="true"></i><span data-i18n="settings.connection">Connection</span></button>
                 <button class="settingsNavItem" type="button" role="tab" id="settingsTab-chevrerie" aria-controls="settingsSection-chevrerie" aria-selected="false" tabindex="-1" data-section="chevrerie"><i data-lucide="shield" aria-hidden="true"></i><span>La Chevrerie</span></button>
-                <button class="settingsNavItem" type="button" role="tab" id="settingsTab-account" aria-controls="settingsSection-account" aria-selected="false" tabindex="-1" data-section="account"><i data-lucide="circle-user" aria-hidden="true"></i><span data-i18n="settings.account.title">A2 Tools Account</span></button>
+                <button class="settingsNavItem" type="button" role="tab" id="settingsTab-account" aria-controls="settingsSection-account" aria-selected="false" tabindex="-1" data-section="account" hidden><i data-lucide="circle-user" aria-hidden="true"></i><span data-i18n="settings.account.title">A2 Tools Account</span></button>
                 <button class="settingsNavItem" type="button" role="tab" id="settingsTab-meter" aria-controls="settingsSection-meter" aria-selected="false" tabindex="-1" data-section="meter"><i data-lucide="gauge" aria-hidden="true"></i><span data-i18n="settings.meterSettings">Meter Settings</span></button>
                 <button class="settingsNavItem" type="button" role="tab" id="settingsTab-appearance" aria-controls="settingsSection-appearance" aria-selected="false" tabindex="-1" data-section="appearance"><i data-lucide="palette" aria-hidden="true"></i><span data-i18n="settings.appearance">Appearance</span></button>
                 <button class="settingsNavItem" type="button" role="tab" id="settingsTab-damageNumbers" aria-controls="settingsSection-damageNumbers" aria-selected="false" tabindex="-1" data-section="damageNumbers"><i data-lucide="zap" aria-hidden="true"></i><span data-i18n="settings.damageNumbers.title">Floating Numbers</span></button>
-                <button class="settingsNavItem" type="button" role="tab" id="settingsTab-streaming" aria-controls="settingsSection-streaming" aria-selected="false" tabindex="-1" data-section="streaming"><i data-lucide="cast" aria-hidden="true"></i><span data-i18n="settings.streamOverlay.title">Streaming</span></button>
+                <button class="settingsNavItem" type="button" role="tab" id="settingsTab-streaming" aria-controls="settingsSection-streaming" aria-selected="false" tabindex="-1" data-section="streaming" hidden><i data-lucide="cast" aria-hidden="true"></i><span data-i18n="settings.streamOverlay.title">Streaming</span></button>
                 <button class="settingsNavItem" type="button" role="tab" id="settingsTab-keybinds" aria-controls="settingsSection-keybinds" aria-selected="false" tabindex="-1" data-section="keybinds"><i data-lucide="keyboard" aria-hidden="true"></i><span data-i18n="settings.keybinds">Keybinds</span></button>
-                <button class="settingsNavItem" type="button" role="tab" id="settingsTab-plugins" aria-controls="settingsSection-plugins" aria-selected="false" tabindex="-1" data-section="plugins"><i data-lucide="puzzle" aria-hidden="true"></i><span data-i18n="settings.plugins.title">Plugins</span></button>
+                <button class="settingsNavItem" type="button" role="tab" id="settingsTab-plugins" aria-controls="settingsSection-plugins" aria-selected="false" tabindex="-1" data-section="plugins" hidden><i data-lucide="puzzle" aria-hidden="true"></i><span data-i18n="settings.plugins.title">Plugins</span></button>
                 <button class="settingsNavItem" type="button" role="tab" id="settingsTab-privacy" aria-controls="settingsSection-privacy" aria-selected="false" tabindex="-1" data-section="privacy"><i data-lucide="shield" aria-hidden="true"></i><span data-i18n="privacy.title">Privacy</span></button>
                 <button class="settingsNavItem" type="button" role="tab" id="settingsTab-advanced" aria-controls="settingsSection-advanced" aria-selected="false" tabindex="-1" data-section="advanced"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span data-i18n="settings.advanced">Advanced</span></button>
-                <button class="settingsNavItem" type="button" role="tab" id="settingsTab-feedback" aria-controls="settingsSection-feedback" aria-selected="false" tabindex="-1" data-section="feedback"><i data-lucide="message-square-text" aria-hidden="true"></i><span data-i18n="feedback.title">Feedback</span></button>
+                <button class="settingsNavItem" type="button" role="tab" id="settingsTab-feedback" aria-controls="settingsSection-feedback" aria-selected="false" tabindex="-1" data-section="feedback" hidden><i data-lucide="message-square-text" aria-hidden="true"></i><span data-i18n="feedback.title">Feedback</span></button>
                 <button class="settingsNavItem" type="button" role="tab" id="settingsTab-changelog" aria-controls="settingsSection-changelog" aria-selected="false" tabindex="-1" data-section="changelog"><i data-lucide="sparkles" aria-hidden="true"></i><span data-i18n="changelog.title">What's new</span></button>
               </div>
               <div class="settingsVersionRow">
@@ -800,7 +800,7 @@
                       <span class="settingsToggleTrack" aria-hidden="true"></span>
                     </span>
                   </label>
-                  <div class="settingsRow settingsRowSelect">
+                  <div class="settingsRow settingsRowSelect" hidden>
                     <div class="settingsInfo">
                       <div class="settingsLabel" data-i18n="settings.hideOutOfCombat.label" title="The meter hides once you've been out of combat this long, and comes back with the next hit. It stays up while Settings, History or Details is open, or the mouse is over it." data-i18n-title="settings.tips.hideOutOfCombat">Hide out of combat</div>
                     </div>
@@ -1010,7 +1010,7 @@
                       <div class="settingsDropdownMenu themeDropdownMenu" role="menu"></div>
                     </div>
                   </div>
-                  <div class="settingsRow settingsRowSelect">
+                  <div class="settingsRow settingsRowSelect" hidden>
                     <div class="settingsInfo">
                       <div class="settingsLabel" data-i18n="settings.barTexture.label" title="A pattern over the meter's bars. A thank-you for supporting A2 Tools." data-i18n-title="settings.tips.barTexture">Bar texture</div>
                       <div class="settingsHint barTextureHint" data-i18n="settings.barTexture.supportersOnly">For supporters: sign in above, under A2 Tools account, to use it.</div>
@@ -1041,7 +1041,7 @@
                       </span>
                     </label>
                   </div>
-                  <div class="settingsRow settingsRowInput">
+                  <div class="settingsRow settingsRowInput" hidden>
                     <div class="settingsInfo">
                       <div class="settingsLabel" data-i18n="settings.meterSaturation.label" title="How strong the bars' colours are: lower for softer, higher for more vivid." data-i18n-title="settings.tips.meterSaturation">Bar colour strength</div>
                     </div>
@@ -1072,7 +1072,7 @@
                       <div class="settingsDropdownMenu meterLayoutDropdownMenu" role="menu"></div>
                     </div>
                   </div>
-                  <div class="settingsRow settingsRowInput">
+                  <div class="settingsRow settingsRowInput" hidden>
                     <div class="settingsInfo">
                       <div class="settingsLabel" data-i18n="settings.barGap.label">Bar spacing</div>
                     </div>
@@ -1090,7 +1090,7 @@
                       <div class="settingsValue barGapValue">3px</div>
                     </div>
                   </div>
-                  <div class="settingsRow settingsRowInput">
+                  <div class="settingsRow settingsRowInput" hidden>
                     <div class="settingsInfo">
                       <div class="settingsLabel" data-i18n="settings.bossNameSize.label" title="Size of the boss or target name above the bars." data-i18n-title="settings.tips.bossNameSize">Title size</div>
                     </div>
@@ -1354,7 +1354,7 @@
                       <span class="keybindText">Ctrl+Alt+L</span>
                     </button>
                   </div>
-                  <div class="settingsRow settingsRowKeybind">
+                  <div class="settingsRow settingsRowKeybind" hidden>
                     <div class="settingsInfo">
                       <div class="settingsLabel" data-i18n="settings.keybind.plugins">Show/Hide plugin windows</div>
                     </div>
@@ -1573,7 +1573,7 @@
                       <div class="settingsDropdownMenu historyLimitDropdownMenu" role="menu"></div>
                     </div>
                   </div>
-                  <div class="settingsRow settingsRowSelect">
+                  <div class="settingsRow settingsRowSelect" hidden>
                     <div class="settingsInfo">
                       <div class="settingsLabel" data-i18n="settings.allTargetsWindow.label" title="In All Targets mode, the meter adds up every target hit within this time of the latest hit." data-i18n-title="settings.tips.allTargetsWindow">All Targets time window</div>
                     </div>
@@ -1585,7 +1585,7 @@
                       <div class="settingsDropdownMenu allTargetsWindowDropdownMenu" role="menu"></div>
                     </div>
                   </div>
-                  <div class="settingsRow settingsRowSelect">
+                  <div class="settingsRow settingsRowSelect" hidden>
                     <div class="settingsInfo">
                       <div class="settingsLabel" data-i18n="settings.updateRate.label" title="How often the meter's numbers refresh. Faster shows hits sooner but uses more CPU." data-i18n-title="settings.tips.updateRate">Meter update rate</div>
                     </div>

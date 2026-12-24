@@ -39,23 +39,23 @@ test("by name as before, and nobody's without either", () => {
   assert.equal(unknown.some((r) => r.isUser), false);
 });
 
-test("one metric sorts, others ride along as columns; stagger always offered", () => {
+test("one metric sorts, others ride along as columns; stagger and hits are no longer offered", () => {
   const dps = app("Mine");
   dps.updateDisplayToggleLabel = () => {};
   dps.extraMetrics = [];
-  assert.deepEqual(Array.from(dps.displayModes()), ["totalDamage", "damageReceived", "hps", "totalHeal", "stagger", "hits"]);
+  // Aion2DpsMeter : « Étourdissement » et « Nombre de coups » retirés du menu.
+  assert.deepEqual(Array.from(dps.displayModes()), ["totalDamage", "damageReceived", "hps", "totalHeal"]);
   const rows = dps.buildRowsFromMapObject({ 5: { ...row("Mine", 10), stagger: 35 }, 6: row("Other", 20) });
   assert.deepEqual(Array.from(rows, (r) => r.stagger).sort(), [0, 35]);
+  // A stored Stagger mode falls back to DPS.
   dps.setDisplayMode("stagger");
-  assert.equal(dps.displayMode, "stagger");
+  assert.equal(dps.displayMode, "dps");
   const mine = rows.find((r) => r.id === "5");
-  const metric = dps.getMetricForRow(mine);
-  assert.deepEqual([metric.value, metric.text, metric.extras.length], [35, "35", 0]);
   // Extras keep the menu's order and never repeat the primary.
   dps.dpsFormatter = new Intl.NumberFormat("en-US");
-  dps.extraMetrics = ["stagger", "totalDamage", "dps"];
-  dps.setDisplayMode("stagger");
-  assert.deepEqual(Array.from(dps.extraMetrics), ["dps", "totalDamage"]);
+  dps.extraMetrics = ["totalDamage", "hps", "dps"];
+  dps.setDisplayMode("totalDamage");
+  assert.deepEqual(Array.from(dps.extraMetrics), ["dps", "hps"]);
   assert.equal(dps.getMetricForRow(mine).extras.length, 2);
   // Healing is always offered (its Settings switch is gone).
   dps.extraMetrics = ["hps"];

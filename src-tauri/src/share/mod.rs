@@ -826,8 +826,10 @@ pub const AUTO_UPLOAD_KEY: &str = "dpsMeter.autoUpload";
 /// uploading without an account (`account::guest`); `upload_detailed` picks
 /// the key.
 pub fn auto_uploads(settings: &crate::config::settings::Settings) -> bool {
-    settings.get(AUTO_UPLOAD_KEY).as_deref() == Some("true")
-        || crate::account::guest::uploads(settings)
+    // Aion2DpsMeter : plus d'envoi automatique sur a2tools.app (compte et
+    // partage A2 Tools retirés) ; le site de la légion a son propre envoi.
+    let _ = settings;
+    false
 }
 
 #[cfg(feature = "online")]
