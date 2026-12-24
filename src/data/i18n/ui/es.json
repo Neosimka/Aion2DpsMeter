@@ -29,7 +29,8 @@
         "parse": "Percentil de DPS",
         "rank": "Números de posición",
         "crit": "Crit rate",
-        "soloSkills": "Skills when solo"
+        "soloSkills": "Skills when solo",
+        "sceau": "Seal view"
       },
       "sortBy": "Ordenar por esto",
       "menuTip": "Elige qué muestran las filas. Rueda o clic derecho: siguiente métrica",
@@ -44,7 +45,8 @@
       "parseTip": "Dónde queda el DPS de cada jugador, de 0 a 100, entre los registros de a2tools.app de este jefe y clase",
       "rankTip": "La posición de cada fila en el orden actual, antes del icono de clase",
       "critTip": "Each player's crit rate on the fight, beside the DPS",
-      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list"
+      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list",
+      "sceauTip": "The meter as a circle: boss HP outside, each player's share inside, your DPS in the centre"
     },
     "updates": {
       "meter": "A2Tools DPS Meter {version} está disponible",
