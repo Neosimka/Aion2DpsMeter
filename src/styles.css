@@ -12559,3 +12559,8 @@ body.a2dSceauOn .meter .a2dSolo { display: none !important; }
 .a2dSceau .t0 { color: #9d9d9d; } .a2dSceau .t25 { color: #1eff00; } .a2dSceau .t50 { color: #4aa3ff; } .a2dSceau .t75 { color: #b56cff; }
 .a2dSceau .t95 { color: #ff8000; } .a2dSceau .t99 { color: #e268a8; } .a2dSceau .t100 { color: #e5cc80; }
 @media (prefers-reduced-motion: reduce) { .a2dSceau .scRing circle { transition: none; } }
+
+/* Aion2DpsMeter : réglages retirés (thèmes de couleurs). */
+.settingsRow[hidden] { display: none !important; }
+/* Aion2DpsMeter : retirés (services d'A2Tools, plugins, stream, réglages fins). */
+.settingsNavItem[hidden], .a2dRetire { display: none !important; }

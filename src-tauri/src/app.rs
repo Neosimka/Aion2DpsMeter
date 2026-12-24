@@ -435,7 +435,10 @@ static HIDDEN_BY_RULE: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 const HIDE_OUT_OF_COMBAT_KEY: &str = "dpsMeter.hideOutOfCombat";
 
 fn hide_out_of_combat_secs(settings: &Settings) -> u64 {
-    settings.get(HIDE_OUT_OF_COMBAT_KEY).and_then(|v| v.trim().parse().ok()).unwrap_or(0)
+    // Aion2DpsMeter : « Masquer hors combat » retiré, la fiche du jour s'affiche
+    // entre deux combats ; un ancien réglage n'a plus d'effet.
+    let _ = settings.get(HIDE_OUT_OF_COMBAT_KEY);
+    0
 }
 
 /// Whether `secs` seconds without combat have passed by `now_ms`, timed from
@@ -787,9 +790,7 @@ fn save_fight_records(app: &tauri::AppHandle, state: &AppState, records: Vec<Fig
     }
     if !records.is_empty() {
         share::prune_slices(&state.app_data_dir);
-        // Supporters: back up, at most hourly.
-        #[cfg(feature = "online")]
-        crate::backup::maybe_auto(app);
+        // Aion2DpsMeter : plus de sauvegarde automatique sur A2 Tools.
     }
     // Aion2DpsMeter : un boss final tué fait le bilan de la run.
     crate::a2d_run::on_fights_saved(app, state, &records);
@@ -4813,7 +4814,8 @@ pub fn run() {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(Duration::from_secs(60)).await;
-                    crate::backup::maybe_auto(&handle);
+                    // Aion2DpsMeter : plus de sauvegarde automatique sur A2 Tools.
+                    let _ = handle;
                 });
             }
             // Game menus (the cursor while the game is in front): the
