@@ -29,7 +29,8 @@
         "parse": "DPS パーセンタイル",
         "rank": "順位番号",
         "crit": "Crit rate",
-        "soloSkills": "Skills when solo"
+        "soloSkills": "Skills when solo",
+        "sceau": "Seal view"
       },
       "sortBy": "この項目で並べ替え",
       "menuTip": "行に表示する項目を選びます。ホイールまたは右クリック：次の項目",
@@ -44,7 +45,8 @@
       "parseTip": "このボスとクラスの a2tools.app のログの中での各プレイヤーの DPS の順位（0〜100）",
       "rankTip": "現在の並び順での各行の順位(職業アイコンの前)",
       "critTip": "Each player's crit rate on the fight, beside the DPS",
-      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list"
+      "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list",
+      "sceauTip": "The meter as a circle: boss HP outside, each player's share inside, your DPS in the centre"
     },
     "updates": {
       "meter": "A2Tools DPS Meter {version} にアップデートできます",

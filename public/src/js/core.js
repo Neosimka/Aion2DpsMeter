@@ -1899,6 +1899,15 @@ class DpsApp {
     this.guarded("boss HP bar", () => this.updateBossHpBar(targetMaxHp, targetTotalDamage, targetCurrentHp, targetStaggerPct));
     // Aion2DpsMeter : PV totaux du boss, pour la part des dégâts de chaque joueur (meter.js).
     window.A2dShare = { maxHp: targetIsBoss && Number(targetMaxHp) > 0 ? Number(targetMaxHp) : 0 };
+    // Aion2DpsMeter : la cible pour la vue Sceau (a2dSceau.js).
+    window.A2dSceauTarget = {
+      maxHp: Number(targetMaxHp) || 0,
+      curHp: targetCurrentHp != null && Number.isFinite(Number(targetCurrentHp)) ? Number(targetCurrentHp)
+        : Number(targetMaxHp) > 0 ? Math.max(0, Number(targetMaxHp) - (Number(targetTotalDamage) || 0)) : NaN,
+      battleTimeMs: Number(battleTimeMs) || 0,
+      mobCode: Number(targetMobCode) || 0,
+      isBoss: !!targetIsBoss,
+    };
     this.guarded("time to kill", () => this.updateTtk(targetIsBoss, targetId, battleTimeMs, targetMaxHp, targetTotalDamage, targetCurrentHp));
     // Aion2DpsMeter : minuteur d'enrage à côté du nom du boss.
     this.guarded("enrage", () => window.A2dEnrage?.update?.(Number(targetMobCode) > 0 ? targetMobCode : 0, battleTimeMs, targetCurrentHp,
@@ -6792,6 +6801,11 @@ class DpsApp {
         this.renderMetricMenu();
         return;
       }
+      if (mode === "sceau") {
+        window.A2dSceau?.setEnabled?.(!window.A2dSceau?.enabled?.());
+        this.renderMetricMenu();
+        return;
+      }
       if (mode === "soloSkills") {
         window.A2dSolo?.setEnabled?.(!window.A2dSolo?.enabled?.());
         this.renderMetricMenu();
@@ -7182,7 +7196,11 @@ class DpsApp {
       sortable: false,
     });
     solo.title = t("header.display.soloSkillsTip", "Alone on the target: your skills under your row instead of a one-row list");
-    menu.append(rank, cp, gs, deaths, crit, solo);
+    const sceau = item("sceau", t("header.display.names.sceau", "Seal view"), window.A2dSceau?.enabled?.() === true, {
+      sortable: false,
+    });
+    sceau.title = t("header.display.sceauTip", "The meter as a circle: boss HP outside, each player's share inside, your DPS in the centre");
+    menu.append(rank, cp, gs, deaths, crit, solo, sceau);
     // Parse: only in a build that ranks (build_features).
     if (window.a2Build?.parse) {
       const parse = item("parse", t("header.display.names.parse", "DPS percentile"), this.showParse === true, {

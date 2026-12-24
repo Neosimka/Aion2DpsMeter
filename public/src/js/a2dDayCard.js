@@ -127,7 +127,9 @@
     // En pause, ou entre deux combats : plus de coup depuis une minute
     // (chrono du meter « inactif »), ou rien à afficher. Pas en vue PvP.
     const idle = app.battleTime?.getState?.() === "state-idle";
-    const empty = ![...document.querySelectorAll(".meter .list:not(.barPreviewList) .item")].some((el) => el.offsetParent !== null);
+    // Rien à afficher : aucune ligne de joueur (d'après les données, pas l'écran,
+    // que la vue Sceau cache).
+    const empty = ![...(app.latestRowsById?.values?.() || [])].some((r) => (Number(r.totalDamage) || 0) > 0 || (Number(r.healAmount) || 0) > 0);
     const pause = !!app._captureSuspended;
     const show = pause || (!window.A2dPvp?.isOn?.() && (idle || empty));
     if (!show) st.view = "day";
