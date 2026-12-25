@@ -12578,20 +12578,20 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 /* Aion2DpsMeter : vue Sceau (a2dSceau.js). */
 body.a2dSceauOn .meter .list:not(.barPreviewList) { display: none !important; }
 body.a2dSceauOn .meter .a2dSolo { display: none !important; }
-.a2dSceau { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px 8px; color: #efe6d2; text-shadow: var(--text-shadow); }
+.a2dSceau { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 4px 4px; color: #efe6d2; text-shadow: var(--text-shadow); }
 .a2dSceau[hidden] { display: none; }
-.a2dSceau .scRing { position: relative; width: 220px; height: 220px; }
+.a2dSceau .scRing { position: relative; width: 140px; height: 140px; }
 .a2dSceau .scRing svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .a2dSceau .scRing circle { transition: stroke-dasharray .4s ease; }
 .a2dSceau .scMid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
-.a2dSceau .scMid small { font-size: 9px; letter-spacing: .2em; color: rgba(239,230,210,.6); }
-.a2dSceau .scMid b { font-family: "Cinzel", Georgia, serif; font-size: 34px; line-height: 1.05; }
-.a2dSceau .scMid span { font-size: 11px; color: rgba(239,230,210,.75); }
-.a2dSceau .scP { margin-top: 5px; font-style: normal; font-weight: 700; font-size: 11px; padding: 2px 9px; border-radius: 999px; border: 1px solid currentColor; }
-.a2dSceau .scInfo { font-size: 11px; color: #e3bd62; }
-.a2dSceau .scChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; max-width: 100%; }
-.a2dSceau .sc { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.35); font-size: 11px; }
-.a2dSceau .sc i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.a2dSceau .scMid small { font-size: 7px; letter-spacing: .15em; color: rgba(239,230,210,.6); }
+.a2dSceau .scMid b { font-family: "Cinzel", Georgia, serif; font-size: 22px; line-height: 1.05; }
+.a2dSceau .scMid span { font-size: 9px; color: rgba(239,230,210,.75); }
+.a2dSceau .scP { margin-top: 2px; font-style: normal; font-weight: 700; font-size: 8px; padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; }
+.a2dSceau .scInfo { font-size: 10px; color: #e3bd62; }
+.a2dSceau .scChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 4px; max-width: 100%; }
+.a2dSceau .sc { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 999px; background: rgba(0,0,0,.35); font-size: 10px; }
+.a2dSceau .sc i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
 .a2dSceau .sc em { font-style: normal; color: rgba(239,230,210,.65); }
 .a2dSceau .sc.me { box-shadow: inset 0 0 0 1px rgba(227,189,98,.6); }
 .a2dSceau .t0 { color: #9d9d9d; } .a2dSceau .t25 { color: #1eff00; } .a2dSceau .t50 { color: #4aa3ff; } .a2dSceau .t75 { color: #b56cff; }
