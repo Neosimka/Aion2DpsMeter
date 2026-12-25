@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.1.89",
+      "date": "2026-12-25",
+      "notes": {
+        "fr": [
+          "Boss mieux reconnus : quand le jeu n'envoie pas l'apparition du boss, le meter le retrouve à ses compétences (boss de la Saison 2, client Global du 23/12).",
+          "Aura divine du Clerc : elle ne fait plus prendre un combat de boss pour un combat ordinaire (Nasium, Nayatman, Veltiras, Valkan…) ; les invocations des joueurs ne comptent plus comme adds du boss.",
+          "Nombres flottants : durée et nombre de places des critiques qui restent à l'écran réglables.",
+          "Corrigés : des lignes de groupe périmées à la reprise d'un combat, un buff très long qui faussait le calcul, et le meter suit le processus du jeu ou sa fenêtre pour se cacher ou se fermer."
+        ],
+        "en": [
+          "Better boss recognition: when the game sends no boss spawn, the meter finds the boss from its skills (Season 2 bosses, Global client of 23 Dec).",
+          "Cleric's Divine Aura no longer turns a boss fight into an ordinary fight (Nasium, Nayatman, Veltiras, Valkan…); players' summons no longer count as the boss's adds.",
+          "Floating numbers: the duration and number of slots of sticky crits can be set.",
+          "Fixed: stale party rows when a fight resumes, a very long buff that broke the count, and the meter follows the game's process or window to hide or close."
+        ]
+      }
+    },
+    {
       "version": "2.1.88",
       "date": "2026-12-24",
       "notes": {
@@ -69,22 +87,6 @@
           "Reports: everyone's real names (no more \"H****\"), you on a single row, one report per run, class names translated.",
           "Run time measured as the game does, from entry to \"dungeon cleared\". Two runs of the same dungeon in a row are no longer merged.",
           "Existing reports are rebuilt the first time the Reports page opens."
-        ]
-      }
-    },
-    {
-      "version": "2.1.83",
-      "date": "2026-12-23",
-      "notes": {
-        "fr": [
-          "Bilan de run aussi pour un nouveau donjon (Nid de Dramata mourant) : il se fait quand le jeu annonce le donjon terminé, le dernier boss tué servant de boss final.",
-          "Entrée dans un nouveau donjon : le meter le reconnaît d'après le jeu et passe en mode BOSS.",
-          "Percentile : pas encore de tableau de classement pour les boss du nouveau donjon ; il viendra avec les données d'A2Tools."
-        ],
-        "en": [
-          "Run report also for a new dungeon (Dying Dramata's Nest): it is made when the game says the dungeon is cleared, the last boss killed counting as the final boss.",
-          "Entering a new dungeon: the meter recognises it from the game and switches to BOSS mode.",
-          "Percentile: no ranking pool yet for the new dungeon's bosses; it will come with A2Tools' data."
         ]
       }
     }
