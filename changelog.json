@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "version": "2.1.90",
+      "date": "2026-12-25",
+      "notes": {
+        "fr": [
+          "Vue Sceau plus compacte : le cercle passe de 220 à 140 px, le texte et les pastilles des joueurs sont resserrés (environ un tiers de hauteur en moins)."
+        ],
+        "en": [
+          "More compact Seal view: the circle goes from 220 to 140 px, text and player chips are tighter (about a third less height)."
+        ]
+      }
+    },
+    {
       "version": "2.1.89",
       "date": "2026-12-25",
       "notes": {
@@ -71,22 +83,6 @@
         "en": [
           "✦ BILAN button on the day card: your last run's report opens inside the meter (final boss percentile, time, group DPS, deaths, one row per player with class icon and per-boss percentile). ✕ to go back to your day.",
           "The gold end-of-dungeon banner is removed."
-        ]
-      }
-    },
-    {
-      "version": "2.1.84",
-      "date": "2026-12-23",
-      "notes": {
-        "fr": [
-          "Bilans : les vrais pseudos de tout le groupe (plus de « H**** »), toi sur une seule ligne, une seule fiche par run, classes en français.",
-          "Temps de la run mesuré comme dans le jeu, de l'entrée à « donjon terminé ». Deux runs du même donjon à la suite ne sont plus collées.",
-          "Les fiches déjà faites sont refaites à la première ouverture des Bilans."
-        ],
-        "en": [
-          "Reports: everyone's real names (no more \"H****\"), you on a single row, one report per run, class names translated.",
-          "Run time measured as the game does, from entry to \"dungeon cleared\". Two runs of the same dungeon in a row are no longer merged.",
-          "Existing reports are rebuilt the first time the Reports page opens."
         ]
       }
     }
