@@ -12627,3 +12627,10 @@ body.a2dFriseOn .meter .a2dSolo { display: none !important; }
 .a2dFrise .t0 { color: #9d9d9d; } .a2dFrise .t25 { color: #1eff00; } .a2dFrise .t50 { color: #4aa3ff; } .a2dFrise .t75 { color: #b56cff; }
 .a2dFrise .t95 { color: #ff8000; } .a2dFrise .t99 { color: #e268a8; } .a2dFrise .t100 { color: #e5cc80; }
 @media (prefers-reduced-motion: reduce) { .a2dFrise .frHpFill, .a2dFrise .frSeg { transition: none; } }
+
+/* Aion2DpsMeter : nom de la cible plus discret (moins gras, moins espacé). */
+.header .bossNames .bossName { font-variation-settings: "wght" 500, "wdth" 87.5; letter-spacing: 0.05em; }
+/* Tous les styles d'overlay : 12 px, graisse moyenne (les styles fixaient 13 à 17 px en gras). */
+:root .header .bossNames .bossName, :root[data-a2d-skin] .header .bossNames .bossName {
+  font-size: 12px !important; font-weight: 500 !important; letter-spacing: .04em !important;
+}

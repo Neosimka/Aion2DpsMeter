@@ -4259,7 +4259,9 @@ class DpsApp {
         storedBossNameSize !== null && String(storedBossNameSize).trim() !== ""
           ? this.normalizeBossNameSize(storedBossNameSize, defaultBossNameSize)
           : defaultBossNameSize;
-      this.applyBossNameSize(resolvedBossNameSize, { persist: false });
+      // Aion2DpsMeter : le réglage « Taille du titre » est retiré ; le nom de la
+      // cible est plus discret, 12 px au plus.
+      this.applyBossNameSize(Math.min(12, resolvedBossNameSize), { persist: false });
       this.bossNameSizeInput.value = String(resolvedBossNameSize);
       this.bossNameSizeValue.textContent = `${resolvedBossNameSize}px`;
       const stopBossNameDrag = (event) => event.stopPropagation();
