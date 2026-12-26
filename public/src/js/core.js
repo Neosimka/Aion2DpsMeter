@@ -160,6 +160,12 @@ const REMOTE_APPLIED_SETTING_CONTROLS = {
   "dpsMeter.autoUpload": ".autoUploadCheckbox",
 };
 
+// Aion2DpsMeter : le score d'équipement n'est plus proposé à côté des pseudos ;
+// « les deux » devient la puissance seule, « score » devient rien.
+function a2dNoGearScore(stat) {
+  return stat === "both" ? "combatPower" : stat === "gearScore" ? "off" : stat;
+}
+
 class DpsApp {
   constructor() {
     if (DpsApp.instance) return DpsApp.instance;
@@ -801,9 +807,10 @@ class DpsApp {
     } catch {
       this.extraMetrics = [];
     }
-    this.showBossStagger = this.safeGetStorage(this.storageKeys.showBossStagger) === "true";
-    // Each metric in its own colour (styles.css); on unless turned off.
-    this.statColours = this.safeGetStorage(this.storageKeys.statColours) !== "false";
+    // Aion2DpsMeter : « Étourdissement du boss % » retiré du menu, toujours masqué.
+    this.showBossStagger = false;
+    // Aion2DpsMeter : « Couleurs des stats » retiré du menu, les couleurs restent.
+    this.statColours = true;
     document.body.classList.toggle("noStatColours", !this.statColours);
     // Turned on or off in the meter: the other windows (Details) follow.
     window.addEventListener("storage", (event) => {
@@ -830,7 +837,8 @@ class DpsApp {
     this.showCrit = this.safeGetStorage(this.storageKeys.showCrit) !== "false";
     document.body.classList.toggle("noCrit", !this.showCrit);
     // The numbers before the rows (their place in the sort): on unless turned off.
-    this.showRank = this.safeGetStorage(this.storageKeys.showRank) !== "false";
+    // Aion2DpsMeter : « Numéros de rang » retiré du menu, plus de numéros.
+    this.showRank = false;
     document.body.classList.toggle("noRank", !this.showRank);
     const storedDisplayMode = this.safeGetStorage(this.storageKeys.displayMode);
     // "both" was damage with DPS beside it: now damage, with DPS as an extra.
@@ -3693,7 +3701,7 @@ class DpsApp {
       window.javaBridge?.setAllTargetsWindowMs?.(selectedWindow);
     }
 
-    this.partyStat = pickSettingChoice("partyStat", storedPartyStat);
+    this.partyStat = a2dNoGearScore(pickSettingChoice("partyStat", storedPartyStat));
     this.settingsSelections.partyStat = this.partyStat;
     this.syncPreviewPartyStat();
     this.settingsSelections.discordStat = pickSettingChoice("discordStat", this.safeGetSetting(this.storageKeys.discordStat));
@@ -7177,11 +7185,8 @@ class DpsApp {
       menu.appendChild(item(mode, t(nameKey, nameFallback), primary || (this.extraMetrics || []).includes(mode), { primary }));
     }
     menu.appendChild(cell("div", "metricMenuSep"));
-    const boss = item("bossStagger", t("header.display.names.bossStagger", "Boss stagger %"), !!this.showBossStagger, {
-      sortable: false,
-    });
-    boss.title = t("header.display.bossStaggerTip", "How far the boss's stagger gauge is worn down, on its HP bar");
-    menu.appendChild(boss);
+    // Aion2DpsMeter : « Étourdissement du boss % », « Numéros de rang », « Score
+    // d'équipement » et « Couleurs des stats » retirés du menu.
     // Beside the names (Settings' "Beside player names" was here before).
     const stat = this.partyStat;
     const cp = item("combatPower", t("settings.partyStat.options.combatPower", "Combat power"),
@@ -7207,7 +7212,8 @@ class DpsApp {
       sortable: false,
     });
     sceau.title = t("header.display.sceauTip", "The meter as a circle: boss HP outside, each player's share inside, your DPS in the centre");
-    menu.append(rank, cp, gs, deaths, crit, solo, sceau);
+    void rank; void gs;
+    menu.append(cp, deaths, crit, solo, sceau);
     // Parse: only in a build that ranks (build_features).
     if (window.a2Build?.parse) {
       const parse = item("parse", t("header.display.names.parse", "DPS percentile"), this.showParse === true, {
@@ -7243,7 +7249,7 @@ class DpsApp {
       sortable: false,
     });
     colours.title = t("header.display.statColoursTip", "Each stat in its own colour on the rows, the menu and the button");
-    menu.appendChild(colours);
+    void colours;
   }
 
   // Time to kill beside the battle timer: bosses only, and only with their HP
@@ -7504,7 +7510,8 @@ class DpsApp {
   }
 
   applyPartyStat(value) {
-    this.partyStat = pickSettingChoice("partyStat", value);
+    // Aion2DpsMeter : plus de score d'équipement à côté des pseudos.
+    this.partyStat = a2dNoGearScore(pickSettingChoice("partyStat", value));
     this.syncPreviewPartyStat();
     this.meterUI?.invalidateRows?.();
     this.detailsUI?.refreshPartyStat?.();
