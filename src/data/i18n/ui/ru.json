@@ -36,7 +36,8 @@
         "rank": "Номера мест",
         "crit": "Crit rate",
         "soloSkills": "Skills when solo",
-        "sceau": "Seal view"
+        "sceau": "Seal view",
+        "frise": "Strip view"
       },
       "sortBy": "Сортировать по этому",
       "menuTip": "Выберите, что показывают строки. Колесо или правый клик: следующий показатель",
@@ -52,7 +53,8 @@
       "rankTip": "Место каждой строки в текущей сортировке, перед значком класса",
       "critTip": "Each player's crit rate on the fight, beside the DPS",
       "soloSkillsTip": "Alone on the target: your skills under your row instead of a one-row list",
-      "sceauTip": "The meter as a circle: boss HP outside, each player's share inside, your DPS in the centre"
+      "sceauTip": "The meter as a circle: boss HP outside, each player's share inside, your DPS in the centre",
+      "friseTip": "The meter as a thin strip: boss HP and enrage, the DPS race in one bar, you on the right"
     },
     "updates": {
       "meter": "Доступна версия A2Tools DPS Meter {version}",

@@ -6816,6 +6816,11 @@ class DpsApp {
         this.renderMetricMenu();
         return;
       }
+      if (mode === "frise") {
+        window.A2dFrise?.setEnabled?.(!window.A2dFrise?.enabled?.());
+        this.renderMetricMenu();
+        return;
+      }
       if (mode === "sceau") {
         window.A2dSceau?.setEnabled?.(!window.A2dSceau?.enabled?.());
         this.renderMetricMenu();
@@ -7213,7 +7218,11 @@ class DpsApp {
     });
     sceau.title = t("header.display.sceauTip", "The meter as a circle: boss HP outside, each player's share inside, your DPS in the centre");
     void rank; void gs;
-    menu.append(cp, deaths, crit, solo, sceau);
+    const frise = item("frise", t("header.display.names.frise", "Strip view"), window.A2dFrise?.enabled?.() === true, {
+      sortable: false,
+    });
+    frise.title = t("header.display.friseTip", "The meter as a thin strip: boss HP and enrage, the DPS race in one bar, you on the right");
+    menu.append(cp, deaths, crit, solo, sceau, frise);
     // Parse: only in a build that ranks (build_features).
     if (window.a2Build?.parse) {
       const parse = item("parse", t("header.display.names.parse", "DPS percentile"), this.showParse === true, {
