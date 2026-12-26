@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "2.1.92",
+      "date": "2026-12-26",
+      "notes": {
+        "fr": [
+          "Nombres flottants seuls : dans Paramètres › Nombres flottants, décoche « Afficher le meter » pour ne garder que les nombres flottants par-dessus le jeu. Le meter revient avec le raccourci Afficher/masquer ou l'icône près de l'horloge de Windows.",
+          "Onglet Boss : tous les boss dans une seule liste (Abysses et boss de terrain réunis, sans catégories), en vie d'abord, puis par heure."
+        ],
+        "en": [
+          "Floating numbers only: in Settings › Floating Numbers, untick \"Show the meter\" to keep only the floating numbers over the game. The meter comes back with the Show/Hide hotkey or the icon by the Windows clock.",
+          "Boss tab: every boss in one list (Abyss and field bosses together, no categories), alive first, then by time."
+        ]
+      }
+    },
+    {
       "version": "2.1.91",
       "date": "2026-12-26",
       "notes": {
@@ -71,20 +85,6 @@
         "en": [
           "Seal view (display menu option): the meter as a circle. Gold ring: boss HP, red needle: time to enrage, coloured ring: each player's share. In the centre, your DPS, rank and percentile; the party as chips below.",
           "Day card: no longer shows mid-fight when the list is hidden."
-        ]
-      }
-    },
-    {
-      "version": "2.1.86",
-      "date": "2026-12-24",
-      "notes": {
-        "fr": [
-          "Nom de la cible en entier en haut du meter : trop long pour tenir à côté des boutons, il passe sur sa propre ligne, sans « … ».",
-          "Compétences en solo : seul sur la cible, tes 6 meilleures compétences s'affichent sous ta ligne (DPS, part de tes dégâts, total). Option « Compétences en solo » dans le menu d'affichage."
-        ],
-        "en": [
-          "Full target name at the top of the meter: too long to fit beside the buttons, it moves to its own line, without \"…\".",
-          "Skills when solo: alone on the target, your top 6 skills show under your row (DPS, share of your damage, total). \"Skills when solo\" option in the display menu."
         ]
       }
     }
