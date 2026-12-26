@@ -177,7 +177,7 @@
   const isBossEvent = (ev) => ev.kind === "boss";
   const renderEvents = (now) => eventRows(now, (ev) => !isBossEvent(ev));
 
-  function eventRows(now, keep) {
+  function eventRows(now, keep, asItems = false) {
     const tz = timeZone();
     const s = side();
     const list = DATA.events
@@ -195,7 +195,7 @@
       seen.add(key);
       const running = next.start <= now;
       const where = (ev.where || []).map(text).filter(Boolean).join(", ");
-      rows.push(row({
+      const html = row({
         name: text(ev.name) || ev.id,
         where,
         countdown: running ? `en cours · ${span(next.end - now)}` : `dans ${span(next.start - now)}`,
@@ -203,9 +203,11 @@
         cls: running ? "isLive" : next.start - now <= SOON_MS ? "isSoon" : "",
         alert: `ev:${key}`,
         tp: teleportText(ev.id, s),
-      }));
+      });
+      // Pour la liste unique des boss : en cours d'abord, puis par heure.
+      rows.push(asItems ? { rank: running ? 0 : 2, at: running ? next.end : next.start, html } : html);
     }
-    return rows.join("");
+    return asItems ? rows : rows.join("");
   }
 
   // Le flux annonce les boss 30 s trop tard (constaté en jeu le 2026-10-24) : −30 s par défaut.
@@ -221,13 +223,13 @@
       <span class="a2dCubeOpts"><button type="button" class="a2dCubeOpt" data-boss-shift="-30">−30</button><button type="button" class="a2dCubeOpt" data-boss-shift="-5">−5</button><b>${shift ? `${sign} s` : "0 s"}</b><button type="button" class="a2dCubeOpt" data-boss-shift="5">+5</button><button type="button" class="a2dCubeOpt" data-boss-shift="30">+30</button></span></li>`;
   }
 
+  // Aion2DpsMeter : tous les boss dans une seule liste (plus de « Abysses »,
+  // « En vie », « À venir »…) : en vie ou en cours d'abord, puis par heure.
   function renderBosses(now) {
-    const fixed = eventRows(now, isBossEvent);
-    const fixedHtml = fixed ? `<li class="a2dEvHead upcoming">Abysses · horaires fixes</li>${fixed}` : "";
-    return `${fixedHtml}${fixedHtml ? `<li class="a2dEvHead upcoming">Boss de terrain</li>` : ""}${renderFieldBosses(now)}`;
+    return renderFieldBosses(now, eventRows(now, isBossEvent, true));
   }
 
-  function renderFieldBosses(now) {
+  function renderFieldBosses(now, extra = []) {
     if (!serverId) return `<li class="a2dEvNote">Connecte-toi en jeu une fois : le meter saura ton serveur et affichera ses boss.</li>`;
     const s = side();
     const bosses = Object.entries(DATA.fieldBosses)
@@ -242,13 +244,11 @@
     bosses.sort((x, y) => order[x.group] - order[y.group]
       || (x.group === "up" ? (x.t.hp ?? 101) - (y.t.hp ?? 101) : 0)
       || (x.next || 0) - (y.next || 0));
-    const heads = { up: "En vie", window: "Réapparition imminente", upcoming: "À venir" };
-    let html = "";
-    let last = "";
+    const items = [...extra];
     let unknown = 0;
     for (const { id, b, t, next, group } of bosses) {
       if (group === "unknown") { unknown++; continue; }
-      if (group !== last) { last = group; html += `<li class="a2dEvHead ${group}">${heads[group]}</li>`; }
+      let html = "";
       const name = `${text(b.name) || "Boss"}${b.level ? ` · niv. ${b.level}` : ""}`;
       const where = text(b.where);
       const tp = teleportText(id, s || b.side);
@@ -265,7 +265,10 @@
       } else {
         html += row({ name, where, countdown: `dans ${span(next - now)}`, at: clock(next, now), cls: next - now <= SOON_MS ? "isSoon" : "", alert: `boss:${id}`, tp });
       }
+      items.push({ rank: group === "up" ? 0 : group === "window" ? 1 : 2, at: group === "up" ? (t.hp ?? 101) : next, html });
     }
+    items.sort((x, y) => x.rank - y.rank || x.at - y.at);
+    const html = items.map((i) => i.html).join("");
     let note = "";
     if (feed?.error) note = "Impossible de lire les timers pour le moment.";
     else if (!feed) note = "Lecture des timers…";
