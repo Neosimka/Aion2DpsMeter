@@ -400,7 +400,10 @@ fn bar_place(area: (i32, i32, i32, i32), size: (i32, i32), gap: i32, pieces: &[(
 pub fn note_moved(app: &tauri::AppHandle, label: &str) {
     // Where the window manager keeps the places, it says when a piece is
     // dropped (`note_dropped`); the window's own moves say nothing there.
-    if !editing() || !is_piece(label) || crate::platform::window::window_manager_places_windows() {
+    // Aion2DpsMeter : hors de l'éditeur, le meter lâché près d'un bord de
+    // l'écran s'y colle (`snap_to_edges`).
+    let edges = !editing() && label == "main" && edges_on(app);
+    if !(editing() || edges) || !is_piece(label) || crate::platform::window::window_manager_places_windows() {
         return;
     }
     // The report of the editor's own move (a snap), the button up: no drop.
@@ -446,8 +449,59 @@ pub fn note_moved(app: &tauri::AppHandle, label: &str) {
         watched.lock().unwrap_or_else(|p| p.into_inner()).remove(&label);
         if editing() {
             snap_window(&app, &window);
+        } else if label == "main" && edges_on(&app) {
+            snap_to_edges(&window);
         }
     });
+}
+
+/// Aion2DpsMeter : coller le meter aux bords de l'écran (activé sauf
+/// « false »).
+const EDGES_KEY: &str = "dpsMeter.snapEdges";
+/// À moins de 24 px (logiques) d'un bord, le meter s'y colle.
+const EDGE_REACH: f64 = 24.0;
+
+fn edges_on(app: &tauri::AppHandle) -> bool {
+    setting(app, EDGES_KEY).as_deref() != Some("false")
+}
+
+/// Lâché près d'un bord de l'écran (la zone de travail : sans la barre des
+/// tâches), le meter s'y colle ; ailleurs, il reste où il est.
+fn snap_to_edges(window: &tauri::WebviewWindow) {
+    let Some(rect) = rect_of(window) else { return };
+    let screens: Vec<_> = window
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(|m| {
+            let a = m.work_area();
+            (a.position.x, a.position.y, a.size.width, a.size.height)
+        })
+        .collect();
+    let reach = (EDGE_REACH * window.scale_factor().unwrap_or(1.0)).round() as i32;
+    let (x, y) = edge_snap(rect, &screens, reach);
+    if (x, y) != (rect.0, rect.1) {
+        tracing::debug!("Meter collé au bord : {},{} -> {x},{y}", rect.0, rect.1);
+        move_piece(window, (rect.0, rect.1), (x, y));
+    }
+}
+
+/// Le coin haut-gauche après collage : sur chaque axe, le bord le plus proche
+/// à moins de `reach` (début ou fin de l'écran où est le milieu du meter).
+pub fn edge_snap(rect: (i32, i32, i32, i32), screens: &[(i32, i32, u32, u32)], reach: i32) -> (i32, i32) {
+    let (x, y, w, h) = rect;
+    let (cx, cy) = (x + w / 2, y + h / 2);
+    let Some(&(sx, sy, sw, sh)) = screens.iter().min_by_key(|&&(sx, sy, sw, sh)| {
+        let dx = (sx - cx).max(cx - (sx + sw as i32)).max(0) as i64;
+        let dy = (sy - cy).max(cy - (sy + sh as i32)).max(0) as i64;
+        dx * dx + dy * dy
+    }) else {
+        return (x, y);
+    };
+    let axis = |at: i32, size: i32, start: i32, len: i32| -> i32 {
+        [start, start + len - size].into_iter().min_by_key(|t| (t - at).abs()).filter(|t| (t - at).abs() <= reach).unwrap_or(at)
+    };
+    (axis(x, w, sx, sw as i32), axis(y, h, sy, sh as i32))
 }
 
 /// The window manager says where a piece was dropped (KDE Wayland: KWin
@@ -538,6 +592,21 @@ pub fn snap(rect: (i32, i32, i32, i32), others: &[(i32, i32, i32, i32)], screens
 #[cfg(test)]
 mod tests {
     use super::snap;
+
+    #[test]
+    fn the_meter_sticks_to_a_near_screen_edge_and_stays_put_elsewhere() {
+        use super::edge_snap;
+        let screens = [(0, 0, 1920, 1040)];
+        // 10 px du bord gauche et 15 px du haut : collé au coin.
+        assert_eq!(edge_snap((10, 15, 400, 300), &screens, 24), (0, 0));
+        // Près du bord droit et du bas (barre des tâches exclue).
+        assert_eq!(edge_snap((1505, 730, 400, 300), &screens, 24), (1520, 740));
+        // Au milieu : ne bouge pas.
+        assert_eq!(edge_snap((700, 400, 400, 300), &screens, 24), (700, 400));
+        // Deuxième écran à droite.
+        let two = [(0, 0, 1920, 1040), (1920, 0, 1920, 1040)];
+        assert_eq!(edge_snap((1935, 500, 400, 300), &two, 24), (1920, 500));
+    }
 
     const SCREEN: [(i32, i32, u32, u32); 1] = [(0, 0, 2560, 1392)];
 
