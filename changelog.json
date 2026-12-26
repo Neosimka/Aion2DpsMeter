@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "2.1.89",
+      "date": "2026-12-26",
+      "notes": {
+        "fr": [
+          "Vue Frise (menu DPS) : le meter en bande fine. La vie du boss avec la marque de l'enrage, le chrono, la course des DPS en une seule barre aux couleurs de classe, et toi à droite avec ton DPS et ton percentile. Une seule des vues Frise et Sceau à la fois.",
+          "Menu DPS allégé : plus de « Étourdissement du boss % », « Numéros de rang », « Score d'équipement » ni « Couleurs des stats » (les couleurs restent)."
+        ],
+        "en": [
+          "Strip view (DPS menu): the meter as a thin strip. Boss HP with the enrage mark, the timer, the DPS race in one bar in class colours, and you on the right with your DPS and percentile. Only one of the Strip and Seal views at a time.",
+          "Lighter DPS menu: no more \"Boss stagger %\", \"Rank numbers\", \"Gear score\" or \"Stat colours\" (the colours stay)."
+        ]
+      }
+    },
+    {
       "version": "2.1.90",
       "date": "2026-12-25",
       "notes": {
@@ -69,20 +83,6 @@
         "en": [
           "Full target name at the top of the meter: too long to fit beside the buttons, it moves to its own line, without \"…\".",
           "Skills when solo: alone on the target, your top 6 skills show under your row (DPS, share of your damage, total). \"Skills when solo\" option in the display menu."
-        ]
-      }
-    },
-    {
-      "version": "2.1.85",
-      "date": "2026-12-23",
-      "notes": {
-        "fr": [
-          "Bouton ✦ BILAN sur la fiche du jour : le bilan de ta dernière run s'ouvre dans le meter (percentile du boss final, temps, DPS du groupe, morts, une ligne par joueur avec icône de classe et percentile par boss). ✕ pour revenir à ta journée.",
-          "Le bandeau doré de fin de donjon est retiré."
-        ],
-        "en": [
-          "✦ BILAN button on the day card: your last run's report opens inside the meter (final boss percentile, time, group DPS, deaths, one row per player with class icon and per-boss percentile). ✕ to go back to your day.",
-          "The gold end-of-dungeon banner is removed."
         ]
       }
     }
