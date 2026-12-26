@@ -1,16 +1,18 @@
 {
   "releases": [
     {
-      "version": "2.1.89",
+      "version": "2.1.91",
       "date": "2026-12-26",
       "notes": {
         "fr": [
           "Vue Frise (menu DPS) : le meter en bande fine. La vie du boss avec la marque de l'enrage, le chrono, la course des DPS en une seule barre aux couleurs de classe, et toi à droite avec ton DPS et ton percentile. Une seule des vues Frise et Sceau à la fois.",
-          "Menu DPS allégé : plus de « Étourdissement du boss % », « Numéros de rang », « Score d'équipement » ni « Couleurs des stats » (les couleurs restent)."
+          "Menu DPS allégé : plus de « Étourdissement du boss % », « Numéros de rang », « Score d'équipement » ni « Couleurs des stats » (les couleurs restent).",
+          "Contient aussi la vue Sceau compacte de la 2.1.90."
         ],
         "en": [
           "Strip view (DPS menu): the meter as a thin strip. Boss HP with the enrage mark, the timer, the DPS race in one bar in class colours, and you on the right with your DPS and percentile. Only one of the Strip and Seal views at a time.",
-          "Lighter DPS menu: no more \"Boss stagger %\", \"Rank numbers\", \"Gear score\" or \"Stat colours\" (the colours stay)."
+          "Lighter DPS menu: no more \"Boss stagger %\", \"Rank numbers\", \"Gear score\" or \"Stat colours\" (the colours stay).",
+          "Also includes the compact Seal view from 2.1.90."
         ]
       }
     },
