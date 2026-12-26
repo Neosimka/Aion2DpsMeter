@@ -1320,7 +1320,9 @@
         "colours": "Couleurs",
         "text": "Texte",
         "shown": "Compétences affichées"
-      }
+      },
+      "showMeter": "Afficher le meter (décoché : seulement les nombres flottants)",
+      "showMeterTip": "Décoché : le meter se cache et seuls les nombres flottants restent par-dessus le jeu. Il continue de lire les combats. Pour le faire revenir : le raccourci Afficher/masquer, ou un clic sur l'icône près de l'horloge de Windows."
     },
     "backup": {
       "title": "Sauvegarde",

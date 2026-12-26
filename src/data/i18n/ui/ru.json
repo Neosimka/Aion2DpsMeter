@@ -1303,7 +1303,9 @@
         "colours": "Цвета",
         "text": "Текст",
         "shown": "Показываемые умения"
-      }
+      },
+      "showMeter": "Show the meter (off: floating numbers only)",
+      "showMeterTip": "Off: the meter hides and only the floating numbers stay over the game. It keeps reading fights. To bring it back: the Show/Hide hotkey, or a click on the icon by the Windows clock."
     },
     "backup": {
       "title": "Резервная копия",
