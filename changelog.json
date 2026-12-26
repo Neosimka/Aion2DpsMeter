@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "2.1.93",
+      "date": "2026-12-26",
+      "notes": {
+        "fr": [
+          "Meter collé aux bords : lâché à moins de 24 px d'un bord de l'écran (au-dessus de la barre des tâches), il s'y colle, aux deux bords près d'un coin, sur chaque écran.",
+          "Nom de la cible plus discret en haut du meter : 12 px et moins gras, dans tous les styles d'overlay."
+        ],
+        "en": [
+          "Meter sticks to edges: dropped within 24 px of a screen edge (above the taskbar), it snaps to it, to both edges near a corner, on every screen.",
+          "Quieter target name at the top of the meter: 12 px and lighter, in every overlay style."
+        ]
+      }
+    },
+    {
       "version": "2.1.92",
       "date": "2026-12-26",
       "notes": {
@@ -71,20 +85,6 @@
         "en": [
           "Settings clean-up: no more A2 Tools account, backup, upload or feedback (automatic upload to a2tools.app is off), no more plugins or streaming, no more bar texture.",
           "Also removed: the two colour themes (the meter keeps its own), \"Hide out of combat\" (the day card takes over), a few fine settings (spacing, title size, colour strength, All Targets window, update rate) and the Stagger and Hits views of the DPS menu."
-        ]
-      }
-    },
-    {
-      "version": "2.1.87",
-      "date": "2026-12-24",
-      "notes": {
-        "fr": [
-          "Vue Sceau (option du menu d'affichage) : le meter en cercle. Anneau doré : la vie du boss, aiguille rouge : le temps avant l'enrage, anneau de couleurs : la part de chaque joueur. Au centre, ton DPS, ta place et ton percentile ; le groupe en pastilles dessous.",
-          "Fiche du jour : ne s'affiche plus en plein combat quand la liste est cachée."
-        ],
-        "en": [
-          "Seal view (display menu option): the meter as a circle. Gold ring: boss HP, red needle: time to enrage, coloured ring: each player's share. In the centre, your DPS, rank and percentile; the party as chips below.",
-          "Day card: no longer shows mid-fight when the list is hidden."
         ]
       }
     }
