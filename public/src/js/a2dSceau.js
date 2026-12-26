@@ -95,7 +95,13 @@
 
   window.A2dSceau = {
     enabled,
-    setEnabled(v) { try { localStorage.setItem(KEY, String(!!v)); } catch {} lastHtml = ""; tick(); },
+    setEnabled(v) {
+      try { localStorage.setItem(KEY, String(!!v)); } catch {}
+      // Une seule vue à la fois : le Sceau coupe la Frise.
+      if (v && window.A2dFrise?.enabled?.()) window.A2dFrise.setEnabled(false);
+      lastHtml = "";
+      tick();
+    },
   };
   const start = () => { setInterval(tick, 500); tick(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start, 600));

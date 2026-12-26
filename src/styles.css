@@ -12602,3 +12602,28 @@ body.a2dSceauOn .meter .a2dSolo { display: none !important; }
 .settingsRow[hidden] { display: none !important; }
 /* Aion2DpsMeter : retirés (services d'A2Tools, plugins, stream, réglages fins). */
 .settingsNavItem[hidden], .a2dRetire { display: none !important; }
+
+/* Aion2DpsMeter : vue Frise (a2dFrise.js). */
+body.a2dFriseOn .meter .list:not(.barPreviewList) { display: none !important; }
+body.a2dFriseOn .meter .a2dSolo { display: none !important; }
+.a2dFrise { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 5px; padding: 6px 6px 7px; color: #e8f1f4; text-shadow: var(--text-shadow); }
+.a2dFrise[hidden] { display: none; }
+.a2dFrise .frTop, .a2dFrise .frBottom { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.a2dFrise .frHp { position: relative; flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); }
+.a2dFrise .frHpFill { height: 100%; border-radius: 3px; background: #e3bd62; transition: width .4s ease; }
+.a2dFrise .frEnrage { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: #ff6b5b; }
+.a2dFrise .frPct { font-size: 11px; color: rgba(232,241,244,.7); min-width: 30px; text-align: right; }
+.a2dFrise .frTime { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.a2dFrise .frTime small { margin-left: 3px; font-size: 10px; font-weight: 400; color: #ff9a8f; }
+.a2dFrise .frRace { flex: 1; display: flex; gap: 2px; height: 24px; border-radius: 5px; overflow: hidden; min-width: 0; }
+.a2dFrise .frSeg { min-width: 3px; display: flex; align-items: center; gap: 5px; padding: 0 6px; overflow: hidden; white-space: nowrap;
+  font-size: 11px; background: color-mix(in srgb, var(--c) 55%, #0b0f12); transition: flex-grow .4s ease; }
+.a2dFrise .frSeg.me { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
+.a2dFrise .frSeg b { overflow: hidden; text-overflow: ellipsis; }
+.a2dFrise .frSeg em { font-style: normal; opacity: .85; }
+.a2dFrise .frMe { display: flex; align-items: center; gap: 6px; }
+.a2dFrise .frMe b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.a2dFrise .frP { font-weight: 700; font-size: 12px; padding: 1px 6px; border-radius: 5px; border: 1px solid currentColor; }
+.a2dFrise .t0 { color: #9d9d9d; } .a2dFrise .t25 { color: #1eff00; } .a2dFrise .t50 { color: #4aa3ff; } .a2dFrise .t75 { color: #b56cff; }
+.a2dFrise .t95 { color: #ff8000; } .a2dFrise .t99 { color: #e268a8; } .a2dFrise .t100 { color: #e5cc80; }
+@media (prefers-reduced-motion: reduce) { .a2dFrise .frHpFill, .a2dFrise .frSeg { transition: none; } }

@@ -37,7 +37,8 @@
         "hits": "Nombre de coups",
         "crit": "Taux de critique",
         "soloSkills": "Compétences en solo",
-        "sceau": "Vue Sceau"
+        "sceau": "Vue Sceau",
+        "frise": "Vue Frise"
       },
       "sortBy": "Trier par ceci",
       "menuTip": "Choisissez ce qu'affichent les lignes. Molette ou clic droit : métrique suivante",
@@ -57,7 +58,8 @@
       "ariaHits": "Affiche le nombre de coups",
       "critTip": "Le taux de critique de chaque joueur sur le combat, à côté du DPS",
       "soloSkillsTip": "Seul sur la cible : tes compétences sous ta ligne, au lieu d'une liste à une ligne",
-      "sceauTip": "Le meter en cercle : la vie du boss autour, la part de chaque joueur dedans, ton DPS au centre"
+      "sceauTip": "Le meter en cercle : la vie du boss autour, la part de chaque joueur dedans, ton DPS au centre",
+      "friseTip": "Le meter en bande fine : la vie du boss et l'enrage, la course des DPS en une barre, toi à droite"
     },
     "updates": {
       "meter": "Aion2DpsMeter {version} est disponible",
