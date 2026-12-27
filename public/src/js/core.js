@@ -807,6 +807,9 @@ class DpsApp {
     } catch {
       this.extraMetrics = [];
     }
+    // Aion2DpsMeter : noms fluo, à la couleur de la classe (option du menu DPS).
+    this.neonNames = this.safeGetStorage("dpsMeter.neonNames") === "true";
+    document.body.classList.toggle("a2dNeonNames", this.neonNames);
     // Aion2DpsMeter : « Étourdissement du boss % » retiré du menu, toujours masqué.
     this.showBossStagger = false;
     // Aion2DpsMeter : « Couleurs des stats » retiré du menu, les couleurs restent.
@@ -6818,6 +6821,13 @@ class DpsApp {
         this.renderMetricMenu();
         return;
       }
+      if (mode === "neonNames") {
+        this.neonNames = !this.neonNames;
+        this.safeSetStorage("dpsMeter.neonNames", String(this.neonNames));
+        document.body.classList.toggle("a2dNeonNames", this.neonNames);
+        this.renderMetricMenu();
+        return;
+      }
       if (mode === "frise") {
         window.A2dFrise?.setEnabled?.(!window.A2dFrise?.enabled?.());
         this.renderMetricMenu();
@@ -7224,7 +7234,9 @@ class DpsApp {
       sortable: false,
     });
     frise.title = t("header.display.friseTip", "The meter as a thin strip: boss HP and enrage, the DPS race in one bar, you on the right");
-    menu.append(cp, deaths, crit, solo, sceau, frise);
+    const neon = item("neonNames", t("header.display.names.neonNames", "Neon names"), !!this.neonNames, { sortable: false });
+    neon.title = t("header.display.neonNamesTip", "Player names glow in their class colour");
+    menu.append(cp, deaths, crit, solo, sceau, frise, neon);
     // Parse: only in a build that ranks (build_features).
     if (window.a2Build?.parse) {
       const parse = item("parse", t("header.display.names.parse", "DPS percentile"), this.showParse === true, {

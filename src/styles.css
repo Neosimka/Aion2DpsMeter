@@ -12634,3 +12634,11 @@ body.a2dFriseOn .meter .a2dSolo { display: none !important; }
 :root .header .bossNames .bossName, :root[data-a2d-skin] .header .bossNames .bossName {
   font-size: 12px !important; font-weight: 500 !important; letter-spacing: .04em !important;
 }
+
+/* Aion2DpsMeter : noms fluo (option du menu DPS) : la couleur de la classe,
+   éclaircie, avec un halo de la même couleur. */
+body.a2dNeonNames .list .item .name {
+  color: color-mix(in srgb, var(--class-fill, #5fd4ff) 70%, #ffffff) !important;
+  -webkit-text-stroke: 1.6px rgba(0, 0, 0, .6);
+  text-shadow: 0 0 4px var(--class-fill, #5fd4ff), 0 0 10px var(--class-fill, #5fd4ff);
+}
