@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "version": "2.1.94",
+      "date": "2026-12-27",
+      "notes": {
+        "fr": [
+          "Noms fluo (menu DPS) : les pseudos prennent la couleur de leur classe, éclaircie, avec un léger halo lumineux. Décoché par défaut."
+        ],
+        "en": [
+          "Neon names (DPS menu): player names take their class colour, brightened, with a soft glow. Off by default."
+        ]
+      }
+    },
+    {
       "version": "2.1.93",
       "date": "2026-12-26",
       "notes": {
@@ -71,20 +83,6 @@
           "Cleric's Divine Aura no longer turns a boss fight into an ordinary fight (Nasium, Nayatman, Veltiras, Valkan…); players' summons no longer count as the boss's adds.",
           "Floating numbers: the duration and number of slots of sticky crits can be set.",
           "Fixed: stale party rows when a fight resumes, a very long buff that broke the count, and the meter follows the game's process or window to hide or close."
-        ]
-      }
-    },
-    {
-      "version": "2.1.88",
-      "date": "2026-12-24",
-      "notes": {
-        "fr": [
-          "Ménage dans les Paramètres : plus de compte, de sauvegarde, d'envoi ni d'avis A2 Tools (l'envoi automatique sur a2tools.app est coupé), plus de plugins ni de stream, plus de texture des barres.",
-          "Retirés aussi : les deux thèmes de couleurs (le meter garde le sien), « Masquer hors combat » (la fiche du jour prend le relais), quelques réglages fins (espacement, taille du titre, intensité des couleurs, fenêtre de toutes les cibles, fréquence de mise à jour) et les vues « Étourdissement » et « Nombre de coups » du menu DPS."
-        ],
-        "en": [
-          "Settings clean-up: no more A2 Tools account, backup, upload or feedback (automatic upload to a2tools.app is off), no more plugins or streaming, no more bar texture.",
-          "Also removed: the two colour themes (the meter keeps its own), \"Hide out of combat\" (the day card takes over), a few fine settings (spacing, title size, colour strength, All Targets window, update rate) and the Stagger and Hits views of the DPS menu."
         ]
       }
     }
