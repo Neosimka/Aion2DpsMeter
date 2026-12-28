@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "2.1.95",
+      "date": "2026-12-28",
+      "notes": {
+        "fr": [
+          "Données du jeu à jour (A2Tools, 26–27/12) : les combats de la Chasse de Ludra (Rahu, Ketu, Réacteur de fusion, Ludra éternel) sont maintenant enregistrés dans l’Historique.",
+          "Boss final de chaque donjon et paliers de Transcendance corrigés ; nouveau contenu préparé (Void Arkanis, Transcendance de Frostwind Canyon, Chalice of Muspel Facile, raid Frozen Lament).",
+          "Corrigé : ta ligne garde ton nom quand le meter démarre alors que tu es déjà dans un donjon."
+        ],
+        "en": [
+          "Game data updated (A2Tools, Dec 26–27): Ludra's Challenge fights (Rahu, Ketu, Fusion Reactor, Eternal Ludra) now save to History.",
+          "Each dungeon's final boss and Transcendence stages fixed; new content ready (Void Arkanis, Frostwind Canyon Transcendence, Chalice of Muspel Easy, Frozen Lament raid).",
+          "Fixed: your own row keeps your name when the meter starts inside a dungeon."
+        ]
+      }
+    },
+    {
       "version": "2.1.94",
       "date": "2026-12-27",
       "notes": {
@@ -65,24 +81,6 @@
         ],
         "en": [
           "More compact Seal view: the circle goes from 220 to 140 px, text and player chips are tighter (about a third less height)."
-        ]
-      }
-    },
-    {
-      "version": "2.1.89",
-      "date": "2026-12-25",
-      "notes": {
-        "fr": [
-          "Boss mieux reconnus : quand le jeu n'envoie pas l'apparition du boss, le meter le retrouve à ses compétences (boss de la Saison 2, client Global du 23/12).",
-          "Aura divine du Clerc : elle ne fait plus prendre un combat de boss pour un combat ordinaire (Nasium, Nayatman, Veltiras, Valkan…) ; les invocations des joueurs ne comptent plus comme adds du boss.",
-          "Nombres flottants : durée et nombre de places des critiques qui restent à l'écran réglables.",
-          "Corrigés : des lignes de groupe périmées à la reprise d'un combat, un buff très long qui faussait le calcul, et le meter suit le processus du jeu ou sa fenêtre pour se cacher ou se fermer."
-        ],
-        "en": [
-          "Better boss recognition: when the game sends no boss spawn, the meter finds the boss from its skills (Season 2 bosses, Global client of 23 Dec).",
-          "Cleric's Divine Aura no longer turns a boss fight into an ordinary fight (Nasium, Nayatman, Veltiras, Valkan…); players' summons no longer count as the boss's adds.",
-          "Floating numbers: the duration and number of slots of sticky crits can be set.",
-          "Fixed: stale party rows when a fight resumes, a very long buff that broke the count, and the meter follows the game's process or window to hide or close."
         ]
       }
     }
