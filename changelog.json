@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.1.96",
+      "date": "2026-12-30",
+      "notes": {
+        "fr": [
+          "Patch du 30/12 : le meter reconnaît de nouveau ton personnage à la connexion (le jeu a déplacé cette info deux fois fin décembre). Ton butin et ton farm du jour comptent de nouveau.",
+          "Reshanta du milieu : les boss (Nahma, Dramos, Ducal, Marakha) partagent leurs kills et leurs PV ; l’Outer Reshanta compte comme l’Abysse pour le PvP.",
+          "L’Historique garde le nom de tes coéquipiers sur ton PC (désactivable dans Paramètres › Confidentialité) et indique combien de combats ses filtres cachent.",
+          "Corrigé : la classe d’un reroll qui restait fausse jusqu’au redémarrage, le lag en foule, et une sauvegarde de réglages qui ne restaure plus les dossiers de captures d’écran (sécurité)."
+        ],
+        "en": [
+          "December 30 patch: the meter recognises your character at login again (the game moved this record twice in late December), so your drops and today’s farm count again.",
+          "Middle Reshanta: its bosses (Nahma, Dramos, Ducal, Marakha) share kills and HP; Outer Reshanta counts as the Abyss for PvP.",
+          "History keeps your party members’ names on this PC (Settings › Privacy to turn off) and says how many fights its filters hide.",
+          "Fixed: an alt’s class staying wrong until restart, crowd lag, and settings backups no longer restore screenshot folders (security)."
+        ]
+      }
+    },
+    {
       "version": "2.1.95",
       "date": "2026-12-28",
       "notes": {
@@ -69,18 +87,6 @@
           "Strip view (DPS menu): the meter as a thin strip. Boss HP with the enrage mark, the timer, the DPS race in one bar in class colours, and you on the right with your DPS and percentile. Only one of the Strip and Seal views at a time.",
           "Lighter DPS menu: no more \"Boss stagger %\", \"Rank numbers\", \"Gear score\" or \"Stat colours\" (the colours stay).",
           "Also includes the compact Seal view from 2.1.90."
-        ]
-      }
-    },
-    {
-      "version": "2.1.90",
-      "date": "2026-12-25",
-      "notes": {
-        "fr": [
-          "Vue Sceau plus compacte : le cercle passe de 220 à 140 px, le texte et les pastilles des joueurs sont resserrés (environ un tiers de hauteur en moins)."
-        ],
-        "en": [
-          "More compact Seal view: the circle goes from 220 to 140 px, text and player chips are tighter (about a third less height)."
         ]
       }
     }
