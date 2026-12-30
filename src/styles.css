@@ -12641,6 +12641,8 @@ body.a2dNeonNames .list .item .name {
   color: color-mix(in srgb, var(--class-fill, #5fd4ff) 70%, #ffffff) !important;
   -webkit-text-stroke: 1.6px rgba(0, 0, 0, .6);
   text-shadow: 0 0 4px var(--class-fill, #5fd4ff), 0 0 10px var(--class-fill, #5fd4ff);
+}
+
 /* Saved fights the filters leave out, and a way back to all of them. */
 .historyPanel .historyHidden {
   display: flex;
