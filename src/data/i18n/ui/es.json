@@ -439,7 +439,11 @@
     "uploadOpen": "Abrir el registro de este combate en a2tools.app",
     "uploadWorking": "Subiendo…",
     "uploadDonePublic": "Subido. Enlace copiado: {url}",
-    "uploadDonePrivate": "Subido como privado. Enlace copiado: {url}"
+    "uploadDonePrivate": "Subido como privado. Enlace copiado: {url}",
+    "hiddenByFilters": "{n} combates ocultos por los filtros",
+    "hiddenByFiltersOne": "1 combate oculto por los filtros",
+    "clearFilters": "Quitar filtros",
+    "emptyFiltered": "Ningún combate coincide con estos filtros."
   },
   "settings": {
     "title": "Ajustes",
@@ -839,13 +843,14 @@
       "showMeter": "Desactivado: solo se ven tus plugins. El medidor sigue registrando combates y subiéndolos en segundo plano. Vuelve a mostrarlo aquí, con el atajo de mostrar/ocultar o con el botón del medidor en una ventana de plugin.",
       "clearOnZone": "Cuándo desaparece el último combate del medidor tras un cambio de zona. Todos los combates quedan en el Historial igualmente.",
       "hideWhenGameClosed": "El medidor se oculta mientras el juego no está abierto y vuelve cuando se inicia.",
-      "hideForGameMenus": "El medidor y todas las superposiciones se ocultan mientras un menú del juego, el inventario o el mapa está abierto, y vuelven al cerrarlo. Mantener Alt para el cursor las deja visibles para hacer clic.",
+      "hideForGameMenus": "El medidor y todas las superposiciones se ocultan mientras un menú del juego, el inventario o el mapa está abierto, y vuelven al cerrarlo. Mantener Alt para el cursor las deja visibles para hacer clic. No funciona en el modo de control AION 1: allí el cursor siempre está visible, así que las superposiciones seguirían ocultas.",
       "closeWithGame": "El medidor se cierra solo unos 10 segundos después de cerrar AION2. Si se abre antes que el juego, lo espera.",
       "hidePins": "El atajo de arriba oculta también los iconos y pines de los plugins, además de sus ventanas y el dock. Los nuevos siguen ocultos hasta la siguiente pulsación.",
       "hideWhenSolo": "El medidor se oculta mientras no estás en un grupo y vuelve cuando te unes a uno. El atajo de mostrar/ocultar lo sigue mostrando.",
       "hideOutOfCombat": "El medidor se oculta tras este tiempo fuera de combate y vuelve con el siguiente golpe. Sigue visible mientras Ajustes, Historial o Detalles están abiertos, o el ratón está encima.",
       "runAsAdmin": "Necesario para mostrar los FPS del juego. Windows lo pedirá cada vez que se inicie el medidor.",
       "shareData": "Comparte los temporizadores de jefes de campo y las Solicitudes de suministros de tu servidor con a2tools.app, para mantener A2Tools al día para todos: los jefes de tu mapa, los que ves morir y su vida, los tablones de solicitudes tras cada reinicio, las clasificaciones que abres y tus recolecciones con los niveles de tus habilidades de recolección. Con el complemento Roster, también los cambios de tu poder de combate y tu puntuación de equipo con los atributos y objetos que cambiaron con ellos, tu clase y tu nivel, para descubrir cómo calcula el juego el poder de combate. No se envía nada que identifique a tu personaje.",
+      "keepPartyNames": "Los combates guardados conservan los nombres de los miembros de tu grupo en este PC, y sus detalles los muestran. Los nombres nunca se suben ni se incluyen en las copias de seguridad. Si lo desactivas, vuelven a mostrarse ocultos (N****) y se borran los nombres guardados hasta ahora.",
       "pluginAutoUpdate": "Al iniciar el medidor, las actualizaciones de plugins se instalan solas, en segundo plano. Una actualización que pide algo nuevo sigue esperando tu confirmación.",
       "meterAnchor": "El borde del medidor que no se mueve cuando aparecen o desaparecen filas.",
       "parseAnim": "Cada percentil de DPS aparece de golpe al caer el jefe; el más alto, al final y más grande."
@@ -927,6 +932,7 @@
       "permStats": "Ver las estadísticas de tu personaje, como la reducción de reutilización",
       "permParty": "Ver los nombres y clases de los miembros de tu grupo",
       "permReady": "Ver cuántos de tu grupo han marcado Listo, no quiénes",
+      "permPartyRequests": "Ver las solicitudes pendientes para unirse a tu grupo",
       "permInventory": "Ver los objetos de la bolsa y el almacén personal de tu personaje",
       "permScreenshot": "Hacer capturas de su propia ventana, al portapapeles y a tu carpeta de capturas",
       "permHotkeys": "Usar los atajos que le asignes en Ajustes → Atajos de teclado (solo se le avisa de esos)",
@@ -943,6 +949,7 @@
       "chipCharacter": "Tu personaje",
       "chipParty": "Tu grupo",
       "chipReady": "Listos",
+      "chipPartyRequests": "Solicitudes de grupo",
       "chipStats": "Tus estadísticas",
       "chipLoot": "Tu botín",
       "chipInventory": "Bolsa y almacén",
@@ -976,6 +983,7 @@
     "runAsAdminTitle": "A2Tools - Ejecutar como administrador",
     "runAsAdminAsk": "Para mostrar los FPS del juego, el medidor debe ejecutarse como administrador.\n\n¿Reiniciar el medidor como administrador ahora? Windows lo pedirá cada vez que se inicie el medidor. Puedes desactivarlo en Ajustes.",
     "shareData": "Sincronizar datos útiles con A2Tools",
+    "keepPartyNames": "Guardar los nombres del grupo en el historial",
     "meterAnchor": {
       "label": "El medidor queda fijo en",
       "options": {
@@ -1454,7 +1462,11 @@
       "exploration": "Exploración",
       "normal": "Normal",
       "hard": "Difícil",
-      "level": "Nivel {n}"
+      "level": "Nivel {n}",
+      "raidEasy": "Fácil",
+      "raidNormal": "Normal",
+      "raidHard": "Difícil",
+      "raidChallenge": "Desafío"
     }
   },
   "presence": {

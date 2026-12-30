@@ -112,6 +112,10 @@
 //                                              "points" with `amount`: Abyss Points just gained, and
 //                                              "zone" with `abyss` true/false: the Abyss entered or
 //                                              left (the first map load of a meter started there too).
+//                                              Meter 2.1.32 on: `map`, the Abyss map entered (20 Lower,
+//                                              22 Middle, 23 Outer Reshanta: usage time tickets 3, 9
+//                                              and 13 of contentTimes), told again on moving between
+//                                              them; Outer Reshanta counts as the Abyss from 2.1.32.
 //   a2.on("combatEvent", ({ kind }) => ...)   a hit on you that you blocked ("block", a shield block
 //                                              or perfect block) or that missed you ("evade"), as it
 //                                              comes (permission "events:character", meter 2.1.27 on):
@@ -136,8 +140,8 @@
 //                                              meter 2.1.25 on): t = { entityId, player, name, class, level,
 //                                              gearScore, combatPower, legion, serverId, abyssGrade, side
 //                                              ("ally" / "enemy", null unknown) }, the player fields null for
-//                                              a monster; entityId null when it left the world. Clearing your
-//                                              target in the game sends nothing, so it stands until the next.
+//                                              a monster; entityId null when it left the world or you cleared
+//                                              your target (meter 2.1.31 on; before, it stood until the next).
 //   a2.on("stats", (s) => ...)                 your character's stats, at login and each time one changes
 //                                              (permission "events:stats", meter 2.0.96 on): s = { entity,
 //                                              stats: { [EStat id]: value }, cooldownReduction (percent: 4.3
@@ -157,6 +161,13 @@
 //                                              [{ id, name, class }], id as the "1b 92" HP packet's
 //                                              member, class "cleric"/"elementalist"/…, null where not
 //                                              known yet; at start and as it changes
+//   a2.on("partyRequests", (rows) => ...)    (permission "events:party-requests", meter 2.1.33 on):
+//                                              pending applications at start and as they change, each
+//                                              { postId, characterId, class, level, gearScore, name,
+//                                                serverId, combatPower, deadline }. characterId is a
+//                                              decimal string, class may be null, and names are null
+//                                              for folder plugins. deadline is server time in Unix
+//                                              milliseconds: compare it with a2.now().
 //   a2.on("ready", (r) => ...)                (permission "events:ready", meter 2.1.23 on) your party's
 //                                              Ready marks, counts only: { party, dungeon, leader, ready,
 //                                              others, othersReady }. party: the roster's key (one party);

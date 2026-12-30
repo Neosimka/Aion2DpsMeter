@@ -219,6 +219,7 @@ class DpsApp {
       language: "dpsMeter.language",
       debugLogging: "dpsMeter.debugLoggingEnabled",
       shareData: "dpsMeter.shareData",
+      keepPartyNames: "dpsMeter.keepPartyNames",
       pinMeToTop: "dpsMeter.pinMeToTop",
       mainPlayerNamesBold: "dpsMeter.mainPlayerNamesBold",
       showSupporterColors: "dpsMeter.showSupporterColors",
@@ -1784,10 +1785,13 @@ class DpsApp {
     // Someone joined or left, or the party ended: the rows kept from the last
     // fight name the old party, so they give way to what the backend sends.
     // An empty update then clears the meter (the party ended, its fights
-    // flushed) instead of being ignored below.
+    // flushed) instead of being ignored below, unless "Clear the meter" is
+    // Never: Leave Dungeon takes you out of the dungeon's party, so the
+    // party ending cleared the last fight that setting keeps.
+    const clearOn = this.safeGetSetting(this.storageKeys.clearOnZone) || SETTING_CHOICES.clearOnZone.fallback;
     const partyChanged = this._lastPartyGeneration != null && partyGeneration !== this._lastPartyGeneration;
     this._lastPartyGeneration = partyGeneration;
-    if (partyChanged && rows.length === 0) {
+    if (partyChanged && rows.length === 0 && clearOn !== "never") {
       // None kept: the next rows (yours, a new party's) are taken as they come.
       this.lastSnapshot = null;
       this._barsTargetLabel = null;
@@ -1796,7 +1800,7 @@ class DpsApp {
       this.meterUI?.onResetMeterUi?.();
       return;
     }
-    if (partyChanged && isOutOfCombat) {
+    if (partyChanged && isOutOfCombat && rows.length > 0) {
       this.lastSnapshot = rows;
     }
     // The zone changed as "Clear the meter" says (entering or leaving a
@@ -1805,7 +1809,6 @@ class DpsApp {
     // staying up until the next fight. Kept on teleports inside a dungeon,
     // and always with "Never". Waits 20 s at most: a teleport mid-fight
     // clears nothing.
-    const clearOn = this.safeGetSetting(this.storageKeys.clearOnZone) || SETTING_CHOICES.clearOnZone.fallback;
     const zoneMark = clearOn === "any" ? `any:${zoneGeneration}` : clearOn === "never" ? "never" : `instance:${instanceGeneration}`;
     if (this._zoneMark != null && zoneMark !== this._zoneMark && clearOn !== "never"
         && zoneMark.split(":")[0] === this._zoneMark.split(":")[0]) {
@@ -3460,6 +3463,7 @@ class DpsApp {
     this.debugLoggingCheckbox = document.querySelector(".debugLoggingCheckbox");
     this.runAsAdminCheckbox = document.querySelector(".runAsAdminCheckbox");
     this.shareDataCheckbox = document.querySelector(".shareDataCheckbox");
+    this.keepPartyNamesCheckbox = document.querySelector(".keepPartyNamesCheckbox");
     this.partyPresenceCheckbox = document.querySelector(".partyPresenceCheckbox");
     this.saveRawPacketsCheckbox = document.querySelector(".saveRawPacketsCheckbox");
     this.sendLogsBtn = document.querySelector(".sendLogsBtn");
@@ -3754,6 +3758,15 @@ class DpsApp {
         : ["dpsMeter.shareBossTimers", "dpsMeter.shareSupplyRequests"].some((k) => this.safeGetSetting(k) === "true");
       this.shareDataCheckbox.addEventListener("change", (event) => {
         this.safeSetSetting(this.storageKeys.shareData, event.target?.checked ? "true" : "false");
+      });
+    }
+    // Party members' names in saved fights, kept on this PC only
+    // (history/fight_history.rs KEEP_NAMES_KEY): on unless turned off;
+    // turned off, the backend deletes the names kept so far.
+    if (this.keepPartyNamesCheckbox) {
+      this.keepPartyNamesCheckbox.checked = this.safeGetSetting(this.storageKeys.keepPartyNames) !== "false";
+      this.keepPartyNamesCheckbox.addEventListener("change", (event) => {
+        this.safeSetSetting(this.storageKeys.keepPartyNames, event.target?.checked ? "true" : "false");
       });
     }
     // Run as administrator (Windows only: the game's frame rate needs it).

@@ -306,6 +306,7 @@ impl CaptureDispatcher {
                 if !running && is_aion_running {
                     self.port_detector.reset();
                     self.ping_tracker.reset();
+                    self.data_storage.clear_party_requests();
                     assemblers.clear();
                     sig_hits.clear();
                 }
@@ -350,6 +351,7 @@ impl CaptureDispatcher {
                     info!("No packets parsed for {}ms, resetting lock", now - last_parsed);
                     self.port_detector.reset();
                     self.ping_tracker.reset();
+                    self.data_storage.clear_party_requests();
                     assemblers.clear();
                     sig_hits.clear();
                 }
@@ -471,6 +473,11 @@ impl CaptureDispatcher {
                 if has_ping_now != had_ping_before {
                     self.port_detector.mark_packet_parsed();
                 }
+                // Your client's word that you cleared your target, which the
+                // server doesn't answer (`capture::target::client_targeting`).
+                if cap.dst_port == port && cap.src_port != port && !looks_like_tls(&cap.data) {
+                    self.data_storage.note_client_targeting(&cap.data, cap.captured_at_ms);
+                }
             }
 
             // Aion2DpsMeter : capture à la demande (les deux sens), pour décoder les positions.
@@ -571,7 +578,7 @@ impl CaptureDispatcher {
             } else {
                 order.push(cap.tcp_seq, &cap.data, cap.captured_at_ms)
             };
-            processor.set_override_timestamp(captured_at);
+            processor.set_live_capture_timestamp(captured_at);
             let mut parsed = false;
             for piece in pieces {
                 match piece {
@@ -608,7 +615,7 @@ impl CaptureDispatcher {
                     }
                 }
             }
-            processor.set_override_timestamp(None);
+            processor.set_live_capture_timestamp(None);
 
             let signature_locked =
                 unlocked && sig_hits.get(&key).map(|(c, _)| *c).unwrap_or(0) >= SIGNATURE_LOCK_THRESHOLD;
