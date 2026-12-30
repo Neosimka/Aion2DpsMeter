@@ -798,7 +798,15 @@ struct TargetState {
     entity: Option<i32>,
     seq: u64,
     event: serde_json::Value,
+    /// When a clear your client sent takes effect, unless a pick comes first
+    /// (`note_client_targeting`).
+    clear_due: Option<i64>,
 }
+
+/// How long a clear your client sent waits for a pick. Clicking a target
+/// sends a clear and then the pick within 0.5 s (0.46 s the longest of six in
+/// the 2026-12-21 recording); an Esc is followed by nothing.
+const TARGET_CLEAR_GRACE_MS: i64 = 600;
 
 /// The timeline and when it was last pruned.
 struct AbnormalLog {
@@ -867,6 +875,7 @@ struct Inner {
     low_id_entities: HashSet<i32>,
     /// Party roster from the `0x9702` packet, keyed by character name.
     party_members: HashMap<String, PartyMember>,
+    party_requests: crate::capture::party_requests::Pending,
     /// Members who have left the roster, as it last had them. A fight is saved
     /// again every 30 s until the next one, and members who leave the party
     /// before its last save would otherwise go out with no level, gear score
@@ -909,6 +918,8 @@ struct Inner {
     dungeon_entered: Option<(u32, i64)>,
     /// Your character's id, from the login record (`53 20`).
     local_dbid: Option<u64>,
+    /// Login records read this run (`note_local_dbid`).
+    login_records_read: u32,
     /// Power-scalar values observed per actor in its damage records. A summon
     /// inherits its owner's, so this links the two when no spawn packet (and
     /// therefore no `parent_key`) ever arrives — the case for a Cleric's Divine
@@ -1187,6 +1198,7 @@ impl DataStorage {
                 summon_spawn_ids: HashSet::new(),
                 low_id_entities: HashSet::new(),
                 party_members: HashMap::new(),
+                party_requests: Default::default(),
                 former_party_members: HashMap::new(),
                 joined_only: HashSet::new(),
                 party_roster_at_ms: 0,
@@ -1201,6 +1213,7 @@ impl DataStorage {
                 dungeon_run: None,
                 dungeon_entered: None,
                 local_dbid: None,
+                login_records_read: 0,
                 actor_power_scalars: HashMap::new(),
                 hostile_target_ids: HashSet::new(),
                 dead_entity_ids: HashSet::new(),
@@ -1871,7 +1884,9 @@ impl DataStorage {
     /// names no one.
     pub fn note_login_start(&self) {
         tracing::info!("login started");
-        self.inner.write().login_started = Some(now_ms());
+        let mut inner = self.inner.write();
+        inner.login_started = Some(now_ms());
+        inner.party_requests = Default::default();
     }
 
     pub fn local_character_name(&self) -> Option<String> {
@@ -1918,6 +1933,23 @@ impl DataStorage {
         if known && (inner.odyle_awaits_self_record || inner.odyle_owner.is_none()) {
             inner.odyle_owner = name.clone();
             inner.odyle_awaits_self_record = false;
+        }
+        // The game hands entity ids out again (zone loads, character
+        // switches), and the class an id's skills voted for was then its
+        // last holder's. Another player's spawn record clears it; you never
+        // get one for yourself, so a settled vote stayed on your row until
+        // the meter restarted: an alt Chanter shown as a Gladiator
+        // (2026-12-28). The self record comes on every login and zone load:
+        // an id that isn't the one you had, or another character's name,
+        // starts over (and `note_self_profile` names the class).
+        let other_character = inner.local_identity_from_game && inner.local_character_name != name;
+        if other_character {
+            inner.party_requests = Default::default();
+        }
+        if inner.local_player_id != Some(id) || other_character {
+            let key = id as i32;
+            inner.class_votes.remove(&key);
+            inner.actor_jobs.remove(&key);
         }
         set_game_identity(&mut inner, id, name);
         changed
@@ -2230,6 +2262,13 @@ impl DataStorage {
             _ => (None, None),
         };
         inner.self_profile = Some((name.to_string(), class.or(old_class), level.or(old_level)));
+        // The game's word on your class decides your entity's, over what its
+        // skills vote for (a borrowed skill, or a class the id's last holder
+        // left; see `set_local_identity_from_game`).
+        let yours = inner.local_identity_from_game && inner.local_character_name.as_deref() == Some(name);
+        if let (Some(job), Some(id), true) = (class, inner.local_player_id, yours) {
+            settle_class(&mut inner, id as i32, job);
+        }
     }
 
     /// Your gear score as the self record states it (sent on login and on
@@ -3786,11 +3825,15 @@ impl DataStorage {
 
     /// You selected `entity` (`capture::target`). Told only when it changed:
     /// the game sends it again as the target's own target changes. Clearing
-    /// the target sends nothing, so it stands until another is picked or it
-    /// leaves the world.
+    /// the target the server doesn't answer: your client's word for it is
+    /// read instead (`note_client_targeting`).
     pub fn note_target(&self, entity: i32) {
-        if self.target.lock().entity == Some(entity) {
-            return;
+        {
+            let mut target = self.target.lock();
+            target.clear_due = None;
+            if target.entity == Some(entity) {
+                return;
+            }
         }
         let event = {
             let inner = self.inner.read();
@@ -3851,12 +3894,47 @@ impl DataStorage {
     pub fn note_left_view(&self, id: i32) {
         let mut target = self.target.lock();
         if target.entity == Some(id) {
-            target.entity = None;
-            target.seq += 1;
-            target.event = serde_json::json!({ "at": now_ms(), "entityId": null, "player": false });
+            Self::drop_target(&mut target);
             drop(target);
             crate::capture::frame_tap::wake();
         }
+    }
+
+    /// A segment your client sent (`capture::target::client_targeting`), at
+    /// `at_ms`. A clear takes effect once `TARGET_CLEAR_GRACE_MS` pass with no
+    /// pick: looked at as the client's next segment comes, which it sends
+    /// every 50 ms or so.
+    pub fn note_client_targeting(&self, data: &[u8], at_ms: i64) {
+        let said = crate::capture::target::client_targeting(data);
+        let mut target = self.target.lock();
+        if target.clear_due.is_none() && said.is_empty() {
+            return;
+        }
+        let mut cleared = false;
+        if target.clear_due.is_some_and(|due| at_ms >= due) {
+            target.clear_due = None;
+            if target.entity.is_some() {
+                Self::drop_target(&mut target);
+                cleared = true;
+            }
+        }
+        for s in said {
+            target.clear_due = match s {
+                crate::capture::target::ClientTargeting::Pick => None,
+                crate::capture::target::ClientTargeting::Clear => Some(at_ms + TARGET_CLEAR_GRACE_MS),
+            };
+        }
+        drop(target);
+        if cleared {
+            crate::capture::frame_tap::wake();
+        }
+    }
+
+    /// No target now, as plugins hear it.
+    fn drop_target(target: &mut TargetState) {
+        target.entity = None;
+        target.seq += 1;
+        target.event = serde_json::json!({ "at": now_ms(), "entityId": null, "player": false });
     }
 
     /// Your target, if it changed since `seq` was read, and the count to ask
@@ -3944,9 +4022,21 @@ impl DataStorage {
     }
 
     /// Your character's id, from the login record (`53 20`): the id drops
-    /// name their owner by.
+    /// name their owner by. Logged (not the id), as "login record: local
+    /// player" is only when the entity changes: a "login started" with no
+    /// "your character's id read" after it is a login record the game moved.
     pub fn note_local_dbid(&self, dbid: u64) {
-        self.inner.write().local_dbid = Some(dbid);
+        let mut inner = self.inner.write();
+        inner.local_dbid = Some(dbid);
+        inner.login_records_read += 1;
+        tracing::info!("login record: your character's id read");
+    }
+
+    /// Login records read this run, and whether a login has begun with no
+    /// self record since: what a replay checks each login by.
+    pub fn login_progress(&self) -> (u32, bool) {
+        let inner = self.inner.read();
+        (inner.login_records_read, inner.login_started.is_some())
     }
 
     /// Your character's id from the login record, when read this run.
@@ -4458,6 +4548,7 @@ impl DataStorage {
     /// only while you are in a party; whoever had their slot has gone.
     pub fn note_party_join(&self, name: String, member: PartyMember) {
         let mut inner = self.inner.write();
+        inner.party_requests.remove(member.dbid);
         if inner.party_members.is_empty() || !inner.self_in_roster {
             return;
         }
@@ -4493,6 +4584,7 @@ impl DataStorage {
         // whose they are; the hook reads this storage, so no lock is held.
         self.run_before_reset();
         let mut inner = self.inner.write();
+        inner.party_requests = Default::default();
         let members = std::mem::take(&mut inner.party_members);
         inner.former_party_members.extend(members);
         inner.joined_only.clear();
@@ -4568,9 +4660,25 @@ impl DataStorage {
         })
     }
 
+    pub(crate) fn note_party_request(&self, update: crate::capture::party_requests::Update, now: u64) {
+        self.inner.write().party_requests.apply(update, now);
+    }
+
+    #[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+    pub(crate) fn clear_party_requests(&self) {
+        self.inner.write().party_requests = Default::default();
+    }
+
+    #[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+    pub(crate) fn party_requests(&self) -> Vec<crate::capture::party_requests::Application> {
+        let now = crate::capture::party_requests::now_ms();
+        self.inner.read().party_requests.snapshot(now)
+    }
+
     pub fn note_party_left(&self) {
         {
-            let inner = self.inner.read();
+            let mut inner = self.inner.write();
+            inner.party_requests = Default::default();
             if now_ms().saturating_sub(inner.party_ended_at_ms) < PARTY_LEFT_AFTER_END_MS {
                 return;
             }
@@ -5506,6 +5614,12 @@ fn vote_class(inner: &mut Inner, actor: i32, skill: i32) -> Option<Option<JobCla
         return None;
     }
     Some(inner.class_votes.entry(actor).or_default().vote(skill))
+}
+
+/// `actor` is `job`, settled: no skill it uses changes that (`ClassVotes`).
+fn settle_class(inner: &mut Inner, actor: i32, job: JobClass) {
+    inner.class_votes.insert(actor, ClassVotes { leader: Some(job), settled: true, ..Default::default() });
+    inner.actor_jobs.insert(actor, job);
 }
 
 /// Count one damage record into its target's and actor's aggregates.
@@ -6515,6 +6629,45 @@ mod tests {
         assert_eq!(s.own_events_since(seq).unwrap().1.len(), 1, "only the new one");
     }
 
+    /// Your client's clear drops the target once no pick follows it; one with
+    /// a pick right after (clicking a target) doesn't. Frames from the
+    /// 2026-12-21 recording.
+    #[test]
+    fn a_clear_your_client_sends_drops_the_target_unless_a_pick_follows() {
+        let hex = |s: &str| -> Vec<u8> { (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect() };
+        let (clear, pick, tick) = (hex("087AA366EB"), hex("092ABF3FE2D6"), hex("0EFC89506B8001633EC8C3"));
+        let s = DataStorage::new();
+        s.note_target(6478);
+        let (seq, picked) = s.target_since(0).unwrap();
+        assert_eq!(picked["entityId"], 6478);
+
+        // Clicked again: a clear, then the pick 0.46 s later.
+        s.note_client_targeting(&clear, 10_000);
+        s.note_client_targeting(&tick, 10_300);
+        s.note_client_targeting(&pick, 10_460);
+        s.note_client_targeting(&tick, 11_200);
+        assert!(s.target_since(seq).is_none(), "still the same target");
+
+        // The server's pick answers a pending clear as well.
+        s.note_client_targeting(&clear, 20_000);
+        s.note_target(6478);
+        s.note_client_targeting(&tick, 21_000);
+        assert!(s.target_since(seq).is_none());
+
+        // Esc: nothing follows.
+        s.note_client_targeting(&clear, 30_000);
+        s.note_client_targeting(&tick, 30_550);
+        assert!(s.target_since(seq).is_none(), "not before the grace");
+        s.note_client_targeting(&tick, 30_610);
+        let (seq, gone) = s.target_since(seq).unwrap();
+        assert!(gone["entityId"].is_null());
+
+        // With no target, a clear changes nothing.
+        s.note_client_targeting(&clear, 40_000);
+        s.note_client_targeting(&tick, 41_000);
+        assert!(s.target_since(seq).is_none());
+    }
+
     /// Your casts' charges go to plugins (Cooldowns), as the game counts them;
     /// anyone else's and casts without charges don't.
     #[test]
@@ -6627,6 +6780,60 @@ mod tests {
         }
         assert_eq!(s.inner.read().actor_jobs.get(&200), Some(&JobClass::Elementalist));
         assert!(!s.inner.read().class_votes.contains_key(&200));
+    }
+
+    /// An id a Gladiator held (settled after eight families) given to you,
+    /// an alt Chanter, at a zone load or character switch. You get no spawn
+    /// record for yourself, so the Gladiator stayed on your row until the
+    /// meter restarted (2026-12-28). The self record starts the id over, and
+    /// its class then decides yours.
+    #[test]
+    fn your_class_is_not_the_last_holder_of_your_id() {
+        let class_of = |s: &DataStorage, id: i32| s.inner.read().actor_jobs.get(&id).copied();
+        let use_skill = |s: &DataStorage, id: i32, code: i32, at: i64| {
+            let mut p = hit(id, 900, at, 100, false);
+            p.set_skill_code(code);
+            s.append_damage(p);
+        };
+        let gladiator_holds = |s: &DataStorage, id: i32| {
+            for f in 1..=8 {
+                use_skill(s, id, 11_000_000 + f * 10_000, f as i64);
+            }
+            assert_eq!(class_of(s, id), Some(JobClass::Gladiator));
+        };
+
+        // A self record without the class: your own skills vote afresh.
+        let s = DataStorage::new();
+        s.set_local_identity_from_game(17, Some("Main".into()));
+        gladiator_holds(&s, 5841);
+        s.set_local_identity_from_game(5841, Some("Alt".into()));
+        assert_eq!(class_of(&s, 5841), None, "the last holder's class goes");
+        use_skill(&s, 5841, 18_010_000, 20);
+        assert_eq!(class_of(&s, 5841), Some(JobClass::Chanter));
+
+        // With the class: yours at once, and a borrowed skill doesn't move it.
+        let s = DataStorage::new();
+        gladiator_holds(&s, 5841);
+        s.set_local_identity_from_game(5841, Some("Alt".into()));
+        s.note_self_profile("Alt", Some(JobClass::Chanter), Some(45));
+        assert_eq!(class_of(&s, 5841), Some(JobClass::Chanter));
+        for f in 1..=3 {
+            use_skill(&s, 5841, 11_000_000 + f * 10_000, 30 + f as i64);
+        }
+        assert_eq!(class_of(&s, 5841), Some(JobClass::Chanter));
+        assert_eq!(s.inner.read().target_combat[&900].actors[&5841].job, Some(JobClass::Chanter), "the row follows");
+
+        // The same character's self record again (a zone load that kept
+        // the id) keeps what your skills said.
+        let s = DataStorage::new();
+        s.set_local_identity_from_game(5841, Some("Alt".into()));
+        use_skill(&s, 5841, 18_010_000, 1);
+        s.set_local_identity_from_game(5841, Some("Alt".into()));
+        assert_eq!(class_of(&s, 5841), Some(JobClass::Chanter));
+
+        // Someone else's profile names no class for you.
+        s.note_self_profile("Other", Some(JobClass::Templar), None);
+        assert_eq!(class_of(&s, 5841), Some(JobClass::Chanter));
     }
 
     #[test]

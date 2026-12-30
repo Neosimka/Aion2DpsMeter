@@ -119,6 +119,12 @@ impl StreamProcessor {
         crate::clock::set_override(ts);
     }
 
+    #[cfg(feature = "desktop")]
+    pub(crate) fn set_live_capture_timestamp(&mut self, ts: Option<i64>) {
+        self.override_timestamp = ts;
+        crate::clock::set_live_capture_time(ts);
+    }
+
     /// Parse as many complete packets as possible from the buffer.
     /// Returns the number of bytes consumed.
     pub fn consume_stream(&mut self, buffer: &[u8]) -> usize {
@@ -324,6 +330,15 @@ impl StreamProcessor {
         self.parse_party_scope_packet(packet);
         self.parse_party_left_packet(packet);
         self.parse_party_join_packet(packet);
+        let prefix = read_varint(packet, 0).length;
+        if prefix > 0
+            && let Some(update) = packet.get(prefix as usize..).and_then(crate::capture::party_requests::parse)
+        {
+            // Live packet timestamps are pinned PC time. Adjust them to
+            // server time for deadlines, and keep replay timestamps as captured.
+            let now = crate::capture::party_requests::now_ms();
+            self.data_storage.note_party_request(update, now);
+        }
         self.parse_ready_packet(packet);
         self.parse_odyle_energy_packet(packet);
         self.parse_subscription_packet(packet);
@@ -343,6 +358,9 @@ impl StreamProcessor {
         }
         if let Some((dbid, id)) = login_record(packet) {
             self.data_storage.note_login_record(id);
+            if self.data_storage.local_dbid().is_some_and(|previous| previous != dbid) {
+                self.data_storage.clear_party_requests();
+            }
             self.data_storage.note_local_dbid(dbid);
         }
         self.parse_death_packet(packet);
@@ -2779,6 +2797,83 @@ fn login_record_december(packet: &[u8], body: usize) -> Option<(u64, i32)> {
     None
 }
 
+/// The login record since late December 2026 (`BE 8A` on 2026-12-28 and
+/// -29, Global, Windows and Linux), 6 to 110 ms after the login's start: the
+/// option data now leads, and your character's id comes twice at the end,
+/// the second time just before the entity.
+///
+/// ```text
+/// <len> BE 8A <option data: varint length, <size u32> 78 9C ...>
+///       <...> <dbid i64> <8 bytes> <u32> 01 <dbid i64> <entity varint>
+/// ```
+///
+/// Six seen, of two players (1,921 to 2,230 bytes, 388 after the option
+/// data): each entity was the one the self record named 7 s later, and the
+/// id the one that player's pickups (`1F 56`) gained items as (30 of 31; no
+/// other id's did). Unread, the meter learnt no id and counted no drop as
+/// yours, so Shugo's Ledger listed none (a player's report, 2026-12-29). The
+/// opcode moved twice in December (`53 20`, `17 D2`, `BE 8A`), so this is
+/// found by its shape, whatever the opcode: the zlib header at the front, and
+/// the id twice, 21 bytes apart, with a server id (1000 to 2999) in its top
+/// bits.
+fn login_record_by_shape(packet: &[u8], body: usize) -> Option<(u64, i32)> {
+    let b = packet.get(body..)?;
+    let options = read_varint(b, 0);
+    let o_at = usize::try_from(options.length).ok().filter(|&n| n > 0)?;
+    let after = o_at.checked_add(usize::try_from(options.value).ok()?)?;
+    let size = u32::from_le_bytes(b.get(o_at..o_at + 4)?.try_into().ok()?);
+    if b.get(o_at + 4..o_at + 6)? != [0x78, 0x9C] || !(1..=1_000_000).contains(&size) {
+        return None;
+    }
+    for v_len in 1..=3usize {
+        let Some(entity_at) = b.len().checked_sub(v_len) else { break };
+        let id = read_varint(b, entity_at);
+        if id.length != v_len as i32 || !(100..=9_999_999).contains(&id.value) {
+            continue;
+        }
+        let Some(first) = entity_at.checked_sub(29).filter(|&f| f >= after) else { continue };
+        let dbid = u64::from_le_bytes(b.get(entity_at - 8..entity_at)?.try_into().ok()?);
+        let again = u64::from_le_bytes(b.get(first..first + 8)?.try_into().ok()?);
+        if b[entity_at - 9] == 0x01 && dbid == again && (1000..=2999).contains(&(dbid >> 48)) {
+            return Some((dbid, id.value));
+        }
+    }
+    None
+}
+
+/// The login record since the game's 30 December 2026 patch (`65 43`,
+/// Global), 127 ms after the login's start: your character's id now leads,
+/// and the option data comes at the end.
+///
+/// ```text
+/// <len> 65 43 <dbid i64> 01 <entity varint> <10 × 00> <dbid i64> 00 00 00 00
+///       <...> <option data: ... 78 9C ...>
+/// ```
+///
+/// Three seen at one player's logins (1,919 to 1,921 bytes): each entity the
+/// one the self record named 7 s later, the id the one their pickups
+/// (`1F 56`) gained items as. Read on every packet, so held to all of it: a
+/// server id (1000 to 2999) in the id's top bits, the ten zero bytes, the id
+/// again, and a packet long enough to carry the zlib option data after them.
+fn login_record_id_first(packet: &[u8], body: usize) -> Option<(u64, i32)> {
+    let b = packet.get(body..)?;
+    let dbid = u64::from_le_bytes(b.get(0..8)?.try_into().ok()?);
+    if !(1000..=2999).contains(&(dbid >> 48)) || *b.get(8)? != 0x01 {
+        return None;
+    }
+    let id = read_varint(b, 9);
+    if !(1..=4).contains(&id.length) || !(100..=9_999_999).contains(&id.value) {
+        return None;
+    }
+    let zeros = 9 + id.length as usize;
+    let again = zeros + 10;
+    if b.get(zeros..again)?.iter().any(|&x| x != 0) || b.get(again..again + 8)? != dbid.to_le_bytes() {
+        return None;
+    }
+    let rest = b.get(again + 8..)?;
+    (rest.len() >= 300 && rest.windows(2).any(|w| w == [0x78, 0x9C])).then_some((dbid, id.value))
+}
+
 fn login_record(packet: &[u8]) -> Option<(u64, i32)> {
     let len = read_varint(packet, 0);
     if len.length <= 0 {
@@ -2787,6 +2882,12 @@ fn login_record(packet: &[u8]) -> Option<(u64, i32)> {
     let mut at = len.length as usize;
     if packet.get(at..at + 2)? == [0x17, 0xD2] {
         return login_record_december(packet, at + 2);
+    }
+    if let Some(found) = login_record_id_first(packet, at + 2) {
+        return Some(found);
+    }
+    if let Some(found) = login_record_by_shape(packet, at + 2) {
+        return Some(found);
     }
     if packet.get(at..at + 2)? != [0x53, 0x20] {
         return None;
@@ -5917,6 +6018,79 @@ mod tests {
         assert!(storage.take_combat_reset_requested());
     }
 
+    #[test]
+    #[cfg(feature = "desktop")]
+    fn party_requests_accepts_a_live_packet_pinned_to_a_fast_pc_clock() {
+        use crate::capture::party_requests::{Pending, parse, tests::APPLICATION};
+
+        let (_, mut processor) = processor();
+        let deadline = 1_798_569_540_000;
+        // The application has 24.32 s left, but this PC is 60 s fast.
+        let captured_at = deadline - 24_320 + 60_000;
+        processor.set_live_capture_timestamp(Some(captured_at));
+        let raw = crate::clock::now_ms();
+        let adjusted = crate::clock::now_ms_with_offset(-60_000);
+        processor.set_override_timestamp(Some(captured_at));
+        let replay = crate::clock::now_ms_with_offset(-60_000);
+        processor.set_override_timestamp(None);
+
+        assert_eq!(raw, captured_at);
+        assert_eq!(adjusted, deadline - 24_320);
+        assert_eq!(replay, captured_at);
+        let mut pending = Pending::default();
+        pending.apply(parse(APPLICATION).unwrap(), adjusted as u64);
+        assert_eq!(pending.snapshot(adjusted as u64).len(), 1);
+    }
+
+    #[test]
+    fn party_requests_join_and_session_reset_flow_through_packet_dispatch() {
+        use crate::capture::party_requests::tests::APPLICATION;
+
+        let (storage, mut processor) = processor();
+        let now = crate::clock::now_ms();
+        processor.set_override_timestamp(Some(now));
+        let id = (1313_u64 << 48) | 42;
+        let mut application = vec![(APPLICATION.len() + 1) as u8];
+        application.extend_from_slice(APPLICATION);
+        application[7..15].copy_from_slice(&id.to_le_bytes());
+        let deadline_offset = application.len() - 8;
+        application[deadline_offset..].copy_from_slice(&((now as u64) + 60_000).to_le_bytes());
+
+        processor.parse_perfect_packet(&application);
+        assert_eq!(storage.party_requests()[0].character_id, id);
+
+        // A synthetic join record shaped like a roster member. Use a valid
+        // world in the ID because the existing member parser checks it.
+        let mut join = vec![0x35, 0x0b, 0x97, 0x0c, 5];
+        join.extend((id + 1).to_le_bytes());
+        join.extend([7, b'T', b'e', b's', b't', b'M', b'o', b'b']);
+        join.extend([
+            0x21, 0, 0, 0, 45, 0, 0, 0, 0x8f, 6, 0, 0, 1, 0x21, 5, 0x21, 5, 3,
+            0x80, 0x56, 1, 0, 0, 0, 0, 0, 0, 1, 2,
+        ]);
+        assert!(party_join(&join).is_some());
+        processor.parse_perfect_packet(&join);
+        assert_eq!(storage.party_requests()[0].character_id, id);
+        join[5..13].copy_from_slice(&id.to_le_bytes());
+        processor.parse_perfect_packet(&join);
+        assert!(storage.party_requests().is_empty());
+
+        processor.parse_perfect_packet(&application);
+        assert_eq!(storage.party_requests().len(), 1);
+        processor.parse_perfect_packet(&[0x0b, 0x63, 0xe2, 3, 0x3f, 0, 0x53, 0]);
+        assert!(storage.party_requests().is_empty());
+
+        processor.parse_perfect_packet(&application);
+        assert_eq!(storage.party_requests().len(), 1);
+        processor.parse_perfect_packet(&[8, 0x1d, 0x97, 0, 0]);
+        assert!(storage.party_requests().is_empty());
+
+        processor.parse_perfect_packet(&application);
+        assert_eq!(storage.party_requests().len(), 1);
+        storage.clear_party_requests();
+        assert!(storage.party_requests().is_empty());
+    }
+
     fn processor() -> (Arc<DataStorage>, StreamProcessor) {
         let storage = Arc::new(DataStorage::new());
         let mut p = StreamProcessor::new(storage.clone(), Arc::new(SkillLookup::new()), Arc::new(NpcLookup::new()));
@@ -6090,6 +6264,96 @@ mod tests {
         let mut other = p.clone();
         other[3] = 0xD3;
         assert_eq!(login_record(&other), None, "another opcode");
+    }
+
+    /// A login record shaped like those of 2026-12-28 and -29 (`BE 8A`): the
+    /// option data's 1,527 bytes (a size, then zlib) first, then 388 bytes
+    /// ending with the id twice and entity 8970 (`8a 46`).
+    fn late_december_login_bytes(op: [u8; 2]) -> Vec<u8> {
+        let dbid = 0x0518_0000_0003_9895u64.to_le_bytes();
+        let mut body = op.to_vec();
+        body.extend([0xf7, 0x0b, 0x4a, 0x1e, 0x00, 0x00, 0x78, 0x9c]);
+        body.extend(vec![0x55; 1527 - 6]);
+        body.extend([0x00, 0x01, 0xde, 0x02]);
+        body.extend(vec![0x64; 388 - 4 - 31]);
+        body.extend(dbid);
+        body.extend([0; 8]);
+        body.extend([0xbf, 0x20, 0x00, 0x00, 0x01]);
+        body.extend(dbid);
+        body.extend([0x8a, 0x46]);
+        let len = body.len() as u32 + 4;
+        let mut packet = vec![(len as u8) | 0x80, (len >> 7) as u8];
+        packet.extend(body);
+        packet
+    }
+
+    #[test]
+    fn the_moved_login_record_names_you() {
+        let p = late_december_login_bytes([0xBE, 0x8A]);
+        assert_eq!(p.len(), 1921, "as long as the one captured");
+        assert_eq!(login_record(&p), Some((0x0518_0000_0003_9895, 8970)));
+        // Found by its shape: the opcode may move again.
+        assert_eq!(login_record(&late_december_login_bytes([0x41, 0x97])), Some((0x0518_0000_0003_9895, 8970)));
+
+        assert_eq!(login_record(&p[..p.len() - 1]), None, "cut short");
+        let mut once = p.clone();
+        once[p.len() - 30] ^= 1;
+        assert_eq!(login_record(&once), None, "the two ids differ");
+        let mut unzipped = p.clone();
+        unzipped[10] = 0x79;
+        assert_eq!(login_record(&unzipped), None, "no zlib header up front");
+        let mut no_mark = p.clone();
+        no_mark[p.len() - 11] = 0;
+        assert_eq!(login_record(&no_mark), None, "no 01 before the id");
+    }
+
+    /// A login record shaped like the 30 December patch's (`65 43`): the id,
+    /// 01, entity 2340 (`a4 12`), ten zero bytes, the id again, then the rest
+    /// with the zlib option data at byte 395, 1,919 bytes in all.
+    fn id_first_login_bytes(op: [u8; 2]) -> Vec<u8> {
+        let dbid = 0x0518_0000_0003_9895u64.to_le_bytes();
+        let mut body = op.to_vec();
+        body.extend(dbid);
+        body.extend([0x01, 0xa4, 0x12]);
+        body.extend([0; 10]);
+        body.extend(dbid);
+        body.extend([0x00, 0x00, 0x00, 0x00, 0xde, 0x02, 0x0c, 0x64, 0x64]);
+        body.extend(vec![0x64; 347]);
+        body.extend([0xf7, 0x0b, 0x4a, 0x1e, 0x00, 0x00, 0x78, 0x9c]);
+        body.extend(vec![0x55; 1522]);
+        let len = body.len() as u32 + 4;
+        let mut packet = vec![(len as u8) | 0x80, (len >> 7) as u8];
+        packet.extend(body);
+        packet
+    }
+
+    #[test]
+    fn the_login_record_of_the_30_december_patch_names_you() {
+        let p = id_first_login_bytes([0x65, 0x43]);
+        assert_eq!(p.len(), 1919, "as long as the one captured");
+        assert_eq!(login_record(&p), Some((0x0518_0000_0003_9895, 2340)));
+        // Found by its shape: the opcode may move again.
+        assert_eq!(login_record(&id_first_login_bytes([0x41, 0x97])), Some((0x0518_0000_0003_9895, 2340)));
+
+        let mut other = p.clone();
+        other[25] ^= 1;
+        assert_eq!(login_record(&other), None, "the two ids differ");
+        let mut gap = p.clone();
+        gap[17] = 7;
+        assert_eq!(login_record(&gap), None, "not ten zero bytes between them");
+        let mut no_mark = p.clone();
+        no_mark[12] = 0x02;
+        assert_eq!(login_record(&no_mark), None, "no 01 after the id");
+        let mut no_server = p.clone();
+        no_server[10] = 0;
+        no_server[11] = 0;
+        assert_eq!(login_record(&no_server), None, "no server id in the id's top bits");
+        assert_eq!(login_record(&p[..60]), None, "no option data after them");
+        let mut unzipped = p.clone();
+        let z = p.windows(2).position(|w| w == [0x78, 0x9c]).unwrap();
+        assert_eq!(z, 395);
+        unzipped[z] = 0x79;
+        assert_eq!(login_record(&unzipped), None, "no zlib header after them");
     }
 
     /// A Dimensional Invasion opening (2026-11-13 20:30 UTC+8): its 3-minute
