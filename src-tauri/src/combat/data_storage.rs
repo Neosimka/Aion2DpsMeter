@@ -3241,6 +3241,15 @@ impl DataStorage {
             return;
         }
 
+        // Aion2DpsMeter : un monstre sur un autre monstre, quel que soit le
+        // code de la compétence, n'est jamais un dégât de joueur : l'aide
+        // d'un boss qui le soigne d'un coup (Duanka : 5 % de ses PV, envoyé
+        // comme un coup) ou qui frappe un autre monstre. Compté, il gonflait
+        // les dégâts totaux du boss et faussait les parts de chacun.
+        if mob_on_mob(&inner, actor_id, target_id) {
+            return;
+        }
+
         // Track player skill usage. Exclude anything that spawned via a mob/summon
         // spawn (40/41 36) or has an owner: a real player never does, so such an
         // entity dealing class-band damage is a summon / spell-effect, not a player.
@@ -5622,6 +5631,33 @@ fn settle_class(inner: &mut Inner, actor: i32, job: JobClass) {
     inner.actor_jobs.insert(actor, job);
 }
 
+/// Aion2DpsMeter : un coup d'un monstre (ni invocation ni joueur) sur un autre
+/// monstre ou sur lui-même, comme le jeu les a annoncés.
+fn mob_on_mob(inner: &Inner, actor_id: i32, target_id: i32) -> bool {
+    inner.mob_storage.contains_key(&actor_id)
+        && inner.mob_storage.contains_key(&target_id)
+        && !inner.summon_storage.contains_key(&actor_id)
+        && !inner.confirmed_summon_ids.contains(&actor_id)
+        && !inner.summon_spawn_ids.contains(&actor_id)
+        && !inner.known_player_ids.contains(&actor_id)
+}
+
+/// Aion2DpsMeter : la pause, entre deux coups sur un boss revenu à ses PV
+/// pleins, après laquelle un nouvel essai commence.
+const RETRY_LULL_MS: i64 = 10_000;
+
+/// Aion2DpsMeter : un boss dont le jeu a donné les PV max et qui en a encore
+/// au moins 99 %.
+fn boss_at_full_hp(inner: &Inner, id: i32) -> bool {
+    if !inner.boss_entity_ids.contains(&id) {
+        return false;
+    }
+    match (inner.mob_current_hp.get(&id), inner.mob_hp_data.get(&id)) {
+        (Some(&now), Some(&max)) if max > 0 && now > 0 => now * 100 >= max * 99,
+        _ => false,
+    }
+}
+
 /// Count one damage record into its target's and actor's aggregates.
 fn apply_damage(inner: &mut Inner, pdp: &ParsedDamagePacket) {
     let skill_code = pdp.skill_code();
@@ -5630,11 +5666,27 @@ fn apply_damage(inner: &mut Inner, pdp: &ParsedDamagePacket) {
     let timestamp = pdp.timestamp();
     let packet_id = pdp.id();
     let voted = vote_class(inner, actor_id, skill_code);
+    let at_full_hp = boss_at_full_hp(inner, target_id);
 
     // Get or create target combat data
     let target_data = inner.target_combat.entry(target_id).or_insert_with(|| {
         TargetCombatData::new(target_id, timestamp)
     });
+
+    // Aion2DpsMeter : un nouvel essai. Après une pause de plus de 10 s, un
+    // boss revenu à ses PV pleins (reset après un wipe), ou à peine entamé
+    // par le coup d'un retardataire du wipe d'avant, recommence au coup qui
+    // arrive : l'essai ne compte plus ni la fin du wipe ni ce coup isolé
+    // (Rahu, 27/12 : 211 s au lieu de 256 chez un autre meter).
+    if at_full_hp
+        && target_data.last_damage_time > 0
+        && timestamp - target_data.last_damage_time > RETRY_LULL_MS
+        && timestamp - target_data.last_damage_time <= IDLE_RESET_MS
+    {
+        tracing::info!("Retry: target {} back at full HP after {}ms", target_id,
+            timestamp - target_data.last_damage_time);
+        *target_data = TargetCombatData::new(target_id, timestamp);
+    }
 
     // Idle reset check (30s gap)
     if target_data.last_damage_time > 0
@@ -7265,6 +7317,48 @@ mod tests {
         s.note_self_profile("Other", None, None);
         s.set_local_identity_from_game(1, Some("Other".into()));
         assert_eq!(s.local_profile().level, None, "another character starts unknown");
+    }
+
+    #[test]
+    fn a_boss_helpers_mending_blow_is_not_damage() {
+        let s = DataStorage::new();
+        s.append_mob(900, 2_400_001);
+        s.append_mob(950, 2_400_002);
+        s.append_damage(hit(101, 900, 1_000, 500, false));
+        // The helper's heal, sent as a blow with a skill outside the NPC band.
+        let mut mend = hit(950, 900, 1_500, 90_000, false);
+        mend.set_skill_code(20_100_000);
+        s.append_damage(mend);
+        // And the boss on itself.
+        let mut own = hit(900, 900, 1_600, 40_000, false);
+        own.set_skill_code(20_100_010);
+        s.append_damage(own);
+        let boss = &s.get_combat_snapshot()[&900];
+        assert_eq!(boss.total_damage, 500, "only the player's hit counts");
+        assert!(!boss.actors.contains_key(&950));
+        assert!(!boss.actors.contains_key(&900));
+    }
+
+    #[test]
+    fn a_retry_starts_when_the_boss_is_fought_again_at_full_hp() {
+        let s = DataStorage::new();
+        s.register_boss(900);
+        s.append_mob_hp(900, 1_000_000);
+        s.set_mob_current_hp(900, 1_000_000);
+        // A straggler of the wipe pokes the reset boss, then the pull 20 s later.
+        s.append_damage(hit(101, 900, 1_000, 500, false));
+        s.set_mob_current_hp(900, 999_500);
+        s.append_damage(hit(102, 900, 21_000, 700, false));
+        let boss = &s.get_combat_snapshot()[&900];
+        assert_eq!(boss.first_damage_time, 21_000, "the attempt starts with the pull");
+        assert_eq!(boss.total_damage, 700);
+
+        // Mid-fight, a lull at half HP keeps the attempt whole.
+        s.set_mob_current_hp(900, 500_000);
+        s.append_damage(hit(102, 900, 35_000, 700, false));
+        let boss = &s.get_combat_snapshot()[&900];
+        assert_eq!(boss.first_damage_time, 21_000);
+        assert_eq!(boss.total_damage, 1_400);
     }
 
     #[test]
