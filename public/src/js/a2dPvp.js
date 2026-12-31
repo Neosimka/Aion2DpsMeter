@@ -43,6 +43,19 @@
   // « Derniers combats » : tes kills, assists, kills du groupe et tes morts face
   // à un joueur ; un clic déplie le détail (a2d_pvp.rs, récap de mort d'A2Tools).
   const RECENT = 5;
+  // Le tueur : son nom, ou sa classe quand le jeu le cache (l'Outland de
+  // l'Abysse montre les autres joueurs sans nom).
+  function killerName(e) {
+    const who = e.recap?.killer || {};
+    const n = String(who.name || e.name || "").trim();
+    if (n && n !== "?") return n;
+    return who.class ? `un ${CLASS_FR[who.class] || who.class} sans nom` : "un joueur sans nom";
+  }
+  // Sa compétence qui t'a fait le plus mal.
+  function topSkill(r) {
+    const s = (r?.skills || [])[0];
+    return s ? skillName(s.id, s.name) : "";
+  }
   function recentHtml(list) {
     if (!list?.length) return "";
     // v2 compacte : les 5 derniers, le reste au clic (le combat ouvert reste).
@@ -59,13 +72,13 @@
           const skills = (r.skills || []).map((s) => ({ name: skillName(s.id, s.name), hits: s.hits, dmg: s.damage }));
           const assists = (r.assists || []).map((a) => `<div class="a2dPvpAs"><span>${esc(a.name || "?")}${a.class ? ` <small>${esc(CLASS_FR[a.class] || "")}</small>` : ""}</span><span>${short(a.damage)}</span></div>`).join("");
           detail = `<div class="a2dPvpDet">
-            <div class="a2dPvpSum">${esc(who.name || e.name)} t'a infligé <b>${short(r.damage)}</b> en ${r.hits || 0} coups${r.durationMs ? ` · ${secs(r.durationMs)}` : ""}${r.dps ? ` · ${short(r.dps)}/s` : ""}</div>
+            <div class="a2dPvpSum">${esc(killerName(e))} t'a infligé <b>${short(r.damage)}</b> en ${r.hits || 0} coups${r.durationMs ? ` · ${secs(r.durationMs)}` : ""}${r.dps ? ` · ${short(r.dps)}/s` : ""}</div>
             ${prof ? `<div class="a2dPvpProf">${esc(prof)}${who.gearScore ? ` · GS ${fmt(who.gearScore)}` : ""}</div>` : ""}
             ${skills.length ? skillTable(skills, r.damage) : ""}
             ${assists ? `<div class="a2dPvpAsHead">Ses aides</div>${assists}` : ""}</div>`;
         }
         return `<div class="a2dPvpEv isDeath${open ? " isOpen" : ""}" data-pvp-ev="${esc(k)}">
-          <span class="a2dPvpEvIc">☠</span><span class="a2dPvpEvWho">Tué par <b>${esc(e.name)}</b>${prof ? `<small>${esc(prof)}</small>` : ""}</span>
+          <span class="a2dPvpEvIc">☠</span><span class="a2dPvpEvWho">Tué par <b>${esc(killerName(e))}</b>${topSkill(r) ? ` <small>avec ${esc(topSkill(r))}</small>` : ""}${prof ? `<small>${esc(prof)}</small>` : ""}</span>
           <span class="a2dPvpEvV">${short(r.damage)}<small>${hhmm(e.at)}</small></span></div>${detail}`;
       }
       const f = e.fight;

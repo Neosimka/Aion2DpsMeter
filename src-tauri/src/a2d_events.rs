@@ -14,6 +14,19 @@ pub fn a2d_character(app: tauri::AppHandle) -> Option<Value> {
     crate::plugins::character(&app)
 }
 
+/// Aion2DpsMeter : le meter sait-il quel personnage est le tien ? `combat` :
+/// il a compté des dégâts dans les 3 dernières minutes (le jeu tourne et la
+/// capture marche) ; `known` : il connaît l'entité de ton personnage. Les deux
+/// fois où le jeu a déplacé sa fiche de connexion (décembre 2026), `known`
+/// restait faux et le butin et le farm du jour restaient vides sans rien dire.
+#[tauri::command]
+pub fn a2d_self_status(state: tauri::State<'_, crate::app::AppState>) -> Value {
+    let storage = &state.data_storage;
+    let now = crate::clock::now_ms();
+    let combat = storage.last_damage_ms().is_some_and(|at| now - at < 3 * 60_000);
+    serde_json::json!({ "combat": combat, "known": storage.local_player_id().is_some() })
+}
+
 /// Les timers des boss de terrain d'un serveur (flux d'a2tools.app), ou None
 /// si ce serveur n'en a pas encore.
 #[tauri::command]

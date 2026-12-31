@@ -166,6 +166,51 @@ pub struct PlayerLine {
     pub active_ms: Option<i64>,
     /// Chaque mort, en ms depuis le premier coup, et le retour en vie.
     pub deaths: Vec<DeathLine>,
+    /// Aion2DpsMeter 2.1.97 : ses compétences qui ont fait le plus de dégâts
+    /// (au plus 8), pour les builds de la légion par classe sur le site.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub skills: Vec<SkillLine>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct SkillLine {
+    pub code: i32,
+    pub name: String,
+    pub dmg: i64,
+    pub hits: i32,
+    pub crit: i32,
+}
+
+/// Les compétences d'un joueur gardées pour le site.
+const MAX_SKILLS: usize = 8;
+/// La courbe des dégâts du groupe : un point toutes les 5 s, au plus 360 (30 min).
+const CURVE_STEP_MS: i64 = 5_000;
+const CURVE_MAX: usize = 360;
+
+/// Les dégâts cumulés du groupe (les membres envoyés et les autres) à la fin
+/// de chaque tranche de 5 s : le site en tire les PV du boss pendant le
+/// combat (PV max moins ce cumul). Les dégâts d'une compétence sont répartis
+/// également sur ses coups, comme le replay du meter.
+fn damage_curve(record: &FightRecord) -> Vec<i64> {
+    let duration = record.duration_ms.max(0);
+    if duration <= 0 {
+        return Vec::new();
+    }
+    let n = ((duration + CURVE_STEP_MS - 1) / CURVE_STEP_MS).clamp(1, CURVE_MAX as i64) as usize;
+    let step = (duration as f64 / n as f64).max(1.0);
+    let mut buckets = vec![0f64; n];
+    for skill in &record.details.skills {
+        if skill.hit_timestamps.is_empty() || skill.dmg <= 0 {
+            continue;
+        }
+        let each = skill.dmg as f64 / skill.hit_timestamps.len() as f64;
+        for &t in &skill.hit_timestamps {
+            let i = ((t.max(0) as f64) / step) as usize;
+            buckets[i.min(n - 1)] += each;
+        }
+    }
+    let mut sum = 0f64;
+    buckets.iter().map(|b| { sum += b; sum.round() as i64 }).collect()
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -216,6 +261,13 @@ pub struct FightPayload {
     pub outcome: String,
     pub uploader: String,
     pub players: Vec<PlayerLine>,
+    /// Aion2DpsMeter 2.1.97 : le boss final du donjon (la run s'arrête à son
+    /// kill), pour le classement des runs les plus rapides sur le site.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub final_boss: bool,
+    /// Aion2DpsMeter 2.1.97 : la courbe des dégâts du groupe (voir `damage_curve`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dmg_curve: Vec<i64>,
 }
 
 /// Le résumé à envoyer, avec seulement les membres. `None` si aucun membre
@@ -270,6 +322,7 @@ pub fn build_payload(
                 heal: heal.get(&a.actor_id).copied().unwrap_or(0),
                 active_ms: active_ms(stamps.get(&a.actor_id).cloned().unwrap_or_default(), battle_ms),
                 deaths: deaths.get(&a.actor_id).cloned().unwrap_or_default(),
+                skills: top_skills(record, a.actor_id),
             }
         })
         .filter(|p| p.damage > 0 || p.heal > 0)
@@ -295,7 +348,28 @@ pub fn build_payload(
         outcome: crate::history::summary::outcome(record).to_string(),
         uploader: uploader.to_string(),
         players,
+        final_boss: crate::history::summary::of(record).final_boss,
+        dmg_curve: damage_curve(record),
     })
+}
+
+/// Les compétences d'un joueur, les plus de dégâts d'abord (DoT et coups
+/// directs d'une même compétence réunis).
+fn top_skills(record: &FightRecord, actor: i32) -> Vec<SkillLine> {
+    let mut by: Vec<SkillLine> = Vec::new();
+    for s in record.details.skills.iter().filter(|s| s.actor_id == actor && s.dmg > 0) {
+        match by.iter_mut().find(|l| l.code == s.code) {
+            Some(l) => {
+                l.dmg += s.dmg as i64;
+                l.hits += s.time;
+                l.crit += s.crit;
+            }
+            None => by.push(SkillLine { code: s.code, name: s.name.clone(), dmg: s.dmg as i64, hits: s.time, crit: s.crit }),
+        }
+    }
+    by.sort_by(|a, b| b.dmg.cmp(&a.dmg));
+    by.truncate(MAX_SKILLS);
+    by
 }
 
 // ---------- Vrais pseudos ----------
@@ -1028,7 +1102,7 @@ mod tests {
             "details": {"targetId": 1, "maxHp": 5000, "totalTargetDamage": 1000, "battleTime": 100_000,
                         "startTime": 0, "pingHistory": [], "healSkills": [],
                         "skills": [
-                          {"actorId": 1, "code": 1, "name": "a", "time": 1, "dmg": 600, "multiHitCount": 0, "multiHitDamage": 0, "crit": 0, "parry": 0, "back": 0, "perfect": 0, "double": 0, "regen": 0},
+                          {"actorId": 1, "code": 1, "name": "a", "time": 2, "dmg": 600, "multiHitCount": 0, "multiHitDamage": 0, "crit": 1, "parry": 0, "back": 0, "perfect": 0, "double": 0, "regen": 0, "hitTimestamps": [1000, 12000]},
                           {"actorId": 2, "code": 1, "name": "a", "time": 1, "dmg": 400, "multiHitCount": 0, "multiHitDamage": 0, "crit": 0, "parry": 0, "back": 0, "perfect": 0, "double": 0, "regen": 0}
                         ]},
             "actors": [
@@ -1046,6 +1120,10 @@ mod tests {
         assert_eq!(p.players[0].damage, 600);
         assert_eq!(p.players[0].dps, 6);
         assert_eq!(p.players[0].share, 60.0);
+        assert_eq!(p.players[0].skills, vec![SkillLine { code: 1, name: "a".into(), dmg: 600, hits: 2, crit: 1 }]);
+        // 100 s en 20 tranches de 5 s : 300 dans la 1re, 300 de plus dans la 3e.
+        assert_eq!(p.dmg_curve.len(), 20);
+        assert_eq!((p.dmg_curve[0], p.dmg_curve[1], p.dmg_curve[2], p.dmg_curve[19]), (300, 300, 600, 600));
         assert!(build_payload(&record, Category::Boss, &HashSet::new(), "x", &HashMap::new()).is_none());
         // Le format attendu par netlify/lib/fights.mjs (validateFight) du site.
         let json = serde_json::to_value(&p).unwrap();

@@ -65,6 +65,14 @@
       if (id >= 1000) store.set("a2d.lastServer", String(id));
       if (state.char?.name) store.set("a2d.hubName", state.char.name);
     } catch {}
+    try { state.self = await invoke("a2d_self_status"); } catch { state.self = null; }
+  }
+  // Le meter capte des combats mais ne sait pas quel personnage est le tien :
+  // ton butin et ton farm du jour ne sont alors pas comptés (fiche de connexion
+  // du jeu pas lue, comme après les patchs de fin décembre 2026).
+  function selfWarning() {
+    if (!state.self?.combat || state.self.known) return "";
+    return `<div class="card selfWarn" style="margin-bottom:14px;border-color:var(--red);background:var(--redBg)"><div class="empty" style="text-align:left"><b style="color:var(--red)">⚠ Personnage non reconnu : butin non compté</b>Le meter voit des combats mais ne sait pas lequel des joueurs est toi. Ton butin, ton farm du jour et tes records ne sont pas comptés tant que ça dure. Reconnecte ton personnage (sélection du personnage, puis retour en jeu) : le jeu renvoie alors sa fiche de connexion. Si l'avertissement reste, le jeu l'a peut-être encore changée : préviens Renaud et mets le meter à jour dès qu'une version sort.</div></div>`;
   }
   async function readFights() { try { state.fights = await invoke("get_fight_history"); } catch { state.fights = state.fights || []; } }
   // Le butin du jour (journal du meter, depuis la réinitialisation quotidienne).
@@ -460,7 +468,7 @@
       : `<span class="note">Connecte-toi avec le meter ouvert : il lira ta collection.</span>`}</div>`;
     const lastNews = (state.news?.items || []).filter((it) => !isNoise(it))[0];
     const gaz = lastNews ? `<div class="chron"><h3>La gazette <a data-go="gazette">tout lire</a></h3><b>${esc(lastNews.title)}</b><div class="note">${esc(artDate(lastNews))}</div>${(lastNews.digest?.highlights || []).length ? `<div class="tags">${lastNews.digest.highlights.slice(0, 4).map((h) => `<span class="tag">${esc(typeof h === "string" ? h : h.text || h.label || "")}</span>`).join("")}</div>` : ""}</div>` : "";
-    return `${banner}<div class="camp"><div>${c?.name ? alerts : noChar}</div><div>${horloge(now)}${gaz}${chron}${pets}</div></div>`;
+    return `${banner}${selfWarning()}<div class="camp"><div>${c?.name ? alerts : noChar}</div><div>${horloge(now)}${gaz}${chron}${pets}</div></div>`;
   }
 
   // ---------- la semaine (a2dWeek.js) : farm et PA du jour, Transcendance, rappel ----------
@@ -768,8 +776,8 @@
   function pageFiche(now) {
     const name = myName();
     if (!name) return page("", "Ma fiche", "Ta progression et ton équipement, lus sur le site de la légion.", noChar);
-    const seg = `<div class="seg">${[["prog", "Progression"], ["rec", "Mes records"], ["gear", "Équipement"]].map(([k, n]) => `<button type="button" data-fiche="${k}" class="${state.ficheTab === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
-    const body = state.ficheTab === "gear" ? gearHtml(name) : state.ficheTab === "rec" ? recordsHtml(name, now) : progHtml(name, now);
+    const seg = `<div class="seg">${[["prog", "Progression"], ["rec", "Mes records"], ["pvp", "PvP"], ["gear", "Équipement"]].map(([k, n]) => `<button type="button" data-fiche="${k}" class="${state.ficheTab === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
+    const body = state.ficheTab === "gear" ? gearHtml(name) : state.ficheTab === "rec" ? recordsHtml(name, now) : state.ficheTab === "pvp" ? pvpHtml(now) : progHtml(name, now);
     return page("", `La fiche de ${esc(name)}`, "Lue sur le site de la légion : relevés de chaque nuit, combats envoyés par le meter, armurerie officielle.", `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center">${seg}<span class="grow"></span><button type="button" class="btn sm" data-url="${SITE}#joueur/${encodeURIComponent(name)}">Ouvrir sur le site</button></div>${body}`);
   }
   const loadingBox = (r, what) => `<div class="card"><div class="empty">${r?.error ? `<b>${esc(what)} indisponible</b>${esc(r.error)}` : `Lecture ${esc(what)}…`}</div></div>`;
@@ -798,6 +806,47 @@
   // par personnage, sans passer par le site. « nouveau » : battu ces 7 derniers jours.
   const REC_NEW_MS = 7 * 24 * 3600 * 1000;
   let bestsLoading = false, dungeonNames = null;
+  // ---------- Ma fiche › PvP : tes kills et qui t'a tué, depuis le lancement du meter (a2d_pvp.rs) ----------
+  let pvpLoading = false;
+  function readPvp() {
+    if (pvpLoading || (state.pvp && Date.now() - state.pvpAt < 15_000)) return;
+    pvpLoading = true;
+    invoke("a2d_pvp_state")
+      .then((v) => { state.pvp = v || {}; })
+      .catch(() => { state.pvp = state.pvp || {}; })
+      .finally(() => { state.pvpAt = Date.now(); pvpLoading = false; render(); });
+  }
+  const PVP_CLASS = { gladiator: "Gladiateur", templar: "Templier", ranger: "Rôdeur", assassin: "Assassin", sorcerer: "Sorcier", cleric: "Clerc", elementalist: "Spiritualiste", chanter: "Aède", fighter: "Pugiliste" };
+  function pvpHtml(now) {
+    readPvp();
+    const v = state.pvp;
+    if (!v) return loadingBox(null, "de ton PvP");
+    const deaths = (v.recent || []).filter((e) => e.type === "death");
+    const killer = (e) => {
+      const who = e.recap?.killer || {};
+      const n = String(who.name || e.name || "").trim();
+      return n && n !== "?" ? n : who.class ? `un ${PVP_CLASS[who.class] || who.class} sans nom` : "un joueur sans nom";
+    };
+    // Qui t'a tué le plus souvent, et avec quoi.
+    const by = {};
+    for (const e of deaths) {
+      const k = killer(e);
+      const b = (by[k] ||= { n: 0, dmg: 0, cls: e.recap?.killer?.class, cp: e.recap?.killer?.combatPower, skills: {} });
+      b.n++; b.dmg += Number(e.recap?.damage) || 0;
+      for (const sk of e.recap?.skills || []) { const nm = sk.name || `Compétence ${sk.id}`; b.skills[nm] = (b.skills[nm] || 0) + (Number(sk.damage) || 0); }
+    }
+    const nemesis = Object.entries(by).sort((a, b) => b[1].n - a[1].n || b[1].dmg - a[1].dmg).slice(0, 8);
+    const tiles = `<div class="camp" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px">${[["Kills", v.kills], ["Assists", v.assists], ["Morts", deaths.length], ["AP en PvP", v.pvpAp]].map(([l, n]) => `<div class="card"><div class="big">${fmt(n)}</div><small>${l}</small></div>`).join("")}</div>`;
+    const top = (b) => Object.entries(b.skills).sort((x, y) => y[1] - x[1])[0]?.[0] || "";
+    const nemRows = nemesis.length ? nemesis.map(([k, b]) => `<div class="lrow"><span class="ic" style="color:var(--red)">☠</span><span class="nm"><b>${esc(k)}</b><small>${esc([PVP_CLASS[b.cls] || "", b.cp ? `${short(b.cp)} PC` : "", top(b) ? `surtout ${top(b)}` : ""].filter(Boolean).join(" · "))}</small></span><span>${b.n}×</span><span>${short(b.dmg)}</span></div>`).join("")
+      : `<div class="lrow note">Personne ne t'a tué depuis le lancement du meter.</div>`;
+    const lastRows = deaths.slice(0, 10).map((e) => `<div class="lrow"><span class="ic">☠</span><span class="nm"><b>Tué par ${esc(killer(e))}</b><small>${esc([hhmm(e.at), e.recap?.skills?.[0] ? `avec ${e.recap.skills[0].name || `Compétence ${e.recap.skills[0].id}`}` : "", e.recap?.hits ? `${e.recap.hits} coups` : ""].filter(Boolean).join(" · "))}</small></span><span></span><span>${short(e.recap?.damage)}</span></div>`).join("");
+    const kills = (v.players || []).slice(0, 8).map((p) => `<div class="lrow"><span class="ic" style="color:var(--teal)">⚔</span><span class="nm"><b>${esc(p.name || "joueur sans nom")}</b><small>${esc([p.kills ? `${p.kills} kill${p.kills > 1 ? "s" : ""}` : "", p.assists ? `${p.assists} assist${p.assists > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · "))}</small></span><span></span><span>${p.ap ? `+${fmt(p.ap)} AP` : ""}</span></div>`).join("");
+    return `${tiles}<div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <section class="ledger"><header><h3>Qui t'a tué</h3><small>depuis le lancement du meter</small></header>${nemRows}${lastRows ? `<header><h3>Tes dernières morts</h3></header>${lastRows}` : ""}</section>
+      <section class="ledger"><header><h3>Tes victimes</h3><small>kills et assists de la session</small></header>${kills || `<div class="lrow note">Pas encore de kill cette session.</div>`}</section></div>`;
+  }
+
   function readBests(force = false) {
     if (bestsLoading || (!force && state.bests && Date.now() - state.bestsAt < 60_000)) return;
     bestsLoading = true;
