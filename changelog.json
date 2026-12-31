@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.1.97",
+      "date": "2026-12-31",
+      "notes": {
+        "fr": [
+          "Classement plus juste : le soin qu’un boss reçoit de ses aides ne compte plus comme des dégâts, et un nouvel essai commence quand le boss, revenu à ses PV pleins, est attaqué de nouveau (le coup d’un retardataire du wipe ne lance plus le chrono).",
+          "Campement : un avertissement « Personnage non reconnu : butin non compté » quand le meter voit des combats sans savoir lequel des joueurs est toi.",
+          "PvP : « Tué par » donne la compétence principale du tueur, et sa classe quand le jeu cache son nom (Outland). Nouvel onglet PvP dans Ma fiche : kills, morts, qui t’a tué et avec quoi.",
+          "Les combats envoyés au site de la légion portent aussi la courbe des dégâts, le boss final de la run et les compétences principales de chacun (runs les plus rapides, PV du boss, builds)."
+        ],
+        "en": [
+          "Fairer rankings: a boss healed by its helpers no longer counts as damage, and a new attempt starts when the boss, back at full HP, is attacked again (a straggler’s hit after a wipe no longer starts the clock).",
+          "Camp: a warning “Character not recognised: drops not counted” when the meter sees fights without knowing which player is you.",
+          "PvP: “Killed by” names the killer’s main skill, and their class when the game hides their name (Outland). New PvP tab in My sheet: kills, deaths, who killed you and with what.",
+          "Fights sent to the legion site also carry the damage curve, the run’s final boss and everyone’s main skills (fastest runs, boss HP, builds)."
+        ]
+      }
+    },
+    {
       "version": "2.1.96",
       "date": "2026-12-30",
       "notes": {
@@ -71,22 +89,6 @@
         "en": [
           "Floating numbers only: in Settings › Floating Numbers, untick \"Show the meter\" to keep only the floating numbers over the game. The meter comes back with the Show/Hide hotkey or the icon by the Windows clock.",
           "Boss tab: every boss in one list (Abyss and field bosses together, no categories), alive first, then by time."
-        ]
-      }
-    },
-    {
-      "version": "2.1.91",
-      "date": "2026-12-26",
-      "notes": {
-        "fr": [
-          "Vue Frise (menu DPS) : le meter en bande fine. La vie du boss avec la marque de l'enrage, le chrono, la course des DPS en une seule barre aux couleurs de classe, et toi à droite avec ton DPS et ton percentile. Une seule des vues Frise et Sceau à la fois.",
-          "Menu DPS allégé : plus de « Étourdissement du boss % », « Numéros de rang », « Score d'équipement » ni « Couleurs des stats » (les couleurs restent).",
-          "Contient aussi la vue Sceau compacte de la 2.1.90."
-        ],
-        "en": [
-          "Strip view (DPS menu): the meter as a thin strip. Boss HP with the enrage mark, the timer, the DPS race in one bar in class colours, and you on the right with your DPS and percentile. Only one of the Strip and Seal views at a time.",
-          "Lighter DPS menu: no more \"Boss stagger %\", \"Rank numbers\", \"Gear score\" or \"Stat colours\" (the colours stay).",
-          "Also includes the compact Seal view from 2.1.90."
         ]
       }
     }
