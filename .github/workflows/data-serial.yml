@@ -17,8 +17,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: latest-json
-  cancel-in-progress: false
+  group: data-serial
+  cancel-in-progress: true
 
 jobs:
   serial:
@@ -36,28 +36,19 @@ jobs:
           UP=$(curl -fsSL --retry 3 https://raw.githubusercontent.com/taengu/A2Tools-DPS-Meter/main/latest-v2.json)
           SERIAL=$(echo "$UP" | jq -r '.dataSerial // 0')
           CUR=$(jq -r '.dataSerial // 0' latest.json)
-          SYNCED=$(jq -r '.version' latest-v2.json)
-          echo "A2Tools : données ${SERIAL} ; nous : ${CUR} ; A2Tools fusionné : ${SYNCED}"
+          # La version d'A2Tools que contient le meter PUBLIÉ (pas main : une
+          # fusion pas encore publiée ne compte pas).
+          BASE=$(jq -r '.a2toolsBase // ""' latest.json)
+          echo "A2Tools : données ${SERIAL} ; nous : ${CUR} ; A2Tools dans le meter publié : ${BASE:-inconnu}"
           if [ "$SERIAL" -le "$CUR" ]; then echo "Rien de nouveau."; exit 0; fi
-          MIN=$(curl -fsSL --retry 3 "https://cdn.a2tools.app/data/${SERIAL}/index.json" | jq -r '.minMeter // ""')
-          if [ -n "$MIN" ] && [ "$(printf '%s\n%s\n' "$MIN" "$SYNCED" | sort -V | tail -n1)" != "$SYNCED" ]; then
-            echo "::warning::Les données ${SERIAL} demandent A2Tools ${MIN} ; nous avons fusionné ${SYNCED}. Pas prises : fusionner A2Tools d'abord."
+          if [ -z "$BASE" ]; then
+            echo "::warning::latest.json ne dit pas quelle version d'A2Tools contient le meter publié (a2toolsBase) : rien n'est pris avant la prochaine release."
             exit 0
           fi
-          jq --argjson s "$SERIAL" '.dataSerial = $s' latest.json > latest.tmp && mv latest.tmp latest.json
-          # Signature de latest.json (latest.json.sig) avec notre clé, si le secret existe.
-          if [ -n "${UPDATE_SIGNING_KEY:-}" ]; then
-            KEYFILE="$(mktemp)"; printf '%s' "$UPDATE_SIGNING_KEY" > "$KEYFILE"
-            node tools/sign-manifest.mjs latest.json "$KEYFILE"; rm -f "$KEYFILE"
-            git add latest.json.sig
-          else
-            echo "::warning::Secret UPDATE_SIGNING_KEY absent : latest.json pas signé."
-            # Une ancienne signature ne correspondrait plus : le meter refuserait la mise à jour.
-            git rm -q --ignore-unmatch latest.json.sig
+          MIN=$(curl -fsSL --retry 3 "https://cdn.a2tools.app/data/${SERIAL}/index.json" | jq -r '.minMeter // ""')
+          if [ -n "$MIN" ] && [ "$(printf '%s\n%s\n' "$MIN" "$BASE" | sort -V | tail -n1)" != "$BASE" ]; then
+            echo "::warning::Les données ${SERIAL} demandent A2Tools ${MIN} ; le meter publié contient ${BASE}. Pas prises : fusionner A2Tools et publier d'abord."
+            exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add latest.json
-          git commit -m "latest.json : données du jeu ${SERIAL}"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          export MANIFEST_PATCH="{\"dataSerial\": ${SERIAL}}"
+          bash tools/a2d/push-manifest.sh "latest.json : données du jeu ${SERIAL}"

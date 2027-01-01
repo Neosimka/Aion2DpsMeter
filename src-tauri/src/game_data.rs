@@ -256,6 +256,23 @@ pub struct Store {
     pub key: String,
     pub bundled_serial: u64,
     pub running: String,
+    /// Aion2DpsMeter : la version d'A2Tools dont ce meter contient le code
+    /// (`a2tools_base`). C'est elle que le `minMeter` d'un jeu de données
+    /// d'A2Tools vise, pas notre numéro de version (2.1.9x, plus haut que
+    /// tous les leurs) : sans ça, un jeu fait pour A2Tools 2.1.40 serait pris
+    /// par un meter qui n'a que le code de 2.1.32.
+    pub base: String,
+}
+
+/// Aion2DpsMeter : la version d'A2Tools fusionnée dans ce meter, lue à la
+/// compilation dans `latest-v2.json` (le manifeste d'A2Tools, repris à chaque
+/// fusion). Notre propre version si le fichier ne la donne pas.
+pub fn a2tools_base() -> String {
+    serde_json::from_str::<serde_json::Value>(include_str!("../../latest-v2.json"))
+        .ok()
+        .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(str::to_string))
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
 }
 
 impl Store {
@@ -304,7 +321,7 @@ impl Store {
         if index.serial != active.serial {
             return Err(format!("its index is {}", index.serial));
         }
-        acceptable(&index, self.bundled_serial, self.seen(), &self.running)?;
+        acceptable(&index, self.bundled_serial, self.seen(), &self.base)?;
         let mut files = HashMap::new();
         for (rel, entry) in &index.files {
             let path = dir.join("files").join(rel);
@@ -350,7 +367,7 @@ impl Store {
         if serial > 0 && index.serial != serial {
             return Err(format!("{at} is set {}", index.serial));
         }
-        acceptable(&index, self.bundled_serial, self.seen(), &self.running)?;
+        acceptable(&index, self.bundled_serial, self.seen(), &self.base)?;
         if current.is_some_and(|c| c.serial == index.serial) {
             return Ok(None);
         }
@@ -471,6 +488,7 @@ pub fn store(app_data_dir: &Path) -> Store {
         key: public_key(),
         bundled_serial: data_files::bundled_serial(),
         running: env!("CARGO_PKG_VERSION").to_string(),
+        base: a2tools_base(),
     }
 }
 
@@ -662,7 +680,7 @@ mod tests {
     }
 
     fn store_in(dir: &Path, key: &str) -> Store {
-        Store { dir: dir.join("game-data"), key: key.into(), bundled_serial: 100, running: "2.1.25".into() }
+        Store { dir: dir.join("game-data"), key: key.into(), bundled_serial: 100, running: "2.1.25".into(), base: "2.1.25".into() }
     }
 
     /// The built-in data the tests compare against.
@@ -717,6 +735,10 @@ mod tests {
         assert!(acceptable(&index(300, ""), 100, 300, "2.1.25").is_ok(), "the one already taken");
         assert!(acceptable(&index(200, "2.1.25"), 100, 0, "2.1.25").is_ok());
         assert!(acceptable(&index(200, "2.1.26"), 100, 0, "2.1.25").is_err(), "for a newer meter");
+        // Aion2DpsMeter : la base A2Tools fusionnée, lue dans latest-v2.json.
+        let base = a2tools_base();
+        assert!(base.starts_with("2."), "{base}");
+        assert_ne!(base, env!("CARGO_PKG_VERSION"), "latest-v2.json names A2Tools' version, not ours");
     }
 
     #[test]
@@ -942,7 +964,7 @@ mod tests {
             std::fs::read(src.join(rel)).ok()
         };
         let dir = temp("tool");
-        let store = Store { dir: dir.join("game-data"), key, bundled_serial: data_files::bundled_serial(), running: "2.1.25".into() };
+        let store = Store { dir: dir.join("game-data"), key, bundled_serial: data_files::bundled_serial(), running: "2.1.25".into(), base: "2.1.25".into() };
         let updated = store.update(&source, index.serial, &bundled, None).await.unwrap().expect("taken");
         assert_eq!(updated.paths().collect::<Vec<_>>(), ["i18n/npcs/en.json"]);
         let npcs = String::from_utf8(store.load().unwrap().read("i18n/npcs/en.json").unwrap()).unwrap();

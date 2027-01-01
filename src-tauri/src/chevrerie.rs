@@ -960,18 +960,23 @@ async fn try_send(state: &AppState, record: &FightRecord, category: Category) ->
     // Aion2DpsMeter 2.1.98 : un site qui refuse les champs ajoutés en 2.1.97
     // (finalBoss, dmgCurve, skills) reçoit le combat sans eux, et le meter ne
     // les envoie plus jusqu'au prochain lancement. Sans ça, le combat était perdu.
+    // Le meter ne les retire pour la suite que si le combat passe sans eux :
+    // un refus qui tient à ce combat-là ne les coupe pas pour les autres.
     if let Outcome::Drop(_) = &outcome {
         if has_extras(&payload) {
-            tracing::warn!("chevrerie: le site refuse les champs de la 2.1.97, combat renvoyé sans eux");
-            LEAN.store(true, std::sync::atomic::Ordering::Relaxed);
             strip_extras(&mut payload);
-            outcome = post_fight(state, &payload).await;
+            let lean = post_fight(state, &payload).await;
+            if matches!(lean, Outcome::Sent) {
+                tracing::warn!("chevrerie: le site refuse les champs de la 2.1.97 ; combats envoyés sans eux jusqu'au prochain lancement");
+                LEAN.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            outcome = lean;
         }
     }
     outcome
 }
 
-/// Les champs ajoutés en 2.1.97 ne partent plus (le site les a refusés).
+/// Les champs ajoutés en 2.1.97 ne partent plus (un combat refusé avec eux est passé sans eux).
 static LEAN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn has_extras(p: &FightPayload) -> bool {

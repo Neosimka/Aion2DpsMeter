@@ -85,13 +85,35 @@ const REQUIRE_OUR_SIGNATURE: bool = false;
 
 /// Fetch the manifest and read it.
 pub async fn fetch(client: &reqwest::Client) -> Result<Manifest, String> {
-    let body = get(client, MANIFEST_URL, MAX_MANIFEST).await?.ok_or("no update manifest")?;
+    let mut body = get(client, MANIFEST_URL, MAX_MANIFEST).await?.ok_or("no update manifest")?;
     if !OUR_UPDATE_PUBLIC_KEY_HEX.is_empty() {
-        let sig_url = format!("{MANIFEST_URL}.sig");
-        let sig = get(client, &sig_url, MAX_SIGNATURE).await?;
-        check_signature(OUR_UPDATE_PUBLIC_KEY_HEX, &body, sig.as_deref(), REQUIRE_OUR_SIGNATURE)?;
+        // Les deux fichiers sont lus séparément et GitHub garde chacun quelques
+        // minutes en cache : juste après une publication, l'un peut être le
+        // nouveau et l'autre l'ancien. Une signature qui ne va pas est donc
+        // relue une fois, avec le manifeste, 20 s plus tard.
+        let mut outcome = read_signed(client, &body).await;
+        if outcome.is_err() {
+            tokio::time::sleep(Duration::from_secs(20)).await;
+            body = get(client, MANIFEST_URL, MAX_MANIFEST).await?.ok_or("no update manifest")?;
+            outcome = read_signed(client, &body).await;
+        }
+        outcome?;
     }
     serde_json::from_slice(&body).map_err(|e| format!("update manifest: {e}"))
+}
+
+/// Aion2DpsMeter : la signature de `body`, lue et vérifiée. Tant qu'elle
+/// n'est pas exigée, une signature illisible (réseau) ne bloque rien.
+async fn read_signed(client: &reqwest::Client, body: &[u8]) -> Result<(), String> {
+    let sig = match get(client, &format!("{MANIFEST_URL}.sig"), MAX_SIGNATURE).await {
+        Ok(sig) => sig,
+        Err(e) if !REQUIRE_OUR_SIGNATURE => {
+            tracing::warn!("update manifest signature not read: {e}");
+            return Ok(());
+        }
+        Err(e) => return Err(e),
+    };
+    check_signature(OUR_UPDATE_PUBLIC_KEY_HEX, body, sig.as_deref(), REQUIRE_OUR_SIGNATURE)
 }
 
 /// Aion2DpsMeter : le manifeste avec sa signature (ou sans, si on ne l'exige

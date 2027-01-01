@@ -7,9 +7,10 @@ name: Aion2DpsMeter - Compiler l'installateur Windows
 on:
   workflow_dispatch:
 
-# Aion2DpsMeter : pas en même temps que data-serial.yml, qui écrit aussi latest.json.
+# Aion2DpsMeter : deux releases pas en même temps (latest.json est écrit par
+# tools/a2d/push-manifest.sh, qui refait son commit si data-serial.yml a poussé).
 concurrency:
-  group: latest-json
+  group: release
   cancel-in-progress: false
 
 permissions:
@@ -22,6 +23,13 @@ jobs:
       run:
         shell: bash
     steps:
+      # Aion2DpsMeter : une release ne part que de main (lancée d'une autre
+      # branche, elle publierait un meter qui n'est pas sur main).
+      - name: Seulement depuis main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Lance ce workflow depuis la branche main (ici : ${GITHUB_REF})."
+          exit 1
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -95,32 +103,12 @@ jobs:
               --notes "Installateur Windows d'Aion2DpsMeter ${VERSION}. Prérequis : Npcap (npcap.com), mode compatible WinPcap coché."
           fi
 
-          # Le numéro des données du jeu (dataSerial, tenu par data-serial.yml) est gardé.
-          git fetch -q origin main && git checkout origin/main -- latest.json
-          VERSION="$VERSION" URL="$URL" SHA="$SHA" node -e '
-            const fs = require("fs");
-            let old = {}; try { old = JSON.parse(fs.readFileSync("latest.json", "utf8")); } catch {}
-            const m = { version: process.env.VERSION, msiUrl: process.env.URL, msiSha256: process.env.SHA };
-            if (Number(old.dataSerial) > 0) m.dataSerial = Number(old.dataSerial);
-            fs.writeFileSync("latest.json", JSON.stringify(m, null, 2) + "\n");'
-          cat latest.json
-          # Signature de latest.json (latest.json.sig) avec notre clé, si le secret existe.
-          if [ -n "${UPDATE_SIGNING_KEY:-}" ]; then
-            KEYFILE="$(mktemp)"; printf '%s' "$UPDATE_SIGNING_KEY" > "$KEYFILE"
-            node tools/sign-manifest.mjs latest.json "$KEYFILE"; rm -f "$KEYFILE"
-            git add latest.json.sig
-          else
-            echo "::warning::Secret UPDATE_SIGNING_KEY absent : latest.json pas signé."
-            # Une ancienne signature ne correspondrait plus : le meter refuserait la mise à jour.
-            git rm -q --ignore-unmatch latest.json.sig
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git checkout -- public/src/js/checkRelease.js public/src/js/core.js
-          git add latest.json
-          git commit -m "latest.json : ${VERSION}" || echo "latest.json inchangé"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          # latest.json sur main, signé : version, installateur, et la version
+          # d'A2Tools que contient ce meter (a2toolsBase, pour data-serial.yml).
+          # dataSerial est gardé.
+          BASE=$(node -p "require('./latest-v2.json').version")
+          export MANIFEST_PATCH=$(VERSION="$VERSION" URL="$URL" SHA="$SHA" BASE="$BASE" node -p 'JSON.stringify({version: process.env.VERSION, msiUrl: process.env.URL, msiSha256: process.env.SHA, a2toolsBase: process.env.BASE})')
+          bash tools/a2d/push-manifest.sh "latest.json : ${VERSION}"
 
       - uses: actions/upload-artifact@v4
         with:
