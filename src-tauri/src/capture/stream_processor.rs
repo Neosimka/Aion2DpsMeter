@@ -302,6 +302,11 @@ impl StreamProcessor {
             // Every field of it, kept for later (`capture::skill_cast`).
             if let Some(cast) = crate::capture::skill_cast::parse(packet) {
                 let at = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
+                // Aion2DpsMeter : ton regard, pour le radar des cubes (devant, derrière…).
+                #[cfg(feature = "desktop")]
+                if self.data_storage.local_player_id() == Some(i64::from(cast.caster)) {
+                    crate::a2d_cubes::note_facing(cast.angle);
+                }
                 self.data_storage.keep_cast(at, cast);
             }
         }

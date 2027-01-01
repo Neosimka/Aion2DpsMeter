@@ -45,6 +45,9 @@ pub mod plugins;
 // Aion2DpsMeter : radar à familiers.
 #[cfg(feature = "desktop")]
 mod a2d_radar;
+// Aion2DpsMeter : radar des Cubes cachés (ébauche).
+#[cfg(feature = "desktop")]
+mod a2d_cubes;
 #[cfg(feature = "desktop")]
 mod a2d_capture;
 // Aion2DpsMeter : joueurs autour de toi (alliés / ennemis).

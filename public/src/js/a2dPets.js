@@ -36,7 +36,8 @@
   const lastAlertByCode = new Map();
   let firstPoll = true;
   const VIEW_KEY = "a2d.petView";
-  let view = ["near", "missing", "collection"].includes(store.get(VIEW_KEY)) ? store.get(VIEW_KEY) : "near";
+  const VIEWS = ["near", "missing", "collection", "cubes"];
+  let view = VIEWS.includes(store.get(VIEW_KEY)) ? store.get(VIEW_KEY) : "near";
   // Cette session : âmes ramassées, montées de niveau, nouveaux familiers.
   const session = { souls: 0, ups: 0, fresh: 0 };
   let prevPets = null;
@@ -183,19 +184,81 @@
       <li class="a2dCubeSound"><span>${c?.recording ? `Enregistrement… ${((c.bytes || 0) / 1048576).toFixed(1)} Mo` : c?.path ? "Capture prête" : "Capture du trafic du jeu"}</span><span class="a2dCubeOpts">${btn}${done}</span></li>`;
   }
 
+  // ---------- Radar des Cubes cachés (ébauche, src-tauri/src/a2d_cubes.rs) ----------
+  // Le meter ne lit pas encore les cubes ni ta position : en jeu, la vue reste
+  // vide tant que ces paquets ne sont pas décodés. Le mode démo montre le radar.
+  const CUBE_NORTH_KEY = "a2d.cubeNorth";
+  let cubeNorth = store.get(CUBE_NORTH_KEY) !== "0"; // nord fixe, sinon le radar tourne avec toi
+  let cubes = null;
+  const R = 90; // rayon du radar (px) = 100 m
+  const RANGE = 100;
+  function radarSvg(c) {
+    const rot = !cubeNorth && c.facing != null ? -c.facing : 0; // le haut = ton regard
+    const rings = [25, 50, 80].map((m) => `<circle cx="0" cy="0" r="${(m / RANGE) * R}" class="a2dCubeRing"/><text x="${(-(m / RANGE) * R * 0.71 - 2).toFixed(1)}" y="${((m / RANGE) * R * 0.71 + 9).toFixed(1)}" class="a2dCubeRingTx" text-anchor="end">${m} m</text>`).join("");
+    const list = (c.cubes || []).filter((q) => q.dist != null);
+    const dots = list.map((q, i) => {
+      const r = Math.min(q.dist, RANGE) / RANGE * R;
+      const a = ((q.bearing + rot) * Math.PI) / 180;
+      const x = (Math.sin(a) * r).toFixed(1), y = (-Math.cos(a) * r).toFixed(1);
+      const first = i === 0 && !q.opened;
+      const mark = q.dz != null && Math.abs(q.dz) >= (c.heightMark || 3) ? `<text x="${x}" y="${(y - 9).toFixed(1)}" class="a2dCubeUp">${q.dz > 0 ? "▲" : "▼"}</text>` : "";
+      return `${first ? `<line x1="0" y1="0" x2="${x}" y2="${y}" class="a2dCubeLine"/>` : ""}<rect x="${x - (first ? 6 : 4)}" y="${y - (first ? 6 : 4)}" width="${first ? 12 : 8}" height="${first ? 12 : 8}" transform="rotate(45 ${x} ${y})" class="a2dCubeMk${q.opened ? " isOpen" : ""}${first ? " isFirst" : ""}"/>${mark}`;
+    }).join("");
+    const me = c.facing != null ? `<path d="M0,-9 L6,6 L0,3 L-6,6 Z" class="a2dCubeMe" transform="rotate(${cubeNorth ? c.facing : 0})"/>` : `<circle r="5" class="a2dCubeMe"/>`;
+    const north = `<text x="0" y="${-R - 4}" class="a2dCubeN" transform="rotate(${rot})">N</text>`;
+    return `<svg viewBox="${-R - 14} ${-R - 16} ${2 * R + 28} ${2 * R + 30}" class="a2dCubeRadar" role="img" aria-label="Radar des cubes cachés">${rings}${north}${dots}${me}</svg>`;
+  }
+  function cubesView() {
+    const c = cubes;
+    const opts = `<li class="a2dCubeSound"><span>Orientation</span><span class="a2dCubeOpts"><button type="button" class="a2dCubeOpt${cubeNorth ? " isOn" : ""}" data-cube-north="1">Nord fixe</button><button type="button" class="a2dCubeOpt${!cubeNorth ? " isOn" : ""}" data-cube-north="0">Tourne avec moi</button></span></li>
+      <li class="a2dCubeSound"><span>Mode démo</span><span class="a2dCubeOpts"><button type="button" class="a2dCubeOpt${c?.demo ? " isOn" : ""}" data-cube-demo="${c?.demo ? "0" : "1"}">${c?.demo ? "Arrêter" : "Lancer"}</button></span></li>`;
+    if (!c) return `<li class="a2dEvNote">Lecture du radar…</li>${opts}`;
+    const list = c.cubes || [];
+    const open = list.filter((q) => !q.opened);
+    let head;
+    if (!list.length) head = `<li class="a2dEvNote">Aucun cube caché autour de toi.${c.demo ? "" : " <b>Ébauche</b> : le meter ne lit pas encore les cubes en jeu ; lance le mode démo pour voir le radar."}</li>`;
+    else if (!c.hasPosition) head = `<li class="a2dEvHead isLive">Cube détecté</li><li class="a2dEvNote">Lance une compétence ou fais un dash : le jeu ne donne ta position qu'à ce moment-là.</li>`;
+    else {
+      const q = open[0] || list[0];
+      const more = open.length > 1 ? `<small>+${open.length - 1} autre${open.length > 2 ? "s" : ""} · ${open.slice(1, 3).map((o) => o.side || o.compass).join(", ")}</small>` : "";
+      const up = q.dz != null && Math.abs(q.dz) >= (c.heightMark || 3) ? ` · ${Math.round(Math.abs(q.dz))} m ${q.dz > 0 ? "au-dessus" : "en dessous"}` : "";
+      head = `<li class="a2dEvHead isLive">${q.opened ? (q.taken ? "Ouvert par un autre joueur" : "Cube ouvert") : `Cube à ${Math.round(q.dist)} m ${esc(q.compass || "")}`}</li>
+        <li class="a2dEvNote">${esc(q.side || "")}${up}${more ? `<br>${more}` : ""}</li>`;
+    }
+    return `${head}<li class="a2dCubeBox">${radarSvg(c)}</li>${opts}`;
+  }
+  async function cubeAction(el) {
+    if (el.dataset.cubeNorth != null) { cubeNorth = el.dataset.cubeNorth === "1"; store.set(CUBE_NORTH_KEY, cubeNorth ? "1" : "0"); }
+    if (el.dataset.cubeDemo != null) { try { await invoke("a2d_cubes_demo", { on: el.dataset.cubeDemo === "1" }); } catch {} }
+    await pollCubes();
+  }
+  // Les alertes (apparition, paliers 80/50/25/10 m, cube pris par un autre)
+  // sonnent depuis le meter seulement, pas en double dans la fenêtre détachée.
+  async function pollCubes() {
+    try {
+      const c = await invoke("a2d_cubes_state", { takeAlerts: window.A2_VIEW !== "pane" });
+      if (!c || typeof c !== "object") return;
+      cubes = c;
+      for (const a of c.alerts || []) window.A2dEvents?.notify?.({ title: a.kind === "taken" ? "Cube caché pris" : "Cube caché", detail: a.text });
+    } catch {}
+  }
+  setInterval(pollCubes, 1000);
+  pollCubes();
+
   function nav() {
     const b = (v, label) => `<button type="button" class="a2dCubeOpt${view === v ? " isOn" : ""}" data-pet-view="${v}">${label}</button>`;
-    return `<li class="a2dPetNav"><span class="a2dCubeOpts">${b("near", "Autour")}${b("missing", "Il te manque")}${b("collection", "Collection")}</span><small>+${session.souls} âmes · ${session.ups} niv. · ${session.fresh} nouv.</small></li>`;
+    return `<li class="a2dPetNav"><span class="a2dCubeOpts">${b("near", "Autour")}${b("missing", "Il te manque")}${b("collection", "Collection")}${b("cubes", "Cubes")}</span><small>+${session.souls} âmes · ${session.ups} niv. · ${session.fresh} nouv.</small></li>`;
   }
 
   function render() {
+    if (view === "cubes") return `${nav()}${cubesView()}`;
     if (view === "collection") return `${nav()}${collection()}`;
     if (view === "missing") return `${nav()}${summary()}${pinnedRows()}${missingRows(60)}`;
     return `${nav()}${summary()}<li class="a2dEvHead isLive">Autour de toi</li>${nearbyRows()}${pinnedRows()}`;
   }
 
   function setView(v) {
-    if (!["near", "missing", "collection"].includes(v)) return;
+    if (!VIEWS.includes(v)) return;
     view = v;
     store.set(VIEW_KEY, v);
   }
@@ -272,10 +335,11 @@
   // Les cloches et la vue, partagées avec la fenêtre détachée.
   window.addEventListener("storage", (e) => {
     if (e.key === PINS_KEY) { try { pins = new Set(JSON.parse(e.newValue || "[]").map(String)); } catch {} }
-    if (e.key === VIEW_KEY && ["near", "missing", "collection"].includes(e.newValue)) view = e.newValue;
+    if (e.key === VIEW_KEY && VIEWS.includes(e.newValue)) view = e.newValue;
+    if (e.key === CUBE_NORTH_KEY) cubeNorth = e.newValue !== "0";
   });
   // Une miniature absente : on la cache (pas d'attribut onerror, interdit par la CSP).
   document.addEventListener("error", (e) => { if (e.target?.classList?.contains("a2dPetIco")) e.target.style.visibility = "hidden"; }, true);
 
-  window.A2dPets = { render, toggle, poll, setView, captureAction };
+  window.A2dPets = { render, toggle, poll, setView, captureAction, cubeAction };
 })();

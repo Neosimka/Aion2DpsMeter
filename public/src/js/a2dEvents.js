@@ -526,6 +526,8 @@
       if (lt) { window.A2dLoot?.action?.(lt.dataset.loot, lt.dataset); render(); return; }
       const pv = e.target.closest("[data-pet-view]");
       if (pv) { window.A2dPets?.setView?.(pv.dataset.petView); render(); return; }
+      const cb = e.target.closest("[data-cube-north],[data-cube-demo]");
+      if (cb) { window.A2dPets?.cubeAction?.(cb).then(render); return; }
       const pc = e.target.closest("[data-pet-capture]");
       if (pc) { window.A2dPets?.captureAction?.(pc.dataset.petCapture).then(() => window.A2dPets?.poll?.()).then(render); return; }
       const bell = e.target.closest(".a2dEvBell");

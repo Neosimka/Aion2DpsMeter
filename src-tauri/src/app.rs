@@ -5758,6 +5758,8 @@ pub fn run() {
             crate::a2d_run::a2d_runs,
             crate::a2d_run::a2d_run_of,
             crate::a2d_radar::a2d_radar_state,
+            crate::a2d_cubes::a2d_cubes_state,
+            crate::a2d_cubes::a2d_cubes_demo,
             crate::a2d_capture::a2d_capture_start,
             crate::a2d_capture::a2d_capture_stop,
             crate::a2d_capture::a2d_capture_state,

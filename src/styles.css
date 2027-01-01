@@ -10648,6 +10648,19 @@ html.a2-offline .historyUploadBtn {
 .a2dEvents .a2dCubeDot { width: 12px; height: 12px; border-radius: 3px; flex: none; margin: 0 4px 0 2px; transform: rotate(45deg); }
 .a2dEvents .a2dCubeDot.isRed { background: #e0523f; box-shadow: 0 0 8px rgba(224,82,63,.7); }
 .a2dEvents .a2dCubeDot.isYellow { background: #f0c64a; box-shadow: 0 0 8px rgba(240,198,74,.6); }
+/* Aion2DpsMeter : radar des Cubes cachés (ébauche) */
+.a2dEvents .a2dCubeBox { list-style: none; display: flex; justify-content: center; padding: 2px 0 6px; }
+.a2dEvents .a2dCubeRadar { width: 100%; max-width: 230px; height: auto; }
+.a2dEvents .a2dCubeRing { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 1; }
+.a2dEvents .a2dCubeRing:first-of-type { fill: rgba(255,255,255,.03); }
+.a2dEvents .a2dCubeRingTx { fill: rgba(255,255,255,.38); font-size: 8px; }
+.a2dEvents .a2dCubeN { fill: rgba(255,255,255,.7); font-size: 10px; font-weight: 700; text-anchor: middle; }
+.a2dEvents .a2dCubeMe { fill: #e8eef7; }
+.a2dEvents .a2dCubeLine { stroke: #f0c64a; stroke-width: 1.5; stroke-dasharray: 3 3; opacity: .8; }
+.a2dEvents .a2dCubeMk { fill: #f0c64a; opacity: .75; }
+.a2dEvents .a2dCubeMk.isFirst { opacity: 1; filter: drop-shadow(0 0 4px rgba(240,198,74,.8)); }
+.a2dEvents .a2dCubeMk.isOpen { fill: rgba(255,255,255,.3); }
+.a2dEvents .a2dCubeUp { fill: #f0c64a; font-size: 9px; text-anchor: middle; }
 .a2dEvents .a2dEvTabs { flex: none; }
 .a2dEvents .a2dEvTab { padding: 4px 7px; }
 .a2dEvents .a2dEvServer { min-width: 0; }
