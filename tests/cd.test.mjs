@@ -119,3 +119,26 @@ test("un proc de passif (Drain de sang à 50 % PV) lance sa recharge", () => {
   t.on("cast", { skill: 11730008 }, 1000);
   assert.ok(t.cooling(11730000, 2000));
 });
+
+// Aion2DpsMeter : après un patch, les durées apprises ne traînent pas.
+test("une durée changée par un patch est suivie dès le 2e lancer", () => {
+  const store = mem();
+  const t = C.Tracker(store);
+  const full = (ms) => ({ skills: [{ group: 11080000, ms }, { group: 1, ms: 0 }, { group: 2, ms: 0 }, { group: 3, ms: 0 }] });
+  // Cinq lancers à 20 s, puis le patch la passe à 15 s.
+  for (let i = 0; i < 5; i++) { t.on("used", { skill: 11080000 }, i * 100_000); t.on("cooldowns", full(10_000), i * 100_000 + 10_000); }
+  assert.equal(t.cooldownOf(11080000), 20000);
+  t.on("used", { skill: 11080000 }, 600_000); t.on("cooldowns", full(5_000), 610_000);
+  assert.equal(t.cooldownOf(11080000), 20000, "un seul lancer différent : la médiane tient");
+  t.on("used", { skill: 11080000 }, 700_000); t.on("cooldowns", full(5_000), 710_000);
+  assert.equal(t.cooldownOf(11080000), 15000, "deux qui s'accordent : la nouvelle durée");
+});
+
+test("des tables refaites oublient les durées apprises", () => {
+  const store = mem();
+  store.setItem("a2d.cdLearn", JSON.stringify({ 11080000: [30000, 30000, 30000] }));
+  store.setItem("a2d.cdLearnVer", "une autre version");
+  const t = C.Tracker(store);
+  assert.equal(t.cooldownOf(11080000), 20000, "la durée des tables");
+  assert.equal(store.getItem("a2d.cdLearn"), "{}");
+});

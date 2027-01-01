@@ -7,6 +7,11 @@ name: Aion2DpsMeter - Compiler l'installateur Windows
 on:
   workflow_dispatch:
 
+# Aion2DpsMeter : pas en même temps que data-serial.yml, qui écrit aussi latest.json.
+concurrency:
+  group: latest-json
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -71,6 +76,7 @@ jobs:
       - name: Publier la release et latest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
@@ -89,13 +95,31 @@ jobs:
               --notes "Installateur Windows d'Aion2DpsMeter ${VERSION}. Prérequis : Npcap (npcap.com), mode compatible WinPcap coché."
           fi
 
-          printf '{\n  "version": "%s",\n  "msiUrl": "%s",\n  "msiSha256": "%s"\n}\n' "$VERSION" "$URL" "$SHA" > latest.json
+          # Le numéro des données du jeu (dataSerial, tenu par data-serial.yml) est gardé.
+          git fetch -q origin main && git checkout origin/main -- latest.json
+          VERSION="$VERSION" URL="$URL" SHA="$SHA" node -e '
+            const fs = require("fs");
+            let old = {}; try { old = JSON.parse(fs.readFileSync("latest.json", "utf8")); } catch {}
+            const m = { version: process.env.VERSION, msiUrl: process.env.URL, msiSha256: process.env.SHA };
+            if (Number(old.dataSerial) > 0) m.dataSerial = Number(old.dataSerial);
+            fs.writeFileSync("latest.json", JSON.stringify(m, null, 2) + "\n");'
           cat latest.json
+          # Signature de latest.json (latest.json.sig) avec notre clé, si le secret existe.
+          if [ -n "${UPDATE_SIGNING_KEY:-}" ]; then
+            KEYFILE="$(mktemp)"; printf '%s' "$UPDATE_SIGNING_KEY" > "$KEYFILE"
+            node tools/sign-manifest.mjs latest.json "$KEYFILE"; rm -f "$KEYFILE"
+            git add latest.json.sig
+          else
+            echo "::warning::Secret UPDATE_SIGNING_KEY absent : latest.json pas signé."
+            # Une ancienne signature ne correspondrait plus : le meter refuserait la mise à jour.
+            git rm -q --ignore-unmatch latest.json.sig
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git checkout -- public/src/js/checkRelease.js public/src/js/core.js
           git add latest.json
           git commit -m "latest.json : ${VERSION}" || echo "latest.json inchangé"
+          git pull --rebase origin main
           git push origin HEAD:main
 
       - uses: actions/upload-artifact@v4

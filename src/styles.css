@@ -320,63 +320,13 @@
 /* ===== Aion2DpsMeter : nos thèmes maison ===== */
 
 /* Éther doré : barres or sur bleu nuit, toi en cyan éthéré. */
-:root[data-theme="a2d-ether"] {
-  --row-fill: #b8862b;
-  --isUser-fill: #2fd3c6;
-  --dmg-fill-bg: rgba(47, 211, 198, 0.8);
-  --warning-fill: #f4c95d;
-  --error-fill: #e2574c;
-  --dps: #fff1cf;
-  --dps-text: #fff1cf;
-  --panel-bg: rgba(10, 16, 32, 0.94);
-  --panel-border: rgba(232, 190, 104, 0.30);
-  --title: rgba(255, 232, 180, 0.98);
-  --indicator-combat: #2fd3c6;
-  --text-shadow:
-          0 0 1px rgba(0,0,0,0.95),
-          0 1px 1px rgba(0,0,0,0.9),
-          0 2px 4px rgba(0,0,0,0.6),
-          0 0 12px rgba(232,190,104,0.22);
-}
+
 
 /* Néon : verre noir, barres bleu électrique, toi en magenta. */
-:root[data-theme="a2d-neon"] {
-  --row-fill: #2a5cff;
-  --isUser-fill: #ff2fa8;
-  --dmg-fill-bg: rgba(255, 47, 168, 0.8);
-  --warning-fill: #ffd23f;
-  --error-fill: #ff4d6d;
-  --dps: #e9f2ff;
-  --dps-text: #e9f2ff;
-  --panel-bg: rgba(6, 6, 12, 0.95);
-  --panel-border: rgba(90, 140, 255, 0.40);
-  --title: rgba(220, 235, 255, 0.98);
-  --indicator-combat: #3df5ff;
-  --text-shadow:
-          0 0 1px rgba(0,0,0,0.95),
-          0 1px 2px rgba(0,0,0,0.9),
-          0 0 10px rgba(61,245,255,0.30);
-}
+
 
 /* Braise : barres rouge sang sur anthracite, toi en or vif. */
-:root[data-theme="a2d-braise"] {
-  --row-fill: #8f1d2c;
-  --isUser-fill: #ffb400;
-  --dmg-fill-bg: rgba(255, 180, 0, 0.8);
-  --warning-fill: #ffcf5c;
-  --error-fill: #ff5a4a;
-  --dps: #ffe9e0;
-  --dps-text: #ffe9e0;
-  --panel-bg: rgba(20, 14, 14, 0.94);
-  --panel-border: rgba(255, 110, 80, 0.28);
-  --title: rgba(255, 228, 214, 0.98);
-  --indicator-combat: #ffb400;
-  --text-shadow:
-          0 0 1px rgba(0,0,0,0.95),
-          0 1px 1px rgba(0,0,0,0.9),
-          0 2px 4px rgba(0,0,0,0.6),
-          0 0 12px rgba(255,90,60,0.25);
-}
+
 
 :root[data-theme="obsidian"] {
   --row-fill: #3f3f46;
@@ -10440,300 +10390,184 @@ html.a2-offline .historyUploadBtn {
 /* ===== Aion2DpsMeter : styles d'overlay (data-a2d-skin) ===== */
 
 /* ---------- 1. Blason : l'identité La Chevrerie ---------- */
-:root[data-a2d-skin="blason"] .meter {
-  background: linear-gradient(180deg, rgba(14,21,36,.94), rgba(9,14,24,.90));
-  border: 1px solid rgba(232,196,106,.55);
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 10px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,232,170,.18);
-}
-:root[data-a2d-skin="blason"] .header {
-  background: linear-gradient(180deg, rgba(232,196,106,.16), rgba(232,196,106,0));
-  border-bottom: 1px solid rgba(232,196,106,.28);
-  padding: 6px 10px 6px 8px;
-}
-:root[data-a2d-skin="blason"] .header::before {
-  content: ""; order: 0; flex: 0 0 22px; height: 22px;
-  background: var(--a2d-logo) center / contain no-repeat;
-  filter: drop-shadow(0 1px 2px rgba(0,0,0,.8));
-}
-:root[data-a2d-skin="blason"] .bossName {
-  font-family: "A2D Marcellus", Georgia, serif; font-size: 15px; letter-spacing: .03em;
-  text-transform: none; color: #f1d58a; text-shadow: 0 1px 2px rgba(0,0,0,.9);
-}
-:root[data-a2d-skin="blason"] .bossHpBar { background: rgba(0,0,0,.45); border-top: 1px solid rgba(232,196,106,.18); }
-:root[data-a2d-skin="blason"] .bossHpFill { background: linear-gradient(90deg, #b8862b, #f1d58a) !important; }
-:root[data-a2d-skin="blason"] .list .item {
-  background: rgba(255,255,255,.035); border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.04);
-}
-:root[data-a2d-skin="blason"] .list .item .fill {
-  --bar: var(--class-fill, var(--row-fill));
-  background: linear-gradient(90deg, color-mix(in srgb, var(--bar) 18%, transparent), color-mix(in srgb, var(--bar) 55%, transparent));
-}
-:root[data-a2d-skin="blason"] .list .item .fill::after { background: color-mix(in srgb, var(--bar) 50%, white); }
-:root[data-a2d-skin="blason"] .list .item.isUser { box-shadow: inset 3px 0 0 #e8c46a, inset 0 0 0 1px rgba(232,196,106,.55); }
-:root[data-a2d-skin="blason"] .list .item.isUser .name { color: #f1d58a; }
-:root[data-a2d-skin="blason"] .list .item .rank { font-family: "A2D Marcellus", serif; color: #e8c46a; opacity: .9; }
-:root[data-a2d-skin="blason"] .list .item .dps p:first-child { font-family: "A2D Barlow Condensed", sans-serif; font-weight: 600; font-size: 1.08em; letter-spacing: .01em; }
-:root[data-a2d-skin="blason"] .meterFooter { border-top: 1px solid rgba(232,196,106,.22); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ---------- 2. Verre : discret, laisse voir le jeu ---------- */
-:root[data-a2d-skin="verre"] .meter {
-  background: rgba(8,10,16,.28);
-  -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2);
-  border: 1px solid rgba(255,255,255,.10); border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.25);
-}
-:root[data-a2d-skin="verre"] .header { background: none; }
-:root[data-a2d-skin="verre"] .bossName {
-  font-family: "A2 Saira", sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .14em;
-  text-transform: uppercase; color: rgba(255,255,255,.82);
-}
-:root[data-a2d-skin="verre"] .bossHpBar { height: 4px; background: rgba(255,255,255,.08); border-radius: 4px; margin: 0 10px 2px; }
-:root[data-a2d-skin="verre"] .bossHpBar .bossHpText { display: none; }
-:root[data-a2d-skin="verre"] .bossHpFill { background: rgba(255,255,255,.75) !important; border-radius: 4px; }
-:root[data-a2d-skin="verre"] .list .item { background: rgba(0,0,0,.38); border-radius: 999px; margin-bottom: 4px; }
-:root[data-a2d-skin="verre"] .list .item .fillTrack { inset: auto 14px 3px 14px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.07); }
-:root[data-a2d-skin="verre"] .list .item .fill {
-  --bar: var(--class-fill, var(--row-fill));
-  height: 3px; top: auto; border-radius: 3px; opacity: 1; background: var(--bar);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--bar) 70%, transparent);
-}
-:root[data-a2d-skin="verre"] .list .item .fill::after { display: none; }
-:root[data-a2d-skin="verre"] .list .item .rank { display: none; }
-:root[data-a2d-skin="verre"] .list .item .content { padding: 0 6px; }
-:root[data-a2d-skin="verre"] .list .item.isUser { background: rgba(255,255,255,.16); }
-:root[data-a2d-skin="verre"] .list .item .dps p:first-child { font-weight: 700; }
-:root[data-a2d-skin="verre"] .meterFooter { background: none; border: 0; opacity: .75; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ---------- 3. Bannière : arène, gros chiffres ---------- */
-:root[data-a2d-skin="banniere"] .meter {
-  background: rgba(11,13,18,.93); border: 0; border-radius: 4px;
-  box-shadow: 0 0 0 1px rgba(0,0,0,.8), 0 10px 26px rgba(0,0,0,.6);
-  overflow: hidden;
-}
-:root[data-a2d-skin="banniere"] .header {
-  background: linear-gradient(90deg, #4a1218 0%, #2a0d12 45%, rgba(11,13,18,0) 100%);
-  border-bottom: 2px solid #c8323c;
-}
-:root[data-a2d-skin="banniere"] .bossName {
-  font-family: "A2D Barlow Condensed", sans-serif; font-weight: 700; font-size: 17px;
-  letter-spacing: .07em; text-transform: uppercase; color: #ffe1b0;
-}
-:root[data-a2d-skin="banniere"] .bossHpBar { height: 16px; background: #1a0d10; }
-:root[data-a2d-skin="banniere"] .bossHpFill { background: linear-gradient(90deg, #c8323c, #ff8a3c) !important; }
-:root[data-a2d-skin="banniere"] .bossHpText { font-family: "A2D Barlow Condensed", sans-serif; font-weight: 600; }
-:root[data-a2d-skin="banniere"] .list .item {
-  background: #161a23; border-radius: 2px;
-  box-shadow: inset 4px 0 0 var(--class-fill, var(--row-fill));
-}
-:root[data-a2d-skin="banniere"] .list .item .fill {
-  --bar: var(--class-fill, var(--row-fill));
-  background: repeating-linear-gradient(115deg,
-      color-mix(in srgb, var(--bar) 34%, transparent) 0 8px,
-      color-mix(in srgb, var(--bar) 24%, transparent) 8px 16px);
-  opacity: 1;
-}
-:root[data-a2d-skin="banniere"] .list .item .fill::after { width: 3px; background: var(--bar); box-shadow: none; }
-:root[data-a2d-skin="banniere"] .list .item .rank {
-  font-family: "A2D Barlow Condensed", sans-serif; font-weight: 700; color: rgba(255,255,255,.45); padding-left: 4px;
-}
-:root[data-a2d-skin="banniere"] .list .item .name { font-weight: 700; letter-spacing: .01em; }
-:root[data-a2d-skin="banniere"] .list .item .dps p:first-child { font-family: "A2D Barlow Condensed", sans-serif; font-weight: 700; font-size: 1.22em; }
-:root[data-a2d-skin="banniere"] .list .item .dpsContribution {
-  font-family: "A2D Barlow Condensed", sans-serif; font-weight: 600; background: rgba(255,255,255,.08); border-radius: 3px; padding: 0 4px;
-}
-:root[data-a2d-skin="banniere"] .list .item.isUser { box-shadow: inset 4px 0 0 #ffb400; background: #1f1a12; }
-:root[data-a2d-skin="banniere"] .list .item.isUser .name { color: #ffd27a; }
-:root[data-a2d-skin="verre"] .list .item .dps { background: none; box-shadow: none; }
-:root[data-a2d-skin="verre"] .list .item .dps > p { text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.6); }
 
-/* ===== Aion2DpsMeter : panneau Événements ===== */
-.meter .a2dEvents { display: none; }
-.meter.a2dEventsOpen .a2dEvents { display: block; padding: 6px 8px 8px; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* Les DPS restent affichés : le panneau s'ouvre en dessous. */
-.meter.a2dEventsOpen .a2dEvents { border-top: 1px solid rgba(255,255,255,.1); margin-top: 4px; }
-.header .a2dEventsBtn.isActive { color: var(--isUser-fill, #3fe0e6); }
-.a2dEvents .a2dEvTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.a2dEvents .a2dEvTabs { display: inline-flex; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; overflow: hidden; }
-.a2dEvents .a2dEvTab {
-  background: rgba(0,0,0,.25); color: rgba(255,255,255,.65); border: 0; padding: 4px 9px;
-  font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1.2; cursor: pointer; white-space: nowrap;
-}
-.a2dEvents .a2dEvTab + .a2dEvTab { border-left: 1px solid rgba(255,255,255,.12); }
-.a2dEvents .a2dEvTab.isActive { background: rgba(255,255,255,.12); color: var(--title, #fff); }
-.a2dEvents .a2dEvServer { font-size: 10.5px; color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a2dEvents .a2dEvList { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; max-height: 300px; overflow-y: auto; }
-.a2dEvents .a2dEvRow {
-  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 5px 8px; border-radius: 4px; background: rgba(255,255,255,.05); overflow: hidden;
-}
-.a2dEvents .a2dEvRow::before {
-  content: ""; position: absolute; inset: 0 auto 0 0; width: var(--hp, 0%);
-  background: linear-gradient(90deg, rgba(232,80,80,.18), rgba(232,80,80,.38)); pointer-events: none;
-}
-.a2dEvents .a2dEvRow > * { position: relative; }
-.a2dEvents .a2dEvRow.isLive { box-shadow: inset 3px 0 0 #6fdc8c; }
-.a2dEvents .a2dEvRow.isSoon { box-shadow: inset 3px 0 0 #f2c66d; }
-.a2dEvents .a2dEvWho, .a2dEvents .a2dEvWhen { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.a2dEvents .a2dEvWhen { align-items: flex-end; flex: 0 0 auto; }
-.a2dEvents .a2dEvWho b { font-size: 12.5px; font-weight: 600; color: var(--text-color, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: var(--text-shadow); }
-.a2dEvents .a2dEvWho small, .a2dEvents .a2dEvWhen small { font-size: 10px; color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a2dEvents .a2dEvWhen b { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--dps, #fff); white-space: nowrap; }
-.a2dEvents .a2dEvRow.isLive .a2dEvWhen b { color: #6fdc8c; }
-.a2dEvents .a2dEvRow.isSoon .a2dEvWhen b { color: #f2c66d; }
-.a2dEvents .a2dEvHead { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.55); padding: 6px 2px 1px; }
-.a2dEvents .a2dEvHead.up { color: #6fdc8c; }
-.a2dEvents .a2dEvHead.window { color: #f2c66d; }
-.a2dEvents .a2dEvNote { font-size: 11px; color: rgba(255,255,255,.6); padding: 6px 2px; list-style: none; }
-:root[data-a2d-skin="blason"] .a2dEvents .a2dEvTab.isActive { color: #f1d58a; }
-:root[data-a2d-skin="blason"] .a2dEvents .a2dEvWho b { font-family: "A2D Marcellus", serif; font-weight: 400; }
-:root[data-a2d-skin="banniere"] .a2dEvents .a2dEvWhen b { font-family: "A2D Barlow Condensed", sans-serif; font-weight: 700; font-size: 14px; }
-:root[data-a2d-skin="verre"] .a2dEvents .a2dEvRow { background: rgba(0,0,0,.38); border-radius: 999px; padding: 5px 12px; }
 
-/* Aion2DpsMeter : alertes du panneau Événements */
-.a2dEvents .a2dEvBell {
-  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; margin-right: -2px; border: 0; border-radius: 50%;
-  background: transparent; color: rgba(255,255,255,.28); cursor: pointer;
-}
-.a2dEvents .a2dEvBell:hover { color: rgba(255,255,255,.75); background: rgba(255,255,255,.08); }
-.a2dEvents .a2dEvBell.isOn { color: #f2c66d; }
-.a2dEvents .a2dEvBell.isOn svg { fill: rgba(242,198,109,.35); }
-.a2dEvents .a2dEvWho { flex: 1 1 auto; }
-.a2dEvents .a2dEvFoot {
-  display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-top: 6px;
-  border-top: 1px solid rgba(255,255,255,.08); font-size: 11px; color: rgba(255,255,255,.7);
-}
-.a2dEvents .a2dEvFoot label { display: inline-flex; align-items: center; gap: 5px; color: #f2c66d; }
-.a2dEvents .a2dEvFoot label span { color: rgba(255,255,255,.75); }
-.a2dEvents .a2dEvFoot select {
-  background: rgba(0,0,0,.35); color: #fff; border: 1px solid rgba(255,255,255,.15); border-radius: 4px;
-  font: inherit; font-size: 11px; padding: 2px 4px;
-}
-.a2dEvents .a2dEvCount { flex: 1 1 auto; color: rgba(255,255,255,.5); }
-.a2dEvents .a2dEvTest {
-  background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.15); border-radius: 4px;
-  font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer;
-}
-.a2dToast {
-  display: flex; align-items: center; gap: 9px; margin: 6px 8px 0; padding: 8px 10px;
-  border-radius: 6px; background: linear-gradient(90deg, rgba(242,198,109,.28), rgba(242,198,109,.10));
-  border: 1px solid rgba(242,198,109,.6); box-shadow: 0 4px 16px rgba(0,0,0,.45);
-  animation: a2dToastIn .35s ease-out, a2dToastPulse 1.6s ease-in-out 3;
-}
-.a2dToast .a2dToastIcon { color: #f2c66d; display: inline-flex; }
-.a2dToast .a2dToastIcon svg { width: 20px; height: 20px; fill: rgba(242,198,109,.35); }
-.a2dToast .a2dToastText { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.a2dToast .a2dToastText b { font-size: 13px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.9); }
-.a2dToast .a2dToastText small { font-size: 11px; color: rgba(255,255,255,.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a2dToast .a2dToastClose { border: 0; background: none; color: rgba(255,255,255,.7); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
-@keyframes a2dToastIn { from { opacity: 0; transform: translateY(-6px); } }
-@keyframes a2dToastPulse { 50% { box-shadow: 0 0 0 3px rgba(242,198,109,.35), 0 4px 16px rgba(0,0,0,.45); } }
-/* Aion2DpsMeter : radar à familiers (le délai d'alerte ne le concerne pas) */
-.a2dEvents.isPets .a2dEvFoot { display: none; }
-.a2dEvents .a2dEvNote b { color: #f2c66d; }
-/* Aion2DpsMeter : bouton Mises à jour (Paramètres → Connexion) */
-.settingsPanel .a2dUpdateRow .a2dUpdateInfo { font-size: 12px; opacity: .8; margin-top: 3px; }
-.settingsPanel .a2dUpdateRow .a2dUpdateStatus.isOk { color: #6fdc8c; }
-.settingsPanel .a2dUpdateRow .a2dUpdateStatus.isWarn { color: #f2c66d; }
-.settingsPanel .a2dUpdateRow .a2dUpdateBtn[disabled] { opacity: .6; cursor: progress; }
 
-/* Aion2DpsMeter : onglet Cubes */
-.a2dEvents .a2dCubeSound { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px 6px; font-size: 11px; opacity: .9; list-style: none; }
-.a2dEvents .a2dCubeOpts { display: inline-flex; border: 1px solid rgba(255,255,255,.14); border-radius: 6px; overflow: hidden; }
-.a2dEvents .a2dCubeOpt { background: transparent; border: 0; color: inherit; font: inherit; font-size: 11px; padding: 3px 8px; cursor: pointer; }
-.a2dEvents .a2dCubeOpt + .a2dCubeOpt { border-left: 1px solid rgba(255,255,255,.12); }
-.a2dEvents .a2dCubeOpt.isOn { background: rgba(255,255,255,.14); color: var(--title, #fff); }
-.a2dEvents .a2dCubeDot { width: 12px; height: 12px; border-radius: 3px; flex: none; margin: 0 4px 0 2px; transform: rotate(45deg); }
-.a2dEvents .a2dCubeDot.isRed { background: #e0523f; box-shadow: 0 0 8px rgba(224,82,63,.7); }
-.a2dEvents .a2dCubeDot.isYellow { background: #f0c64a; box-shadow: 0 0 8px rgba(240,198,74,.6); }
-.a2dEvents .a2dEvTabs { flex: none; }
-.a2dEvents .a2dEvTab { padding: 4px 7px; }
-.a2dEvents .a2dEvServer { min-width: 0; }
-.a2dEvents .a2dCubeSound { color: rgba(255,255,255,.7); }
-.a2dEvents .a2dCubeOpt { color: rgba(255,255,255,.65); }
 
-/* Aion2DpsMeter : familiers, collection et progression */
-.a2dEvents .a2dPetNav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 4px; list-style: none; }
-.a2dEvents .a2dPetNav small { font-size: 10.5px; color: rgba(255,255,255,.55); white-space: nowrap; }
-.a2dEvents .a2dPetProg { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
-.a2dEvents .a2dPetDots { display: inline-flex; gap: 2px; }
-.a2dEvents .a2dPetDots i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--c); opacity: .8; }
-.a2dEvents .a2dPetDots i.isOn { background: var(--c); }
-.a2dEvents .a2dPetBar { position: relative; flex: 0 1 90px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
-.a2dEvents .a2dPetBar.isWide { flex: 1 1 auto; height: 6px; }
-.a2dEvents .a2dPetBar b { position: absolute; inset: 0 auto 0 0; background: var(--c); border-radius: 3px; }
-.a2dEvents .a2dPetPts { font-size: 10.5px; color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
-.a2dEvents .a2dPetColl { display: flex; align-items: baseline; gap: 8px; padding: 4px 2px; list-style: none; font-size: 13px; color: var(--isUser-fill, #3fe0e6); }
-.a2dEvents .a2dPetColl strong { color: var(--title, #fff); font-size: 15px; }
-.a2dEvents .a2dPetGenus { display: grid; grid-template-columns: 70px 1fr 44px; align-items: center; gap: 8px; padding: 3px 2px; list-style: none; font-size: 12px; }
-.a2dEvents .a2dPetGName { color: var(--c); font-weight: 600; }
-.a2dEvents .a2dPetGenus .a2dPetPts { text-align: right; }
-.a2dEvents .a2dPetGenus .a2dPetBar b { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c)); }
 
-/* Aion2DpsMeter : carte du radar */
-.a2dEvents .a2dMapBox { list-style: none; display: grid; justify-items: center; gap: 2px; padding: 2px 0 4px; }
-.a2dEvents .a2dMap { width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.05), rgba(0,0,0,.35) 70%); border: 1px solid rgba(255,255,255,.12); }
-.a2dEvents .a2dMapRing { fill: none; stroke: rgba(255,255,255,.18); stroke-width: 1; }
-.a2dEvents .a2dMapTxt { fill: rgba(255,255,255,.45); font-size: 8px; text-anchor: middle; }
-.a2dEvents .a2dMapN { fill: rgba(255,255,255,.75); font-size: 10px; font-weight: 700; text-anchor: middle; }
-.a2dEvents .a2dMapYou { fill: var(--isUser-fill, #3fe0e6); stroke: rgba(0,0,0,.6); stroke-width: 1; }
-.a2dEvents .a2dMapMob { fill: var(--c); stroke: rgba(0,0,0,.5); stroke-width: .8; }
-.a2dEvents .a2dMapCube { fill: var(--c); stroke: #fff; stroke-width: 1; filter: drop-shadow(0 0 3px var(--c)); }
-.a2dEvents .a2dMapSpot { fill: none; stroke: var(--c); stroke-width: 1.2; opacity: .55; }
-.a2dEvents .a2dMapFoot { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: 10.5px; color: rgba(255,255,255,.5); }
-.a2dEvents .a2dMapRel { white-space: nowrap; }
-.a2dEvents .a2dMapRel i { display: inline-block; font-style: normal; margin-right: 3px; }
-.a2dEvents .a2dMapDz { font-size: 10px; opacity: .75; margin-left: 2px; }
-.a2dEvents .a2dMap { width: 170px; height: 170px; }
-.a2dEvents .a2dEvList { max-height: 360px; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Aion2DpsMeter : minuteur d'enrage */
 .bossNames { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .bossNames .bossName { min-width: 0; }
-.a2dEnrage { flex: none; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.85); white-space: nowrap; }
-.a2dEnrage.isSoon { background: rgba(240,160,60,.22); color: #f5b45a; }
-.a2dEnrage.isOn { background: rgba(224,82,63,.28); color: #ff7a66; animation: a2dEnragePulse 1s ease-in-out infinite; }
-@keyframes a2dEnragePulse { 50% { opacity: .55; } }
 
-/* Aion2DpsMeter : correction des timers de boss */
-.a2dEvents .a2dBossShift { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 6px; font-size: 11px; color: rgba(255,255,255,.7); list-style: none; }
-.a2dEvents .a2dBossShift small { opacity: .7; }
-.a2dEvents .a2dBossShift .a2dCubeOpts b { padding: 0 8px; font-variant-numeric: tabular-nums; color: var(--title, #fff); align-self: center; }
-.a2dEvents .a2dBossShift > span:first-child { display: grid; }
-.a2dEvents .a2dBossShift .a2dCubeOpts { flex: none; white-space: nowrap; }
-.a2dEvents .a2dBossShift .a2dCubeOpt { padding: 3px 7px; }
 
-/* Aion2DpsMeter : estimation de mort du boss, morts en donjon */
-.a2dEnrage { display: inline-flex; align-items: center; gap: 6px; }
-.a2dEnrage .a2dKill { font-style: normal; font-weight: 700; opacity: .9; }
-.a2dEnrage .a2dKill.isOk { color: #6fdc9a; }
-.a2dEnrage .a2dKill.isLate { color: #ff7a66; }
-.list .item .a2dDeaths { flex: none; font-size: 11px; font-weight: 700; color: #ff8a7a; margin-left: 4px; white-space: nowrap; }
-:root[data-a2d-metric="damageReceived"] .list .item .critRate,
-:root[data-a2d-metric="damageReceived"] .list .item .dpsContribution,
-:root[data-a2d-metric="deaths"] .list .item .critRate,
-:root[data-a2d-metric="deaths"] .list .item .dpsContribution { display: none !important; }
 
-/* Aion2DpsMeter : miniatures des familiers */
-.a2dEvents .a2dPetIco { width: 30px; height: 30px; flex: none; border-radius: 6px; object-fit: cover; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.12); margin-right: 2px; }
-.a2dEvents .a2dPetNav { flex-wrap: wrap; }
-.a2dEvents .a2dPetDetach { border: 1px solid rgba(255,255,255,.14) !important; border-radius: 6px; }
 
-.meter.a2dEventsOpen .a2dEvents .a2dEvList { max-height: 260px; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Aion2DpsMeter : pas d'ombre floue autour du meter, seulement un cadre net. */
 .meter { box-shadow: none; }
-:root[data-a2d-skin="blason"] .meter { box-shadow: inset 0 1px 0 rgba(255,232,170,.18); }
-:root[data-a2d-skin="verre"] .meter,
-:root[data-a2d-skin="banniere"] .meter { box-shadow: none; }
+
+
 
 /* Aion2DpsMeter : transparent hors combat (a2dFade.js) */
 .meter { transition: opacity 0.6s ease; }
-.meter.a2dFaded { opacity: var(--a2d-fade-opacity, 0.25); transition: opacity 1.2s ease; }
+
 /* Téléporteur le plus proche du boss */
-.a2dEvents .a2dEvWho small.a2dEvTp { white-space: normal; color: rgba(140, 220, 255, .85); line-height: 1.25; }
+
 /* ---------- details: stagger ----------
    Each stagger window: a head row with the window on the fight's time, a
    line saying how it ended, then a row per player (their share of the gauge
@@ -10844,13 +10678,11 @@ html.a2-offline .historyUploadBtn {
 .detailsPanel .staggerTick.isAmbiguous {
   outline: 1px solid var(--stagger-warn);
 }
-/* Aion2DpsMeter : record sur le boss (a2dRecord.js) */
-.a2dRecord { display: flex; justify-content: space-between; gap: 10px; padding: 2px 10px 3px; font-size: 11px; color: rgba(255,255,255,.72); text-shadow: var(--text-shadow); white-space: nowrap; }
-.a2dRecord[hidden] { display: none; }
-.a2dRecord b { color: #f3d27a; font-weight: 600; }
-.a2dRecord .a2dRecDiff { font-style: normal; font-weight: 600; }
-.a2dRecord .a2dRecDiff.isUp { color: #6fdc8c; }
-.a2dRecord .a2dRecDiff.isDown { color: #ff8a7a; }
+
+
+
+
+
 /* Aion2DpsMeter : une petite tête de mort devant le nombre de morts. */
 .list .item .deathCount::before {
   content: "";
@@ -10863,20 +10695,16 @@ html.a2-offline .historyUploadBtn {
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1C6.5 1 2 5.2 2 10.6c0 3 1.4 5.6 3.6 7.4V21a2 2 0 0 0 2 2h1.2v-2.5h1.6V23h3.2v-2.5h1.6V23h1.2a2 2 0 0 0 2-2v-3c2.2-1.8 3.6-4.4 3.6-7.4C22 5.2 17.5 1 12 1Zm-4 8.5a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2Zm8 0a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2ZM12 15l1.6 2.8h-3.2L12 15Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .meter.slim .list .item .deathCount::before { width: 8px; height: 8px; }
-/* Aion2DpsMeter : joueurs autour de toi (a2dNearby.js) */
-.meterFooter .a2dNearby { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 5px; margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; color: rgba(255,255,255,.8); text-shadow: var(--text-shadow); }
-.meterFooter .a2dNearby[hidden] { display: none; }
-.meterFooter .a2dNearby .a2dNbEnemies { color: #ff8a7a; font-weight: 600; }
+
+
 /* Aion2DpsMeter : métrique « Nombre de coups ». */
 :root { --metric-hits: #c9a7ff; }
 .list .item .dps [data-metric="hits"] { min-width: var(--mw-hits, 0); }
 body:not(.noStatColours) .list .item .dps [data-metric="hits"] { color: var(--metric-hits); }
 body:not(.noStatColours) .footerBtns .metricToggleBtn[data-metric="hits"] { color: var(--metric-hits); }
 .metricMenuItem[data-metric="hits"] { --m: var(--metric-hits); }
-/* Aion2DpsMeter : 🌐 fiche du membre sur le site de la légion */
-.list .item .a2dSheet { flex: 0 0 auto; margin-left: 2px; font-size: 10px; line-height: 1; cursor: pointer; opacity: .55; filter: grayscale(.3); }
-.list .item .a2dSheet:hover, .list .item .a2dSheet:focus-visible { opacity: 1; filter: none; }
-.list .item .a2dSheet[hidden] { display: none; }
+
+
 /* The copy-for-chat buttons: a moment green when copied, red when there was
    nothing of yours to copy. */
 .header .headerBtn.chatCopyBtn.isCopied,
@@ -10888,561 +10716,233 @@ body:not(.noStatColours) .footerBtns .metricToggleBtn[data-metric="hits"] { colo
    Ils apportent leurs propres couleurs : le thème de couleur choisi n'y change rien. */
 
 /* ---------- Givre : cristal de glace, éclats bleu pâle, toi en ambre ---------- */
-:root[data-a2d-skin="givre"] {
-  --hud-bg: 14, 28, 46;
-  --row-fill: #9fd8ff;
-  --isUser-fill: #ffc857;
-  --dmg-fill-bg: rgba(255, 200, 87, 0.8);
-  --warning-fill: #ffe28a;
-  --error-fill: #ff6b7a;
-  --dps: #ffffff;
-  --dps-text: #ffffff;
-  --panel-bg: rgba(16, 32, 52, 0.94);
-  --panel-border: rgba(200, 235, 255, 0.50);
-  --title: #eaf8ff;
-  --indicator-combat: #8fdcff;
-  --hud-name: #f2fbff;
-  --hud-num: #ffffff;
-  --hud-sub: rgba(214, 240, 255, 0.62);
-  --hud-faint: rgba(214, 240, 255, 0.40);
-  --hud-hairline: rgba(200, 235, 255, 0.18);
-  --rounded: 6px;
-  --text-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 2px rgba(0,10,30,.85), 0 0 10px rgba(160,220,255,.25);
-  --dps-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,10,30,.9), 0 0 12px rgba(160,220,255,.35);
-  --player-name-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,10,30,.9);
-}
-:root[data-a2d-skin="givre"] .meter {
-  background:
-    radial-gradient(60% 40% at 12% 0%, rgba(255,255,255,.20), transparent 70%),
-    radial-gradient(50% 35% at 95% 100%, rgba(140,210,255,.18), transparent 70%),
-    linear-gradient(170deg, rgba(44,78,112,.86), rgba(12,24,42,.92));
-  border: 1px solid rgba(200,235,255,.55); border-radius: 6px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 22px rgba(160,220,255,.10), 0 0 22px rgba(140,200,255,.18), 0 8px 24px rgba(0,0,0,.45);
-}
-:root[data-a2d-skin="givre"] .header { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0)); border-bottom: 1px solid rgba(200,235,255,.30); }
-:root[data-a2d-skin="givre"] .header::before { display: none; }
-:root[data-a2d-skin="givre"] .bossName {
-  font-family: "Segoe UI", "Pretendard", sans-serif; font-size: 13px; font-weight: 600; letter-spacing: .12em;
-  text-transform: uppercase; color: #eaf8ff; text-shadow: 0 0 8px rgba(160,220,255,.6), 0 1px 2px rgba(0,0,0,.9);
-}
-:root[data-a2d-skin="givre"] .bossName::before { content: "❄ "; color: #bfe9ff; }
-:root[data-a2d-skin="givre"] .bossHpBar { background: rgba(0,10,25,.45); border: 0; border-top: 1px solid rgba(200,235,255,.2); border-radius: 0; }
-:root[data-a2d-skin="givre"] .bossHpFill { background: linear-gradient(90deg, #4fa8e8, #bfe9ff 80%, #ffffff) !important; box-shadow: 0 0 10px rgba(160,220,255,.55); }
-:root[data-a2d-skin="givre"] .list .item {
-  background: rgba(200,235,255,.06); border-radius: 3px; margin-bottom: 3px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), inset 0 0 0 1px rgba(200,235,255,.07);
-}
-:root[data-a2d-skin="givre"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 3px; background: none; }
-:root[data-a2d-skin="givre"] .list .item .fill {
-  /* un éclat de glace : bout taillé en biseau, du bleu pâle au bleu profond selon la place */
-  --bar: hsl(calc(198deg + var(--row-pos, 0) * 7deg) 85% calc(80% - var(--row-pos, 0) * 6%));
-  top: 0; bottom: 0; height: auto; border-radius: 3px 0 0 3px; opacity: 1; box-shadow: none;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,0) 48%, rgba(0,20,50,.18)),
-    linear-gradient(90deg, color-mix(in srgb, var(--bar) 18%, transparent), color-mix(in srgb, var(--bar) 66%, transparent));
-}
-:root[data-a2d-skin="givre"] .list .item .fill::after { display: none; }
-:root[data-a2d-skin="givre"] .list .item.isUser .fill { --bar: var(--isUser-fill); }
-:root[data-a2d-skin="givre"] .list .item.warning .fill { --bar: var(--warning-fill); }
-:root[data-a2d-skin="givre"] .list .item.error .fill { --bar: var(--error-fill); }
-:root[data-a2d-skin="givre"] .list .item.isUser { box-shadow: inset 0 0 0 1px rgba(255,200,87,.65), 0 0 10px rgba(255,200,87,.18); }
-:root[data-a2d-skin="givre"] .list .item.isUser .name { color: #ffe3a3; }
-:root[data-a2d-skin="givre"] .list .item .rank { color: #bfe9ff; font-weight: 700; opacity: .95; }
-:root[data-a2d-skin="givre"] .list .item .dps p:first-child { font-weight: 700; }
-:root[data-a2d-skin="givre"] .meterFooter { background: none; border-top: 1px solid rgba(200,235,255,.22); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ---------- Sakura : prune et rose pâle, tout en courbes ---------- */
-:root[data-a2d-skin="sakura"] {
-  --hud-bg: 36, 18, 34;
-  --row-fill: #ef8fbd;
-  --isUser-fill: #8fe3ff;
-  --dmg-fill-bg: rgba(143, 227, 255, 0.8);
-  --warning-fill: #ffd59a;
-  --error-fill: #ff6b8b;
-  --dps: #fff2f8;
-  --dps-text: #fff2f8;
-  --panel-bg: rgba(40, 20, 38, 0.94);
-  --panel-border: rgba(255, 182, 213, 0.40);
-  --title: #ffd9ea;
-  --indicator-combat: #ff9fcf;
-  --hud-name: #fff0f7;
-  --hud-num: #ffffff;
-  --hud-sub: rgba(255, 214, 234, 0.6);
-  --hud-faint: rgba(255, 214, 234, 0.38);
-  --hud-hairline: rgba(255, 182, 213, 0.16);
-  --rounded: 18px;
-  --text-shadow: 0 0 1px rgba(0,0,0,.9), 0 1px 2px rgba(40,10,30,.8), 0 0 10px rgba(255,140,190,.22);
-  --dps-shadow: 0 0 1px rgba(0,0,0,.9), 0 1px 3px rgba(40,10,30,.85), 0 0 12px rgba(255,160,205,.30);
-  --player-name-shadow: 0 0 1px rgba(0,0,0,.9), 0 1px 3px rgba(40,10,30,.85);
-}
-:root[data-a2d-skin="sakura"] .meter {
-  background:
-    radial-gradient(140% 70% at 100% 0%, rgba(255,150,200,.22), transparent 60%),
-    radial-gradient(120% 80% at 0% 100%, rgba(170,140,255,.20), transparent 60%),
-    linear-gradient(160deg, rgba(52,24,48,.93), rgba(28,16,42,.93));
-  border: 1px solid rgba(255,182,213,.45); border-radius: 18px;
-  box-shadow: 0 10px 30px rgba(20,0,20,.45), inset 0 1px 0 rgba(255,225,240,.25);
-}
-:root[data-a2d-skin="sakura"] .header { background: none; border-bottom: 1px solid rgba(255,182,213,.18); }
-:root[data-a2d-skin="sakura"] .header::before { display: none; }
-:root[data-a2d-skin="sakura"] .bossName {
-  font-family: "Segoe UI", "Pretendard", sans-serif; font-size: 14px; font-weight: 600; font-style: italic;
-  letter-spacing: .02em; text-transform: none; color: #ffd9ea; text-shadow: 0 1px 3px rgba(40,10,30,.9);
-}
-:root[data-a2d-skin="sakura"] .bossName::before { content: "✿ "; color: #ff9fcf; font-style: normal; }
-:root[data-a2d-skin="sakura"] .bossHpBar { height: 7px; background: rgba(255,255,255,.08); border: 0; border-radius: 999px; margin: 2px 10px 4px; }
-:root[data-a2d-skin="sakura"] .bossHpFill { background: linear-gradient(90deg, #ff9fcf, #c9a7ff) !important; border-radius: 999px; }
-:root[data-a2d-skin="sakura"] .bossHpBar .bossHpText { display: none; }
-:root[data-a2d-skin="sakura"] .list .item {
-  background: rgba(255,255,255,.055); border-radius: 999px; margin-bottom: 4px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
-}
-:root[data-a2d-skin="sakura"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 999px; background: none; overflow: hidden; }
-:root[data-a2d-skin="sakura"] .list .item .fill {
-  /* une couleur par place : rose, puis lilas, puis pervenche */
-  --bar: hsl(calc(332deg - var(--row-pos, 0) * 24deg) 85% 74%);
-  top: 0; bottom: 0; height: auto; border-radius: 999px; opacity: 1; box-shadow: none;
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 55%),
-    linear-gradient(90deg, color-mix(in srgb, var(--bar) 22%, transparent), color-mix(in srgb, var(--bar) 62%, transparent));
-}
-:root[data-a2d-skin="sakura"] .list .item .fill::after {
-  display: block; top: 50%; bottom: auto; right: 4px; width: 7px; height: 7px; border-radius: 50%;
-  transform: translateY(-50%); background: #fff; box-shadow: 0 0 8px 2px color-mix(in srgb, var(--bar) 80%, transparent);
-}
-:root[data-a2d-skin="sakura"] .list .item.isUser .fill { --bar: var(--isUser-fill); }
-:root[data-a2d-skin="sakura"] .list .item.warning .fill { --bar: var(--warning-fill); }
-:root[data-a2d-skin="sakura"] .list .item.error .fill { --bar: var(--error-fill); }
-:root[data-a2d-skin="sakura"] .list .item.isUser { box-shadow: inset 0 0 0 1px rgba(143,227,255,.75), 0 0 10px rgba(143,227,255,.25); }
-:root[data-a2d-skin="sakura"] .list .item.isUser .name { color: #d9f6ff; }
-:root[data-a2d-skin="sakura"] .list .item .rank { color: #ffb6d5; font-style: italic; opacity: .95; }
-:root[data-a2d-skin="sakura"] .list .item .content { padding: 0 10px; }
-:root[data-a2d-skin="sakura"] .list .item .dps p:first-child { font-weight: 700; }
-:root[data-a2d-skin="sakura"] .meterFooter { background: none; border-top: 1px solid rgba(255,182,213,.18); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* Retouches : sous Sakura, les chiffres n'ont pas de bandeau sombre. */
-:root[data-a2d-skin="sakura"] .list .item .dps { background: none; margin-right: 0; padding-left: 8px; }
-:root[data-a2d-skin="sakura"] .list .item .fill::after { width: 3px; height: 60%; border-radius: 3px; right: 3px; }
+
+
 
 /* ===== Skin AION : ailes de Daeva, éther turquoise et or ===== */
-:root[data-a2d-skin="aion"] {
-  --hud-bg: 8, 18, 24;
-  --row-fill: #5fe3d6;
-  --isUser-fill: #ffd36b;
-  --dmg-fill-bg: rgba(255, 211, 107, 0.8);
-  --warning-fill: #ffe28a;
-  --error-fill: #ff6b7a;
-  --dps: #ffffff; --dps-text: #ffffff;
-  --panel-bg: rgba(10, 20, 26, 0.95);
-  --panel-border: rgba(214, 180, 104, 0.55);
-  --title: #f5e2b0;
-  --indicator-combat: #5fe3d6;
-  --hud-name: #eefcff; --hud-num: #ffffff;
-  --hud-sub: rgba(214, 240, 236, 0.64); --hud-faint: rgba(214, 240, 236, 0.40);
-  --hud-hairline: rgba(214, 180, 104, 0.20);
-  --rounded: 2px;
-  --text-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 2px rgba(0,10,14,.9);
-  --dps-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,10,14,.9), 0 0 10px rgba(95,227,214,.35);
-  --player-name-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,10,14,.9);
-}
-:root[data-a2d-skin="aion"] .meter {
-  background:
-    radial-gradient(45% 30% at 50% 0%, rgba(255,226,160,.20), transparent 75%),
-    radial-gradient(80% 50% at 50% 120%, rgba(60,200,190,.16), transparent 70%),
-    radial-gradient(circle at 18% 30%, rgba(255,255,255,.55) 0 1px, transparent 1.5px) 0 0 / 61px 47px,
-    radial-gradient(circle at 70% 60%, rgba(160,255,240,.45) 0 1px, transparent 1.5px) 0 0 / 83px 59px,
-    linear-gradient(180deg, rgba(18,34,42,.93), rgba(6,12,18,.96));
-  border: 1px solid rgba(214,180,104,.8); border-radius: 2px;
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
-  box-shadow: inset 0 0 0 3px rgba(6,12,18,.9), inset 0 0 0 4px rgba(214,180,104,.30), inset 0 0 26px rgba(95,227,214,.08);
-}
-:root[data-a2d-skin="aion"] .header { background: linear-gradient(180deg, rgba(255,226,160,.10), transparent); border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(214,180,104,.9), transparent) 1; }
-:root[data-a2d-skin="aion"] .header::before { display: none; }
-:root[data-a2d-skin="aion"] .bossName {
-  font-family: "Cinzel", "Trajan Pro", "Palatino Linotype", Georgia, serif; font-size: 14px; font-weight: 700; letter-spacing: .18em;
-  text-transform: uppercase; color: #f5e2b0; text-shadow: 0 0 10px rgba(255,211,107,.5), 0 1px 2px rgba(0,0,0,.9);
-}
+
+
+
+
+
 /* une paire d'ailes stylisées autour du nom */
-:root[data-a2d-skin="aion"] .bossName::before { content: "⟪❮ "; color: rgba(95,227,214,.9); letter-spacing: -.1em; text-shadow: 0 0 8px rgba(95,227,214,.7); }
-:root[data-a2d-skin="aion"] .bossName::after { content: " ❯⟫"; color: rgba(95,227,214,.9); letter-spacing: -.1em; text-shadow: 0 0 8px rgba(95,227,214,.7); }
-:root[data-a2d-skin="aion"] .bossHpBar { background: rgba(0,8,12,.65); border: 0; border-top: 1px solid rgba(214,180,104,.3); border-radius: 0; }
-:root[data-a2d-skin="aion"] .bossHpFill { background: linear-gradient(90deg, #7a1d24, #d8443d 60%, #ffb38a) !important; box-shadow: 0 0 10px rgba(255,90,80,.5); }
-:root[data-a2d-skin="aion"] .list .item {
-  background: rgba(95,227,214,.035); border-radius: 0; margin-bottom: 3px;
-  border-left: 2px solid rgba(214,180,104,.55);
-  box-shadow: inset 0 -1px 0 rgba(214,180,104,.12);
-}
-:root[data-a2d-skin="aion"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 0; background: none; }
-:root[data-a2d-skin="aion"] .list .item .fill {
-  /* flux d'éther : turquoise vif qui pâlit avec le rang, front lumineux */
-  --bar: hsl(calc(172deg + var(--row-pos, 0) * 5deg) 72% calc(56% - var(--row-pos, 0) * 3%));
-  top: 0; bottom: 0; height: auto; border-radius: 0; opacity: 1;
-  background:
-    radial-gradient(circle at 30% 40%, rgba(255,255,255,.35) 0 .8px, transparent 1.3px) 0 0 / 23px 11px,
-    linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0) 50%, rgba(0,10,20,.3)),
-    linear-gradient(90deg, color-mix(in srgb, var(--bar) 6%, transparent), color-mix(in srgb, var(--bar) 55%, transparent) 88%, color-mix(in srgb, var(--bar) 40%, white) 99%, #fff);
-  box-shadow: 6px 0 14px -4px color-mix(in srgb, var(--bar) 80%, transparent);
-}
-:root[data-a2d-skin="aion"] .list .item .fill::after { display: none; }
-:root[data-a2d-skin="aion"] .list .item.isUser .fill { --bar: #e9ad3c; }
-:root[data-a2d-skin="aion"] .list .item.warning .fill { --bar: var(--warning-fill); }
-:root[data-a2d-skin="aion"] .list .item.error .fill { --bar: var(--error-fill); }
-:root[data-a2d-skin="aion"] .list .item.isUser { border-left-color: #ffd36b; box-shadow: inset 0 0 0 1px rgba(255,211,107,.6), 0 0 12px rgba(255,211,107,.18); }
-:root[data-a2d-skin="aion"] .list .item.isUser .name { color: #ffe7a8; }
-:root[data-a2d-skin="aion"] .list .item .rank { font-family: "Cinzel", Georgia, serif; color: #e8c77a; font-weight: 700; }
-:root[data-a2d-skin="aion"] .list .item .name { font-family: "Palatino Linotype", Georgia, serif; letter-spacing: .02em; }
-:root[data-a2d-skin="aion"] .list .item .dps p:first-child { font-weight: 700; }
-:root[data-a2d-skin="aion"] .meterFooter { background: none; border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(214,180,104,.7), transparent) 1; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ===== Skin Manga : encre noire, traits de vitesse, accent rouge ===== */
-:root[data-a2d-skin="manga"] {
-  --hud-bg: 8, 8, 8;
-  --row-fill: #ffffff;
-  --isUser-fill: #ff2a36;
-  --dmg-fill-bg: rgba(255, 42, 54, 0.85);
-  --warning-fill: #ffd23f;
-  --error-fill: #ff2a36;
-  --dps: #fff; --dps-text: #fff;
-  --panel-bg: rgba(10, 10, 10, 0.96);
-  --panel-border: #fff;
-  --title: #fff;
-  --indicator-combat: #ff2a36;
-  --hud-name: #fff; --hud-num: #fff;
-  --hud-sub: rgba(255,255,255,.65); --hud-faint: rgba(255,255,255,.42);
-  --hud-hairline: rgba(255,255,255,.22);
-  --rounded: 0px;
-  --text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 2px 2px 0 #000;
-  --dps-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 2px 2px 0 #000;
-  --player-name-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 2px 2px 0 #000;
-}
-:root[data-a2d-skin="manga"] .meter {
-  background:
-    repeating-conic-gradient(from 0deg at 100% 0%, rgba(255,255,255,.05) 0 1.2deg, transparent 1.2deg 4deg),
-    radial-gradient(circle at 1px 1px, rgba(255,255,255,.07) 1px, transparent 1.4px) 0 0 / 5px 5px,
-    rgba(10,10,10,.90);
-  border: 2px solid #fff; border-radius: 0;
-  box-shadow: 0 0 0 2px #000, 5px 5px 0 2px #ff2a36;
-}
-:root[data-a2d-skin="manga"] .header { background: none; border-bottom: 2px solid #fff; }
-:root[data-a2d-skin="manga"] .header::before { display: none; }
-:root[data-a2d-skin="manga"] .bossName {
-  font-family: "Bangers", "Impact", "Arial Black", sans-serif; font-size: 17px; font-weight: 900; font-style: italic; letter-spacing: .06em;
-  text-transform: uppercase; color: #fff; background: #ff2a36; padding: 0 10px 0 6px; transform: skewX(-8deg);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); text-shadow: 2px 2px 0 #000;
-}
-:root[data-a2d-skin="manga"] .bossName::after { content: " !!"; }
-:root[data-a2d-skin="manga"] .bossHpBar { background: #000; border: 0; border-top: 2px solid #fff; border-radius: 0; }
-:root[data-a2d-skin="manga"] .bossHpFill { background: repeating-linear-gradient(-45deg, #ff2a36 0 6px, #b8101a 6px 9px) !important; box-shadow: none; }
-:root[data-a2d-skin="manga"] .list .item {
-  background: rgba(255,255,255,.04); border: 1.5px solid rgba(255,255,255,.85); border-radius: 0; margin-bottom: 4px;
-  box-shadow: 3px 3px 0 rgba(255,255,255,.18); transform: skewX(-4deg);
-}
-:root[data-a2d-skin="manga"] .list .item .content { transform: skewX(4deg); }
-:root[data-a2d-skin="manga"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 0; background: none; }
-:root[data-a2d-skin="manga"] .list .item .fill {
-  /* traits de vitesse blancs, bout en éclat */
-  top: 0; bottom: 0; height: auto; border-radius: 0; opacity: 1; box-shadow: none;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
-  background:
-    repeating-linear-gradient(180deg, transparent 0 2px, rgba(255,255,255,.22) 2px 3px, transparent 3px 5px),
-    linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.38) 85%, rgba(255,255,255,.75));
-}
-:root[data-a2d-skin="manga"] .list .item .fill::after { display: none; }
-:root[data-a2d-skin="manga"] .list .item.isUser { border-color: #ff2a36; box-shadow: 3px 3px 0 #ff2a36; }
-:root[data-a2d-skin="manga"] .list .item.isUser .fill {
-  background:
-    repeating-linear-gradient(180deg, transparent 0 2px, rgba(255,255,255,.18) 2px 3px, transparent 3px 5px),
-    linear-gradient(90deg, rgba(255,42,54,.05), rgba(255,42,54,.6) 85%, #ff6a72);
-}
-:root[data-a2d-skin="manga"] .list .item .rank {
-  background: #fff; color: #000; font-family: "Impact", "Arial Black", sans-serif; font-style: italic; font-weight: 900;
-  min-width: 18px; text-align: center; border-radius: 0; text-shadow: none; opacity: 1;
-  clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
-}
-:root[data-a2d-skin="manga"] .list .item.isUser .rank { background: #ff2a36; color: #fff; }
-:root[data-a2d-skin="manga"] .list .item.isUser .name { color: #ff4a55; }
-:root[data-a2d-skin="manga"] .list .item .name { font-weight: 900; font-style: italic; }
-:root[data-a2d-skin="manga"] .list .item .dps p:first-child { font-family: "Impact", "Arial Black", sans-serif; font-weight: 400; font-style: italic; font-size: 1.12em; letter-spacing: .02em; }
-:root[data-a2d-skin="manga"] .list .item .classIcon { filter: grayscale(1) brightness(1.5) contrast(1.2); }
-:root[data-a2d-skin="manga"] .meterFooter { background: none; border-top: 2px solid #fff; }
-:root[data-a2d-skin="manga"] .list .item .dps p:first-child, :root[data-a2d-skin="manga"] .list .item .dps p:first-child * { color: #fff !important; text-shadow: var(--dps-shadow) !important; }
-:root[data-a2d-skin="manga"] .list .item.isUser .dps p:first-child, :root[data-a2d-skin="manga"] .list .item.isUser .dps p:first-child * { color: #fff !important; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ===== Skin Fantasy : grimoire arcanique, cuir et runes ===== */
-:root[data-a2d-skin="fantasy"] {
-  --hud-bg: 28, 18, 14;
-  --row-fill: #b48cff;
-  --isUser-fill: #7dffc4;
-  --dmg-fill-bg: rgba(125, 255, 196, 0.8);
-  --warning-fill: #ffcf6b;
-  --error-fill: #ff5f6d;
-  --dps: #f6e7c8; --dps-text: #f6e7c8;
-  --panel-bg: rgba(30, 20, 16, 0.96);
-  --panel-border: rgba(196, 150, 84, 0.6);
-  --title: #f0d9a8;
-  --indicator-combat: #b48cff;
-  --hud-name: #f3e6cc; --hud-num: #f6e7c8;
-  --hud-sub: rgba(240, 217, 168, 0.62); --hud-faint: rgba(240, 217, 168, 0.40);
-  --hud-hairline: rgba(196, 150, 84, 0.22);
-  --rounded: 3px;
-  --text-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 2px rgba(10,0,10,.9);
-  --dps-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(10,0,10,.9), 0 0 10px rgba(180,140,255,.35);
-  --player-name-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(10,0,10,.9);
-}
-:root[data-a2d-skin="fantasy"] .meter {
-  background:
-    radial-gradient(55% 38% at 0% 0%, rgba(180,140,255,.16), transparent 70%),
-    radial-gradient(55% 38% at 100% 100%, rgba(125,255,196,.10), transparent 70%),
-    repeating-linear-gradient(115deg, rgba(255,255,255,.015) 0 2px, transparent 2px 7px),
-    linear-gradient(170deg, rgba(58,36,26,.94), rgba(22,14,12,.96));
-  border: 2px solid rgba(196,150,84,.75); border-radius: 3px;
-  box-shadow: inset 0 0 0 2px rgba(22,14,12,.9), inset 0 0 0 3px rgba(196,150,84,.30), inset 0 0 30px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.55);
-}
-:root[data-a2d-skin="fantasy"] .header { background: linear-gradient(180deg, rgba(196,150,84,.14), transparent); border-bottom: 1px solid rgba(196,150,84,.5); }
-:root[data-a2d-skin="fantasy"] .header::before { display: none; }
-:root[data-a2d-skin="fantasy"] .bossName {
-  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif; font-size: 14px; font-weight: 700; font-style: italic; letter-spacing: .06em;
-  color: #f0d9a8; text-shadow: 0 0 8px rgba(180,140,255,.55), 0 1px 2px rgba(0,0,0,.9);
-}
-:root[data-a2d-skin="fantasy"] .bossName::before { content: "ᛟ "; color: #b48cff; font-style: normal; }
-:root[data-a2d-skin="fantasy"] .bossHpBar { background: rgba(10,4,8,.6); border: 0; border-top: 1px solid rgba(196,150,84,.35); border-radius: 0; }
-:root[data-a2d-skin="fantasy"] .bossHpFill { background: linear-gradient(90deg, #5b1a2a, #c2334a 60%, #ff8a7a) !important; box-shadow: 0 0 10px rgba(255,90,110,.5); }
-:root[data-a2d-skin="fantasy"] .list .item {
-  background: rgba(240,217,168,.05); border-radius: 2px; margin-bottom: 3px;
-  box-shadow: inset 0 0 0 1px rgba(196,150,84,.16);
-}
-:root[data-a2d-skin="fantasy"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 2px; background: none; }
-:root[data-a2d-skin="fantasy"] .list .item .fill {
-  /* flux arcanique : violet vers émeraude selon la place, runes en filigrane */
-  --bar: hsl(calc(268deg - var(--row-pos, 0) * 14deg) 75% 64%);
-  top: 0; bottom: 0; height: auto; border-radius: 2px; opacity: 1; box-shadow: none;
-  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%);
-  background:
-    repeating-linear-gradient(90deg, transparent 0 14px, rgba(255,255,255,.07) 14px 15px, transparent 15px 22px),
-    linear-gradient(180deg, rgba(255,255,255,.12), rgba(0,0,0,0) 50%, rgba(0,0,0,.25)),
-    linear-gradient(90deg, color-mix(in srgb, var(--bar) 10%, transparent), color-mix(in srgb, var(--bar) 60%, transparent));
-}
-:root[data-a2d-skin="fantasy"] .list .item .fill::after { display: none; }
-:root[data-a2d-skin="fantasy"] .list .item.isUser .fill { --bar: #3fd99a; }
-:root[data-a2d-skin="fantasy"] .list .item.warning .fill { --bar: var(--warning-fill); }
-:root[data-a2d-skin="fantasy"] .list .item.error .fill { --bar: var(--error-fill); }
-:root[data-a2d-skin="fantasy"] .list .item.isUser { box-shadow: inset 0 0 0 1px rgba(125,255,196,.7), 0 0 12px rgba(125,255,196,.2); }
-:root[data-a2d-skin="fantasy"] .list .item.isUser .name { color: #b8ffe0; }
-:root[data-a2d-skin="fantasy"] .list .item .rank { font-family: "Palatino Linotype", Georgia, serif; color: #d9b36c; font-weight: 700; font-style: italic; }
-:root[data-a2d-skin="fantasy"] .list .item .name { font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif; }
-:root[data-a2d-skin="fantasy"] .list .item .dps p:first-child { font-weight: 700; }
-:root[data-a2d-skin="fantasy"] .meterFooter { background: none; border-top: 1px solid rgba(196,150,84,.4); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ===== Skin Campement : cuir brun et or, comme la fenêtre La Chevrerie ===== */
-:root[data-a2d-skin="campement"] {
-  --hud-bg: 19, 17, 14;
-  --row-fill: #e3bd62;
-  --isUser-fill: #46c29b;
-  --dmg-fill-bg: rgba(70, 194, 155, 0.8);
-  --warning-fill: #f0a13c;
-  --error-fill: #e0614f;
-  --dps: #efe9df; --dps-text: #efe9df;
-  --panel-bg: rgba(27, 24, 20, 0.97);
-  --panel-border: rgba(227, 189, 98, 0.35);
-  --title: #f3d98f;
-  --indicator-combat: #e3bd62;
-  --hud-name: #efe9df; --hud-num: #efe9df;
-  --hud-sub: rgba(239, 233, 223, 0.6); --hud-faint: rgba(239, 233, 223, 0.38);
-  --hud-hairline: rgba(227, 189, 98, 0.16);
-  --rounded: 8px;
-  --text-shadow: 0 0 1px rgba(0,0,0,.9), 0 1px 2px rgba(0,0,0,.8);
-  --dps-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.85);
-  --player-name-shadow: 0 0 1px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.85);
-}
-:root[data-a2d-skin="campement"] .meter {
-  background:
-    radial-gradient(70% 45% at 100% 0%, rgba(227,189,98,.10), transparent 70%),
-    linear-gradient(165deg, rgba(36,31,24,.95), rgba(19,17,14,.96));
-  border: 1px solid rgba(227,189,98,.38); border-radius: 10px;
-  box-shadow: inset 0 1px 0 rgba(243,217,143,.10), 0 8px 24px rgba(0,0,0,.5);
-}
-:root[data-a2d-skin="campement"] .header { background: linear-gradient(180deg, rgba(227,189,98,.10), transparent); border-bottom: 1px solid rgba(227,189,98,.22); }
-:root[data-a2d-skin="campement"] .header::before { display: none; }
-:root[data-a2d-skin="campement"] .bossName {
-  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif; font-size: 15px; font-weight: 700; letter-spacing: .02em;
-  color: #f3d98f; text-shadow: 0 1px 2px rgba(0,0,0,.9);
-}
-:root[data-a2d-skin="campement"] .bossName::before { content: "♈ "; color: #e3bd62; font-size: .9em; }
-:root[data-a2d-skin="campement"] .bossHpBar { background: rgba(0,0,0,.35); border: 0; border-top: 1px solid rgba(227,189,98,.2); border-radius: 0; }
-:root[data-a2d-skin="campement"] .bossHpFill { background: linear-gradient(90deg, #6e2a1f, #c0503c 60%, #e3bd62) !important; }
-:root[data-a2d-skin="campement"] .list .item {
-  background: rgba(255,255,255,.025); border-radius: 6px; margin-bottom: 3px;
-  box-shadow: inset 0 0 0 1px rgba(227,189,98,.10);
-}
-:root[data-a2d-skin="campement"] .list .item .fillTrack { inset: 0; height: auto; border-radius: 6px; background: none; }
-:root[data-a2d-skin="campement"] .list .item .fill {
-  /* or, du plus vif au plus sombre selon la place */
-  --bar: hsl(42deg calc(70% - var(--row-pos, 0) * 5%) calc(62% - var(--row-pos, 0) * 4%));
-  top: 0; bottom: 0; height: auto; border-radius: 6px; opacity: 1; box-shadow: none;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--bar) 8%, transparent), color-mix(in srgb, var(--bar) 46%, transparent));
-}
-:root[data-a2d-skin="campement"] .list .item .fill::after { display: none; }
-:root[data-a2d-skin="campement"] .list .item.isUser .fill { --bar: #46c29b; }
-:root[data-a2d-skin="campement"] .list .item.warning .fill { --bar: var(--warning-fill); }
-:root[data-a2d-skin="campement"] .list .item.error .fill { --bar: var(--error-fill); }
-:root[data-a2d-skin="campement"] .list .item.isUser { box-shadow: inset 0 0 0 1px rgba(70,194,155,.6); }
-:root[data-a2d-skin="campement"] .list .item.isUser .name { color: #9fe8cf; }
-:root[data-a2d-skin="campement"] .list .item .rank { font-family: "Cormorant Garamond", Georgia, serif; color: #e3bd62; font-weight: 700; }
-:root[data-a2d-skin="campement"] .list .item .dps p:first-child { font-weight: 700; }
-:root[data-a2d-skin="campement"] .meterFooter { background: none; border-top: 1px solid rgba(227,189,98,.18); }
 
 
-/* Aion2DpsMeter : barre du boss compacte (a2dBossMini.js) */
-.a2dBossRow { display: flex; align-items: center; gap: 10px; padding: 3px 10px 4px; min-width: 0; }
-.a2dBossRow[hidden] { display: none; }
-.a2dBossRow .a2dRecord { flex: 1; min-width: 0; padding: 0; gap: 8px; }
-.a2dBossRow .a2dRecord > span { overflow: hidden; text-overflow: ellipsis; }
-.a2dBossMini {
-  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: flex-end;
-  width: 92px; height: 16px; border-radius: 3px; overflow: hidden;
-  background: rgba(0, 0, 0, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-.a2dBossMini[hidden] { display: none; }
-.a2dBossMiniFill {
-  position: absolute; left: 0; top: 0; bottom: 0; width: 100%;
-  background: linear-gradient(180deg, #ff5a5a 0%, #d63030 100%);
-  transition: width var(--bar-glide, 200ms) steps(5, end);
-}
-.a2dBossMini.isLow .a2dBossMiniFill { animation: a2dBossLow 1.2s ease-in-out infinite; }
-@keyframes a2dBossLow { 50% { filter: brightness(1.35); } }
-.a2dBossMiniPct {
-  position: relative; padding: 0 5px; font-family: var(--hud-tech); font-size: 11px; font-weight: 700;
-  font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* Avec la barre compacte, la grande barre est masquée. */
-:root.a2dBossMiniOn .bossHpBar { display: none !important; }
 
-/* Aion2DpsMeter : son et volume des alertes (pied du panneau Événements) */
-.a2dEvents .a2dEvFoot { flex-wrap: wrap; }
-.a2dEvents .a2dEvSound { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; }
-.a2dEvents .a2dEvSound label { color: rgba(255,255,255,.85); }
-.a2dEvents .a2dEvVol { flex: 1 1 auto; min-width: 60px; accent-color: #f2c66d; height: 14px; }
-.a2dEvents .a2dEvVol:disabled { opacity: .35; }
-.a2dEvents .a2dEvVolVal { min-width: 34px; text-align: right; color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; }
 
-/* Aion2DpsMeter : Points Abyssaux de la session (a2dAbyss.js) */
-.meterFooter .a2dAbyss {
-  display: inline-flex; align-items: baseline; gap: 4px; flex: 0 0 auto; margin-left: 8px; padding: 1px 6px;
-  border: 1px solid rgba(160, 130, 255, .35); border-radius: 999px; background: rgba(110, 80, 220, .14);
-  color: #d9ccff; font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap;
-  text-shadow: var(--text-shadow); cursor: pointer; position: relative;
-}
-.meterFooter .a2dAbyss[hidden] { display: none; }
-.meterFooter .a2dAbyss .a2dAbIcon { color: #a98bff; font-size: 10px; }
-.meterFooter .a2dAbyss b { color: #fff; font-weight: 700; }
-.meterFooter .a2dAbyss small { color: rgba(217, 204, 255, .7); font-size: 10px; }
-.meterFooter .a2dAbyss em {
-  position: absolute; right: 4px; bottom: 100%; font-style: normal; font-weight: 700; color: #c7b5ff;
-  animation: a2dAbUp 1.8s ease-out forwards; pointer-events: none;
-}
-.meterFooter .a2dAbyss.isFlash { border-color: rgba(190, 165, 255, .9); box-shadow: 0 0 10px rgba(150, 120, 255, .45); }
-@keyframes a2dAbUp { from { opacity: 1; transform: translateY(2px); } to { opacity: 0; transform: translateY(-14px); } }
 
-/* Aion2DpsMeter : vue PvP (a2dPvp.js) */
-.meter.a2dPvpOn > .list, .meter.a2dPvpOn .list:not(.barPreviewList) { display: none !important; }
-.a2dPvp { padding: 4px 6px 6px; font-variant-numeric: tabular-nums; }
-.a2dPvp[hidden] { display: none; }
-.a2dPvpHead {
-  display: flex; align-items: center; gap: 12px; padding: 3px 4px 6px; font-size: 12px;
-  color: rgba(255,255,255,.75); text-shadow: var(--text-shadow);
-}
-.a2dPvpHead b { color: #fff; }
-.a2dPvpHead .a2dPvpTot { margin-left: auto; color: #d9ccff; }
-.a2dPvpHead .a2dPvpTot b { color: #fff; }
-.a2dPvpReset {
-  border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.3); color: #fff; border-radius: 4px;
-  font: inherit; font-size: 12px; line-height: 1; padding: 2px 6px; cursor: pointer;
-}
-.a2dPvpRows { display: flex; flex-direction: column; gap: 3px; }
-.a2dPvpRow {
-  position: relative; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px;
-  border-radius: var(--rounded, 4px); overflow: hidden; background: rgba(var(--hud-bg, 12,14,20), .55);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.05);
-}
-.a2dPvpFill {
-  position: absolute; left: 0; top: 0; bottom: 0;
-  background: linear-gradient(90deg, rgba(150,110,255,.18), rgba(150,110,255,.55));
-  box-shadow: inset -2px 0 0 rgba(200,180,255,.85);
-}
-.a2dPvpRow.isAssist .a2dPvpFill { background: linear-gradient(90deg, rgba(110,170,255,.14), rgba(110,170,255,.42)); box-shadow: inset -2px 0 0 rgba(170,210,255,.8); }
-.a2dPvpRow > span:not(.a2dPvpFill) { position: relative; }
-.a2dPvpRank { width: 16px; text-align: center; color: rgba(255,255,255,.6); font-size: 12px; }
-.a2dPvpName {
-  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 15px; font-weight: 600; color: var(--hud-name, #fff); text-shadow: var(--player-name-shadow, var(--text-shadow));
-}
-.a2dPvpName small { margin-left: 6px; font-size: 11px; font-weight: 600; color: rgba(255,255,255,.6); }
-.a2dPvpAp { font-size: 16px; font-weight: 800; color: #fff; text-shadow: var(--dps-shadow, var(--text-shadow)); }
-.a2dPvpAp small { margin-left: 3px; font-size: 10px; font-weight: 600; color: #c9b8ff; }
-.a2dPvpEmpty { padding: 14px 6px; text-align: center; color: rgba(255,255,255,.75); font-size: 13px; text-shadow: var(--text-shadow); }
-.a2dPvpEmpty small { color: rgba(255,255,255,.5); }
-.a2dPvpOther { padding: 5px 4px 0; font-size: 11px; color: rgba(255,255,255,.5); text-align: right; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 .targetModeBtn.isPvp, button.isPvp { color: #d9ccff !important; border-color: rgba(170,140,255,.6) !important; }
 /* Vue PvP : les joueurs au-delà des 9 premiers, dans un menu déroulant */
-.a2dPvpMore {
-  display: block; width: 100%; margin-top: 4px; padding: 4px 8px; text-align: left; cursor: pointer;
-  border: 1px solid rgba(170,140,255,.28); border-radius: var(--rounded, 4px); background: rgba(110,80,220,.12);
-  color: #d9ccff; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
-}
-.a2dPvpMore:hover, .a2dPvpMore.isOpen { background: rgba(110,80,220,.24); }
-.a2dPvpRest {
-  display: flex; flex-direction: column; gap: 2px; margin-top: 3px; max-height: 160px; overflow-y: auto;
-  padding: 3px; border-radius: var(--rounded, 4px); background: rgba(0,0,0,.28);
-}
-.a2dPvpMini { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 8px; border-radius: 3px; background: rgba(255,255,255,.04); }
-.a2dPvpMini .a2dPvpName { font-size: 13px; }
-.a2dPvpMini .a2dPvpAp { font-size: 13px; }
-.a2dPvpMini.isAssist .a2dPvpName { color: #cfe3ff; }
+
+
+
+
+
+
+
 /* Vue PvP : joueur tué par le groupe sans toi (vert d'eau) */
-.a2dPvpRow.isGroup .a2dPvpFill { background: linear-gradient(90deg, rgba(80,200,170,.14), rgba(80,200,170,.42)); box-shadow: inset -2px 0 0 rgba(150,235,210,.85); }
-.a2dPvpMini.isGroup .a2dPvpName { color: #bff2e3; }
 
-/* Aion2DpsMeter : ligne d'infos au-dessus du bas (a2dFooter.js) */
-.a2dFootStrip {
-  display: flex; align-items: center; gap: 14px; min-height: 18px; padding: 1px 12px;
-  border-top: 1px solid var(--hud-hairline); background: rgba(0, 0, 0, 0.14);
-  font-family: var(--hud-tech); font-size: 11px; font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.82); text-shadow: var(--text-shadow); white-space: nowrap; overflow: hidden; cursor: pointer;
-}
-.a2dFootStrip[hidden] { display: none; }
-.a2dFootStrip > * { flex: 0 0 auto; margin: 0 !important; }
-.a2dFootStrip .a2dNearby { margin: 0; }
-.a2dFootStrip .a2dAbyss {
-  border: 0; background: none; padding: 0; box-shadow: none; margin: 0; font-size: 11px; color: #d9ccff;
-}
-.a2dFootStrip .a2dAbyss.isFlash { box-shadow: none; text-shadow: 0 0 8px rgba(170, 140, 255, .9); }
-.a2dFootStrip .a2dAbyss em { right: auto; left: 12px; }
-.a2dFootStrip .odyleDisplay, .a2dFootStrip .fpTimer { font-size: 11px; }
-.a2dFootStrip .a2dAbyss em { display: none; }
-.a2dFootStrip .a2dNearby { order: 1; }
-.a2dFootStrip .a2dAbyss { order: 2; }
-.a2dFootStrip .odyleDisplay { order: 3; }
-.a2dFootStrip .fpTimer { order: 4; }
 
-/* Aion2DpsMeter : onglet Tâches (a2dTasks.js) */
-.a2dEvents .a2dTkRow { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; font-size: 12.5px; }
-.a2dEvents .a2dTkRow[data-task] { cursor: pointer; }
-.a2dEvents .a2dTkRow[data-task]:hover { background: rgba(255,255,255,.06); }
-.a2dEvents .a2dTkIcon { width: 16px; text-align: center; color: #9fd8ff; }
-.a2dEvents .a2dTkName { color: rgba(255,255,255,.9); flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.a2dEvents .a2dTkName small { color: rgba(255,255,255,.5); font-size: 10px; }
-.a2dEvents .a2dTkVal { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.75); }
-.a2dEvents .a2dTkVal b { color: #fff; }
-.a2dEvents .a2dTkVal em { font-style: normal; color: rgba(255,255,255,.4); font-size: 11px; }
-.a2dEvents .a2dTkVal small { color: rgba(255,255,255,.5); font-size: 10px; }
-.a2dEvents .a2dTkPlus { color: #7fd4ff; }
-.a2dEvents .a2dTkTodo { color: #f2c66d; font-size: 11px; }
-.a2dEvents .a2dTkRow.isDone .a2dTkName, .a2dEvents .a2dTkRow.isDone .a2dTkVal { color: #7fe0a8; }
-.a2dEvents .a2dTkRow.isDone .a2dTkName { text-decoration: line-through; text-decoration-color: rgba(127,224,168,.5); }
-.a2dEvents .a2dTkBarRow { padding: 0 4px 3px 28px; list-style: none; }
-.a2dEvents .a2dTkBar { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }
-.a2dEvents .a2dTkBar i { display: block; height: 100%; background: linear-gradient(90deg, #4fa8e8, #8fdcff); }
-.a2dEvents .a2dEvHead small { font-weight: 400; opacity: .6; margin-left: 4px; text-transform: none; letter-spacing: 0; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -11833,83 +11333,62 @@ body:not(.noStatColours) .footerBtns .metricToggleBtn[data-metric="hits"] { colo
   }
 }
 
-/* ===== Aion2DpsMeter : onglets détachés (a2d-pane.html, a2d_panes.rs) ===== */
-.a2dEvents .a2dEvTab[hidden] { display: none; }
-.a2dEvents .a2dEvTab:not([hidden]) ~ .a2dEvTab:not([hidden]) { border-left: 1px solid rgba(255,255,255,.12); }
-.a2dEvents .a2dEvDetach {
-  flex: none; width: 24px; height: 22px; padding: 0; margin-right: auto; border-radius: 5px; cursor: pointer;
-  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: rgba(255,255,255,.75); font-size: 13px; line-height: 1;
-}
-.a2dEvents .a2dEvDetach:hover { color: #ffd36b; border-color: rgba(255,211,107,.55); background: rgba(255,211,107,.10); }
-.a2dEvents.isAllDetached .a2dEvTabs, .a2dEvents.isAllDetached .a2dEvDetach, .a2dEvents.isAllDetached .a2dEvFoot { display: none; }
-/* Fenêtre détachée : opaque, la barre en haut, la liste prend toute la place. */
-html:has(.a2dPaneBody), .a2dPaneBody { margin: 0; height: 100%; overflow: hidden; background: #171b22; }
-.meter.a2dPane {
-  position: fixed; inset: 0; width: auto; height: auto; max-height: none; margin: 0;
-  display: flex; flex-direction: column; opacity: 1 !important; clip-path: none; box-shadow: none;
-}
-.meter.a2dPane .a2dEvents { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; border-top: 0; padding: 6px 8px 8px; }
-.meter.a2dPane .a2dEvents .a2dEvTop { display: none; }
-.meter.a2dPane .a2dEvents .a2dEvList { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
-.a2dPaneBar {
-  flex: none; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 4px 0 9px; cursor: grab; user-select: none;
-  background: rgba(255,255,255,.06); border-bottom: 1px solid rgba(255,255,255,.12); color: var(--hud-name, #eef1f4);
-}
-.a2dPaneBar:active { cursor: grabbing; }
-.a2dPaneGrip { color: rgba(255,255,255,.4); letter-spacing: -2px; font-size: 12px; }
-.a2dPaneTitle { font-size: 12.5px; font-weight: 700; letter-spacing: .02em; }
-.a2dPaneServer { flex: 1; min-width: 0; text-align: right; font-size: 10.5px; color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a2dPaneBack {
-  flex: none; width: 24px; height: 22px; padding: 0; border-radius: 5px; cursor: pointer; font-size: 13px; line-height: 1;
-  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: rgba(255,255,255,.8);
-}
-.a2dPaneBack:hover { color: #ffd36b; border-color: rgba(255,211,107,.55); background: rgba(255,211,107,.10); }
-/* Liste longue dans une fenêtre détachée : chaque ligne garde sa hauteur, la liste défile. */
-.meter.a2dPane .a2dEvents .a2dEvList { display: block; }
-.meter.a2dPane .a2dEvents .a2dEvList > * { margin-bottom: 3px; }
 
-/* ===== Aion2DpsMeter : onglet Butin (a2dLoot.js) ===== */
-.a2dEvents .a2dLoot { list-style: none; display: grid; gap: 9px; padding: 4px 2px 6px; }
-.a2dLootDur { display: flex; flex-wrap: wrap; gap: 4px; }
-.a2dLootDur button, .a2dLootBtns button {
-  font: inherit; font-size: 11.5px; padding: 3px 9px; border-radius: 12px; cursor: pointer;
-  border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.03); color: rgba(255,255,255,.78);
-}
-.a2dLootDur button.isOn { border-color: #ffd36b; color: #ffd36b; background: rgba(255,211,107,.10); }
-.a2dLootClock { display: flex; align-items: center; gap: 12px; }
-.a2dLootRing { position: relative; width: 78px; height: 78px; flex: none; }
-.a2dLootRing svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.a2dLootRing circle { fill: none; stroke-width: 6; }
-.a2dLootRing .bg { stroke: rgba(255,255,255,.10); }
-.a2dLootRing .fg { stroke: #3fd99a; stroke-linecap: round; transition: stroke-dashoffset .9s linear; }
-.a2dLootRing b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--hud-num, #fff); }
-.a2dLootBtns { flex: 1; display: grid; gap: 6px; }
-.a2dLootBtns button { border-radius: 6px; padding: 6px; font-size: 12.5px; font-weight: 600; }
-.a2dLootBtns .a2dLootGo { background: #3fd99a; color: #06130d; border: 0; }
-.a2dLootBtns .a2dLootStop { background: #e0505a; color: #fff; border: 0; }
-.a2dLootNote { font-size: 11px; line-height: 1.4; color: var(--hud-sub, rgba(255,255,255,.55)); }
-.a2dLootNote b { color: var(--hud-name, #fff); }
-.a2dLootTiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-.a2dLootTiles > div { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.10); border-radius: 6px; padding: 5px 7px; min-width: 0; }
-.a2dLootTiles span { display: block; font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--hud-faint, rgba(255,255,255,.45)); }
-.a2dLootTiles b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a2dLootTiles i { font-style: normal; font-size: 10px; color: var(--hud-sub, rgba(255,255,255,.55)); white-space: nowrap; }
-.a2dLootTiles .mob b, .a2dLootHist .mob { color: #ff8a7a; }
-.a2dLootTiles .kin b, .a2dLootHist .kin { color: #ffd36b; }
-.a2dLootTiles .ap b, .a2dLootHist .ap { color: #7fb6ff; }
-.a2dLootH { font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--hud-faint, rgba(255,255,255,.45)); font-weight: 600; }
-.a2dLootItem { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--hud-name, #eef1f4); padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
-.a2dLootItem b { font-variant-numeric: tabular-nums; color: var(--hud-sub, rgba(255,255,255,.7)); font-weight: 400; }
-.a2dLootDone { background: rgba(63,217,154,.10); border: 1px solid rgba(63,217,154,.40); border-radius: 6px; padding: 6px 9px; font-size: 12px; }
-.a2dLootHist { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.a2dLootHist th { text-align: left; font-weight: 500; font-size: 9.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--hud-faint, rgba(255,255,255,.45)); padding: 0 4px 2px 0; }
-.a2dLootHist td { padding: 2px 4px 2px 0; color: var(--hud-sub, rgba(255,255,255,.75)); white-space: nowrap; }
-.a2dEvTab[data-tab="loot"].isRunning::after { content: " ●"; color: #3fd99a; }
-.a2dLootItem { align-items: center; }
-.a2dLootItem .a2dLootIco { width: 22px; height: 22px; flex: none; border-radius: 4px; background: rgba(255,255,255,.06); overflow: hidden; }
-.a2dLootItem .a2dLootIco img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.a2dLootItem .a2dLootName { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a2dLootTiles > div:not(.mob):not(.kin):not(.ap) b { color: var(--hud-name, #eef1f4); }
+
+
+/* Fenêtre détachée : opaque, la barre en haut, la liste prend toute la place. */
+
+
+
+
+
+
+
+
+
+
+
+
+/* Liste longue dans une fenêtre détachée : chaque ligne garde sa hauteur, la liste défile. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* Settings → Damage Numbers (damageNumbersSettings.js): its buttons, tabs,
    choice buttons, sliders, colours and skill list. */
 /* Its top: the intro, then the action buttons (settingsRowAction, the
@@ -12194,228 +11673,89 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
   line-height: 1;
 }
 
-/* Aion2DpsMeter : Pugiliste, part des dégâts en forme normale et en Rampage (details.js). */
-.detailsPanel .a2dForms {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 12px;
-  font-size: 0.82em;
-  color: var(--hud-sub);
-}
-.detailsPanel .a2dForms[hidden] {
-  display: none;
-}
-.detailsPanel .a2dFormsLbl {
-  font-weight: 600;
-  color: #e85d5d;
-}
-.detailsPanel .a2dFormsBar {
-  flex: 0 0 120px;
-  display: flex;
-  height: 6px;
-  border-radius: 3px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.08);
-}
-.detailsPanel .a2dFormsBar .isNormal {
-  background: rgba(232, 93, 93, 0.45);
-}
-.detailsPanel .a2dFormsBar .isRage {
-  background: #e85d5d;
-}
-.detailsPanel .a2dFormsTxt b {
-  color: var(--hud-num);
-  font-weight: 600;
-}
-
-/* Aion2DpsMeter : « Nouveau record ! » sous la barre de PV (a2dRecord.js). */
-.a2dRecord .a2dRecNew b { color: #ffe08a; }
-.a2dRecord .a2dRecNew { animation: a2dRecGlow 1.6s ease-in-out 3; }
-@keyframes a2dRecGlow { 50% { text-shadow: 0 0 8px rgba(255, 214, 110, 0.9); } }
-@media (prefers-reduced-motion: reduce) { .a2dRecord .a2dRecNew { animation: none; } }
-
-/* Aion2DpsMeter : Détails › Dégâts subis, attaque par attaque (details.js). */
-.detailsPanel .a2dTaken { display: block; flex: 0 0 auto; padding: 8px 12px 10px; }
-.detailsPanel .a2dTaken[hidden] { display: none; }
-.detailsPanel .a2dTakenHead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
-.detailsPanel .a2dTakenHead b { color: #ff8a7a; font-size: 0.95em; letter-spacing: 0.04em; text-transform: uppercase; }
-.detailsPanel .a2dTakenHead small { color: var(--hud-sub); font-size: 0.82em; }
-.detailsPanel .a2dTakenRow {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(110px, 1fr) 44px 64px 52px 64px 42px;
-  gap: 8px;
-  align-items: center;
-  padding: 5px 8px;
-  font-size: 0.85em;
-  font-variant-numeric: tabular-nums;
-  color: var(--hud-num);
-  text-align: right;
-  border-radius: 3px;
-}
-.detailsPanel .a2dTakenRow + .a2dTakenRow { margin-top: 2px; }
-.detailsPanel .a2dTakenRow:not(.a2dTakenCols)::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--pct);
-  background: linear-gradient(90deg, rgba(255, 90, 90, 0.26), rgba(255, 90, 90, 0.08));
-  border-radius: 3px;
-  pointer-events: none;
-}
-.detailsPanel .a2dTakenRow > span { position: relative; }
-.detailsPanel .a2dTakenCols { color: var(--hud-sub); font-size: 0.72em; letter-spacing: 0.08em; text-transform: uppercase; }
-.detailsPanel .a2dTakenName, .detailsPanel .a2dTakenCols > span:first-child { text-align: left; min-width: 0; }
-.detailsPanel .a2dTakenName b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.detailsPanel .a2dTakenName small { display: block; color: var(--hud-sub); font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.detailsPanel .a2dTakenDmg { font-weight: 700; }
-.detailsPanel .a2dTakenMore { margin-top: 6px; background: none; border: 0; color: var(--hud-sub); cursor: pointer; font: inherit; font-size: 0.8em; }
-.detailsPanel .a2dTakenMore:hover { color: var(--hud-num); }
-
-/* Aion2DpsMeter : vue PvP › Derniers combats, avec le détail dépliable (a2dPvp.js). */
-.a2dPvpRecentHead { margin: 8px 2px 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.7); text-shadow: var(--text-shadow); }
-.a2dPvpRecentHead small { margin-left: 6px; font-weight: 500; letter-spacing: 0; text-transform: none; color: rgba(255,255,255,.45); }
-.a2dPvpRecent { display: flex; flex-direction: column; gap: 2px; }
-.a2dPvpEv { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 8px; border-radius: 3px; background: rgba(255,255,255,.05); cursor: pointer; text-shadow: var(--text-shadow); }
-.a2dPvpEv:hover, .a2dPvpEv.isOpen { background: rgba(110,80,220,.22); }
-.a2dPvpEv.isDeath { background: rgba(255,80,80,.10); }
-.a2dPvpEv.isDeath:hover, .a2dPvpEv.isDeath.isOpen { background: rgba(255,80,80,.22); }
-.a2dPvpEvIc { width: 16px; text-align: center; font-size: 12px; }
-.a2dPvpEvWho { flex: 1; min-width: 0; font-size: 12.5px; color: rgba(255,255,255,.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.a2dPvpEvWho b { color: #fff; }
-.a2dPvpEvWho small { margin-left: 6px; font-size: 10.5px; color: rgba(255,255,255,.5); }
-.a2dPvpEvV { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; }
-.a2dPvpEvV small { margin-left: 6px; font-size: 10px; font-weight: 500; color: rgba(255,255,255,.5); }
-.a2dPvpDet { margin: 2px 0 4px 24px; padding: 6px 8px; border-left: 2px solid rgba(180,160,255,.5); background: rgba(0,0,0,.25); border-radius: 0 3px 3px 0; font-size: 12px; color: rgba(255,255,255,.8); text-shadow: var(--text-shadow); }
-.a2dPvpEv.isDeath + .a2dPvpDet { border-left-color: rgba(255,110,110,.7); }
-.a2dPvpSum b { color: #fff; }
-.a2dPvpProf { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,.55); }
-.a2dPvpSk { margin-top: 5px; display: flex; flex-direction: column; gap: 2px; }
-.a2dPvpSkRow { position: relative; display: grid; grid-template-columns: minmax(0,1fr) 34px 52px 34px; gap: 6px; align-items: center; padding: 2px 5px; font-variant-numeric: tabular-nums; text-align: right; }
-.a2dPvpSkRow::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--pct); background: rgba(160,140,255,.22); border-radius: 2px; }
-.a2dPvpEv.isDeath + .a2dPvpDet .a2dPvpSkRow::before { background: rgba(255,90,90,.22); }
-.a2dPvpSkRow > span { position: relative; }
-.a2dPvpSkName { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
-.a2dPvpSkDmg { font-weight: 700; color: #fff; }
-.a2dPvpSkMore { font-size: 10.5px; color: rgba(255,255,255,.45); padding: 1px 5px; }
-.a2dPvpAsHead { margin-top: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.55); }
-.a2dPvpAs { display: flex; justify-content: space-between; gap: 8px; padding: 1px 5px; }
-.a2dPvpAs small { color: rgba(255,255,255,.5); }
 
 
-/* ===== Aion2DpsMeter : Détails, refonte (thèmes a2d-*) =====
-   Plus d'habillage : panneau doré, joueurs à la couleur de leur classe avec leur
-   rang, statistiques en tuiles, tableau des compétences alterné, titres en
-   capitales à empattement. Les thèmes d'A2Tools ne changent pas. */
-:root[data-theme^="a2d-"] .detailsPanel {
-  --a2d-gold: #e6c578;
-  --a2d-gold-soft: rgba(214, 178, 98, 0.28);
-  --a2d-serif: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
-  background:
-    radial-gradient(110% 70% at 0% 0%, rgba(214, 178, 98, 0.11), transparent 55%),
-    radial-gradient(90% 70% at 100% 100%, rgba(140, 110, 220, 0.08), transparent 60%),
-    linear-gradient(180deg, rgba(26, 22, 17, 0.97), rgba(13, 11, 9, 0.97));
-  border: 1px solid rgba(214, 178, 98, 0.38);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 175, 0.09);
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* En-tête : le boss en grand, en or */
-:root[data-theme^="a2d-"] .detailsPanel .detailsHeader {
-  background: linear-gradient(180deg, rgba(214, 178, 98, 0.14), rgba(214, 178, 98, 0.02));
-  border-bottom: 1px solid var(--a2d-gold-soft);
-}
-:root[data-theme^="a2d-"] .detailsPanel .fightTitleBossName {
-  font-family: var(--a2d-serif);
-  font-size: 1.3em;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: var(--a2d-gold);
-  text-shadow: 0 0 14px rgba(240, 200, 110, 0.35), 0 1px 2px rgba(0, 0, 0, 0.9);
-}
-:root[data-theme^="a2d-"] .detailsPanel .fightTitleDungeon { color: rgba(255, 240, 210, 0.75); font-style: italic; }
+
+
+
 /* Joueurs : couleur de classe, rang, toi souligné en or */
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar {
-  margin: 1px 6px;
-  border-radius: 5px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.035);
-  box-shadow: inset 3px 0 0 var(--class-fill, var(--a2d-gold));
-  transition: background 0.15s, box-shadow 0.15s;
-}
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar[data-party-all] { counter-reset: a2drank; box-shadow: inset 3px 0 0 var(--a2d-gold); }
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar:not([data-party-all]) { counter-increment: a2drank; }
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar:not([data-party-all]) .detailsPartyBarContent::before {
-  content: counter(a2drank);
-  flex: 0 0 auto;
-  width: 18px;
-  margin-right: 4px;
-  text-align: center;
-  font-family: var(--a2d-serif);
-  font-weight: 700;
-  font-size: 0.9em;
-  color: rgba(255, 236, 190, 0.7);
-}
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar:not([data-party-all]):nth-of-type(2) .detailsPartyBarContent::before { color: #ffd76a; text-shadow: 0 0 8px rgba(255, 210, 100, 0.6); }
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBarFill {
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--class-fill, #c9a24a) 52%, transparent),
-    color-mix(in srgb, var(--class-fill, #c9a24a) 14%, transparent)) !important;
-  border-radius: 5px;
-}
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar:hover { background: rgba(255, 255, 255, 0.07); }
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar.isSelected:not([data-party-all]) {
-  box-shadow: inset 3px 0 0 var(--class-fill, var(--a2d-gold)), inset 0 0 0 1px color-mix(in srgb, var(--class-fill, #c9a24a) 70%, white);
-}
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBar.isUser {
-  box-shadow: inset 3px 0 0 var(--class-fill, var(--a2d-gold)), inset 0 0 0 1px rgba(240, 212, 138, 0.75), 0 0 12px rgba(240, 200, 110, 0.18);
-}
-:root[data-theme^="a2d-"] .detailsPanel .detailsPartyBarName { font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); overflow: visible; text-overflow: clip; }
+
+
+
+
+
+
+
+
+
+
 /* Statistiques : des tuiles */
-:root[data-theme^="a2d-"] .detailsPanel .detailsStats .stat {
-  padding: 7px 9px;
-  border-radius: 6px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
-  border: 1px solid rgba(214, 178, 98, 0.2);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.06);
-}
-:root[data-theme^="a2d-"] .detailsPanel .detailsStats .stat .value { color: var(--a2d-gold); font-weight: 800; font-size: 1.12em; }
-:root[data-theme^="a2d-"] .detailsPanel .detailsStats .stat .label { font-size: 0.68em; letter-spacing: 0.09em; text-transform: uppercase; color: rgba(255, 240, 210, 0.55); }
+
+
+
 /* Compétences : en-tête doré, lignes alternées, icônes encadrées */
-:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillHeader {
-  background: linear-gradient(180deg, rgba(214, 178, 98, 0.13), rgba(214, 178, 98, 0.04));
-  border-bottom: 1px solid var(--a2d-gold-soft);
-  color: #dcc386;
-}
-:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillRow:nth-child(even) { background: rgba(255, 255, 255, 0.028); }
-:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillRow:hover { background: rgba(214, 178, 98, 0.09); }
-:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillRow .rowFill {
-  background: linear-gradient(90deg, rgba(214, 178, 98, 0.42), rgba(214, 178, 98, 0.06)) !important;
-}
-:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .skillIcon {
-  border-radius: 7px;
-  box-shadow: 0 0 0 1px rgba(214, 178, 98, 0.55), 0 2px 6px rgba(0, 0, 0, 0.55);
-  background: radial-gradient(circle at 30% 25%, rgba(255, 240, 200, 0.12), rgba(0, 0, 0, 0.35));
-}
-:root[data-theme^="a2d-"] .detailsPanel .detailsSkills .cell.dmg { color: #fff3d6; }
+
+
+
+
+
+
 /* Titres de section */
-:root[data-theme^="a2d-"] .detailsPanel .fightTimelineTitle,
-:root[data-theme^="a2d-"] .detailsPanel .a2dTakenHead b {
-  font-family: var(--a2d-serif);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--a2d-gold);
-}
-:root[data-theme^="a2d-"] .detailsPanel .a2dTakenHead b { color: #ff9a8a; }
-:root[data-theme^="a2d-"] .detailsPanel .a2dTaken {
-  margin: 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 110, 100, 0.25);
-  background: linear-gradient(180deg, rgba(255, 90, 80, 0.07), rgba(255, 90, 80, 0.015));
-}
+
+
+
 
 /* Dégâts subis étroite : sans « Plus gros » ni « Crit » plutôt que de déborder. */
-.detailsPanel .a2dTaken { container-type: inline-size; }
+
 @container (max-width: 420px) {
   .detailsPanel .a2dTakenRow { grid-template-columns: minmax(90px, 1fr) 40px 60px 50px; }
   .detailsPanel .a2dTakenRow > span:nth-child(5), .detailsPanel .a2dTakenRow > span:nth-child(6) { display: none; }
@@ -12424,25 +11764,22 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 /* Dégâts subis compacte (2.1.66) : une ligne par attaque, le monstre à côté du
    nom, 5 attaques puis défilement, repliable par son titre. Elle ne prend plus
    la place du graphique de la chronologie. */
-.detailsPanel .a2dTaken { padding: 4px 10px 6px; }
-:root[data-theme^="a2d-"] .detailsPanel .a2dTaken { margin: 4px 8px; }
-.detailsPanel .a2dTakenHead {
-  display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 0 0 3px; padding: 2px 0;
-  background: none; border: 0; font: inherit; color: inherit; cursor: pointer; text-align: left;
-}
-.detailsPanel .a2dTaken.isFolded .a2dTakenHead { margin: 0; }
-.detailsPanel .a2dTakenCaret { width: 10px; color: rgba(255, 154, 138, 0.8); font-size: 0.8em; }
-.detailsPanel .a2dTakenRow { padding: 2px 6px; font-size: 0.8em; }
-.detailsPanel .a2dTakenRow + .a2dTakenRow { margin-top: 1px; }
-.detailsPanel .a2dTakenName { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; overflow: hidden; }
-.detailsPanel .a2dTakenName b { flex: 0 1 auto; min-width: 0; }
-.detailsPanel .a2dTakenName small { flex: 0 1 auto; min-width: 0; font-size: 0.86em; }
-.detailsPanel .a2dTakenCols { font-size: 0.66em; padding-top: 0; padding-bottom: 1px; }
-.detailsPanel .a2dTaken.isAll .a2dTakenList { max-height: 190px; overflow-y: auto; scrollbar-width: thin; }
-.detailsPanel .a2dTakenMore { margin-top: 3px; }
-.detailsPanel .a2dTakenHead b { white-space: nowrap; flex: 0 0 auto; }
-.detailsPanel .a2dTakenHead small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.detailsPanel .a2dTaken.isFolded { padding-top: 3px; padding-bottom: 3px; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Details: upload the open fight (a saved dungeon fight only); a link once uploaded. */
 .detailsPanel .detailsHeader .detailsUploadBtn[hidden] { display: none !important; }
@@ -12473,174 +11810,126 @@ html.detailsWindow .detailsWindowClose svg { width: 16px; height: 16px; }
 .rotPause::before { flex: 0 0 18px; }
 .rotEmpty { margin: 2px 0; color: rgba(255,255,255,.55); font-size: .85em; }
 
-/* Aion2DpsMeter : vue PvP compacte (v2), quel que soit le style du meter */
-.meter .a2dPvp .a2dPvpRows { gap: 2px; }
-.meter .a2dPvp .a2dPvpRow { height: 22px; min-height: 0; padding: 0 8px; gap: 6px; }
-.meter .a2dPvp .a2dPvpRow > span { line-height: 22px; white-space: nowrap; }
-.meter .a2dPvp .a2dPvpName { font-size: 13px; }
-.meter .a2dPvp .a2dPvpAp { font-size: 12.5px; flex: none; }
-.meter .a2dPvp .a2dPvpRank { font-size: 11px; width: 14px; }
-.meter .a2dPvp .a2dPvpMore { margin-top: 3px; padding: 2px 8px; font-size: 11.5px; }
-.meter .a2dPvp .a2dPvpRecentHead { margin: 6px 2px 3px; }
-.meter .a2dPvp .a2dPvpEv { min-height: 20px; padding: 1px 8px; }
-.meter .a2dPvp .a2dPvpEvWho, .meter .a2dPvp .a2dPvpEvV { line-height: 18px; white-space: nowrap; }
-.meter .a2dPvp .a2dPvpEvWho { font-size: 12px; }
-.meter .a2dPvp .a2dPvpEvV { font-size: 12px; }
-.meter .a2dPvp .a2dPvpHead { padding: 2px 4px 4px; }
-
-/* Aion2DpsMeter : passage auto en PvP (bouton AUTO de la vue PvP). */
-.a2dPvpAuto {
-  border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.3); color: rgba(255,255,255,.45);
-  border-radius: 4px; font: inherit; font-size: 9px; font-weight: 700; letter-spacing: .06em;
-  line-height: 1; padding: 3px 5px; cursor: pointer; margin-right: -6px;
-}
-.a2dPvpAuto.isOn { color: #e3bd62; border-color: rgba(227,189,98,.55); background: rgba(227,189,98,.12); }
 
 
-/* Aion2DpsMeter : fiche du jour quand le meter est en pause (a2dDayCard.js). */
-.a2dDayCard { margin: 0 0 6px; padding: 8px 10px; border-radius: var(--rounded, 6px); color: #fff; text-shadow: var(--text-shadow);
-  background: linear-gradient(180deg, rgba(30,24,16,.85), rgba(20,16,11,.8)); box-shadow: inset 0 0 0 1px rgba(227,189,98,.35); }
-.a2dDayCard[hidden] { display: none; }
-.a2dDayCard .dcTop { display: flex; align-items: center; gap: 10px; border-left: 3px solid var(--c); padding-left: 8px; }
-.a2dDayCard .dcWho b { display: block; font-size: 16px; color: var(--c); }
-.a2dDayCard small { color: rgba(255,255,255,.6); font-size: 10px; }
-.a2dDayCard .dcCp { margin-left: auto; text-align: right; display: grid; }
-.a2dDayCard .dcCp b { font-size: 15px; }
-.a2dDayCard .dcStats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 8px 0 6px; background: rgba(0,0,0,.25); border-radius: 6px; }
-.a2dDayCard .dcStats > div { display: grid; justify-items: center; padding: 5px 2px; }
-.a2dDayCard .dcStats > div + div { border-left: 1px solid rgba(255,255,255,.08); }
-.a2dDayCard .dcStats b { font-size: 14px; display: flex; align-items: center; gap: 3px; }
-.a2dDayCard .dcStats small { font-size: 9px; letter-spacing: .04em; }
-.a2dDayCard .dcBest { color: #e268a8; }
-.a2dDayCard .dcP { font-size: 10px; padding: 0 3px; border-radius: 4px; background: rgba(0,0,0,.35); }
-.a2dDayCard .dcFoot { display: flex; gap: 12px; align-items: baseline; font-size: 11px; }
-.a2dDayCard .dcFoot b { color: #46c29b; }
-.a2dDayCard .dcNote { margin-left: auto; color: rgba(255,255,255,.45); font-size: 10px; }
-.a2dDayCard .t0 { color: #9d9d9d; } .a2dDayCard .t25 { color: #1eff00; } .a2dDayCard .t50 { color: #4aa3ff; } .a2dDayCard .t75 { color: #b56cff; }
-.a2dDayCard .t95 { color: #ff8000; } .a2dDayCard .t99 { color: #e268a8; } .a2dDayCard .t100 { color: #e5cc80; }
-.a2dDayCard .dcBtn { border: 1px solid rgba(227,189,98,.5); background: rgba(227,189,98,.12); color: #e3bd62; border-radius: 999px;
-  font: inherit; font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 8px; cursor: pointer; }
-.a2dDayCard .dcBtn:hover { background: rgba(227,189,98,.25); }
-.a2dDayCard .dcTop .dcBilan { margin-left: auto; }
-.a2dDayCard .dcTop .dcBilan + .dcCp { margin-left: 8px; }
-.a2dDayCard .dcRunHead { display: flex; align-items: center; gap: 10px; }
-.a2dDayCard .dcBig { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 8px; border: 2px solid currentColor;
-  background: rgba(0,0,0,.3); font-size: 17px; font-weight: 800; }
-.a2dDayCard .dcBig.none { color: #8a8272; }
-.a2dDayCard .dcRunT { display: grid; min-width: 0; }
-.a2dDayCard .dcRunT b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a2dDayCard .dcRunHead .dcBack { margin-left: auto; padding: 2px 6px; }
-.a2dDayCard .dcRunStats { grid-template-columns: repeat(3, 1fr); }
-.a2dDayCard .dcGood { color: #46c29b; } .a2dDayCard .dcBad { color: #e0614f; }
-.a2dDayCard .dcRow { display: grid; align-items: center; gap: 4px; padding: 3px 4px; font-size: 11px; border-radius: 4px; }
-.a2dDayCard .dcRow > span:not(:first-child) { text-align: center; }
-.a2dDayCard .dcRow.me { background: rgba(227,189,98,.1); }
-.a2dDayCard .dcRowH { font-size: 9px; color: rgba(255,255,255,.5); text-transform: uppercase; }
-.a2dDayCard .dcName { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.a2dDayCard .dcName img { width: 14px; height: 14px; }
-.a2dDayCard .dcName b { color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a2dDayCard .dcName i { font-style: normal; color: #e0614f; font-size: 10px; }
-.a2dDayCard .dcDps { font-weight: 700; }
-.a2dDayCard .dcRow .dcP { display: inline-block; min-width: 22px; text-align: center; font-weight: 700; }
-.a2dDayCard .dcRow .dcP.big { border: 1px solid currentColor; padding: 1px 3px; }
-.a2dDayCard .dcRow .dcP.none { color: #8a8272; }
-.a2dDayCard .dcOpen { display: block; width: 100%; margin-top: 6px; border-radius: 6px; }
 
-/* Aion2DpsMeter : nom de la cible en entier (a2dFullName.js). Trop long pour
-   tenir à côté des boutons : il passe sur sa ligne, sous eux, et peut aller
-   à la ligne. */
-.header.a2dNameWrap { flex-wrap: wrap; row-gap: 3px; }
-.header.a2dNameWrap .bossNames { order: 3; flex: 1 0 100%; }
-.header.a2dNameWrap .bossNames .bossName {
-  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
-}
-.header.a2dNameWrap .bossIcon { order: 1; margin-left: auto; }
-.header.a2dNameWrap .headerBtns { order: 2; }
-/* Aion2DpsMeter : compétences en solo (a2dSolo.js). */
-.a2dSolo { display: grid; gap: 2px; margin-top: 3px; }
-.a2dSolo[hidden] { display: none; }
-.a2dSoloRow {
-  position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) 52px 44px 46px; align-items: center; gap: 6px;
-  height: 22px; padding: 0 6px; font-size: 11px; color: #fff; text-shadow: var(--text-shadow);
-  border-radius: var(--rounded, 3px); background: rgba(0, 0, 0, .28); overflow: hidden;
-}
-.a2dSoloRow::before {
-  content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); z-index: 0;
-  background: linear-gradient(90deg, rgba(227,189,98,.32), rgba(227,189,98,.12));
-}
-.a2dSoloRow > * { position: relative; z-index: 1; }
-.a2dSoloRow img { width: 18px; height: 18px; border-radius: 3px; }
-.a2dSoloRow .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; letter-spacing: .02em; }
-.a2dSoloRow .v, .a2dSoloRow .p, .a2dSoloRow .t { text-align: right; font-variant-numeric: tabular-nums; }
-.a2dSoloRow .p { color: rgba(255,255,255,.75); }
-.a2dSoloRow .t { color: rgba(255,255,255,.6); }
 
-/* Aion2DpsMeter : vue Sceau (a2dSceau.js). */
-body.a2dSceauOn .meter .list:not(.barPreviewList) { display: none !important; }
-body.a2dSceauOn .meter .a2dSolo { display: none !important; }
-.a2dSceau { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 4px 4px; color: #efe6d2; text-shadow: var(--text-shadow); }
-.a2dSceau[hidden] { display: none; }
-.a2dSceau .scRing { position: relative; width: 140px; height: 140px; }
-.a2dSceau .scRing svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.a2dSceau .scRing circle { transition: stroke-dasharray .4s ease; }
-.a2dSceau .scMid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
-.a2dSceau .scMid small { font-size: 7px; letter-spacing: .15em; color: rgba(239,230,210,.6); }
-.a2dSceau .scMid b { font-family: "Cinzel", Georgia, serif; font-size: 22px; line-height: 1.05; }
-.a2dSceau .scMid span { font-size: 9px; color: rgba(239,230,210,.75); }
-.a2dSceau .scP { margin-top: 2px; font-style: normal; font-weight: 700; font-size: 8px; padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; }
-.a2dSceau .scInfo { font-size: 10px; color: #e3bd62; }
-.a2dSceau .scChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 4px; max-width: 100%; }
-.a2dSceau .sc { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 999px; background: rgba(0,0,0,.35); font-size: 10px; }
-.a2dSceau .sc i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
-.a2dSceau .sc em { font-style: normal; color: rgba(239,230,210,.65); }
-.a2dSceau .sc.me { box-shadow: inset 0 0 0 1px rgba(227,189,98,.6); }
-.a2dSceau .t0 { color: #9d9d9d; } .a2dSceau .t25 { color: #1eff00; } .a2dSceau .t50 { color: #4aa3ff; } .a2dSceau .t75 { color: #b56cff; }
-.a2dSceau .t95 { color: #ff8000; } .a2dSceau .t99 { color: #e268a8; } .a2dSceau .t100 { color: #e5cc80; }
-@media (prefers-reduced-motion: reduce) { .a2dSceau .scRing circle { transition: none; } }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   
+  
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   
+  
+
 
 /* Aion2DpsMeter : réglages retirés (thèmes de couleurs). */
 .settingsRow[hidden] { display: none !important; }
 /* Aion2DpsMeter : retirés (services d'A2Tools, plugins, stream, réglages fins). */
 .settingsNavItem[hidden], .a2dRetire { display: none !important; }
 
-/* Aion2DpsMeter : vue Frise (a2dFrise.js). */
-body.a2dFriseOn .meter .list:not(.barPreviewList) { display: none !important; }
-body.a2dFriseOn .meter .a2dSolo { display: none !important; }
-.a2dFrise { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 5px; padding: 6px 6px 7px; color: #e8f1f4; text-shadow: var(--text-shadow); }
-.a2dFrise[hidden] { display: none; }
-.a2dFrise .frTop, .a2dFrise .frBottom { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.a2dFrise .frHp { position: relative; flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); }
-.a2dFrise .frHpFill { height: 100%; border-radius: 3px; background: #e3bd62; transition: width .4s ease; }
-.a2dFrise .frEnrage { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: #ff6b5b; }
-.a2dFrise .frPct { font-size: 11px; color: rgba(232,241,244,.7); min-width: 30px; text-align: right; }
-.a2dFrise .frTime { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.a2dFrise .frTime small { margin-left: 3px; font-size: 10px; font-weight: 400; color: #ff9a8f; }
-.a2dFrise .frRace { flex: 1; display: flex; gap: 2px; height: 24px; border-radius: 5px; overflow: hidden; min-width: 0; }
-.a2dFrise .frSeg { min-width: 3px; display: flex; align-items: center; gap: 5px; padding: 0 6px; overflow: hidden; white-space: nowrap;
-  font-size: 11px; background: color-mix(in srgb, var(--c) 55%, #0b0f12); transition: flex-grow .4s ease; }
-.a2dFrise .frSeg.me { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
-.a2dFrise .frSeg b { overflow: hidden; text-overflow: ellipsis; }
-.a2dFrise .frSeg em { font-style: normal; opacity: .85; }
-.a2dFrise .frMe { display: flex; align-items: center; gap: 6px; }
-.a2dFrise .frMe b { font-size: 16px; font-variant-numeric: tabular-nums; }
-.a2dFrise .frP { font-weight: 700; font-size: 12px; padding: 1px 6px; border-radius: 5px; border: 1px solid currentColor; }
-.a2dFrise .t0 { color: #9d9d9d; } .a2dFrise .t25 { color: #1eff00; } .a2dFrise .t50 { color: #4aa3ff; } .a2dFrise .t75 { color: #b56cff; }
-.a2dFrise .t95 { color: #ff8000; } .a2dFrise .t99 { color: #e268a8; } .a2dFrise .t100 { color: #e5cc80; }
-@media (prefers-reduced-motion: reduce) { .a2dFrise .frHpFill, .a2dFrise .frSeg { transition: none; } }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   
+  
+
 
 /* Aion2DpsMeter : nom de la cible plus discret (moins gras, moins espacé). */
 .header .bossNames .bossName { font-variation-settings: "wght" 500, "wdth" 87.5; letter-spacing: 0.05em; }
 /* Tous les styles d'overlay : 12 px, graisse moyenne (les styles fixaient 13 à 17 px en gras). */
 :root .header .bossNames .bossName, :root[data-a2d-skin] .header .bossNames .bossName {
   font-size: 12px !important; font-weight: 500 !important; letter-spacing: .04em !important;
-}
-
-/* Aion2DpsMeter : noms fluo (option du menu DPS) : la couleur de la classe,
-   éclaircie, avec un halo de la même couleur. */
-body.a2dNeonNames .list .item .name {
-  color: color-mix(in srgb, var(--class-fill, #5fd4ff) 70%, #ffffff) !important;
-  -webkit-text-stroke: 1.6px rgba(0, 0, 0, .6);
-  text-shadow: 0 0 4px var(--class-fill, #5fd4ff), 0 0 10px var(--class-fill, #5fd4ff);
 }
 
 /* Saved fights the filters leave out, and a way back to all of them. */

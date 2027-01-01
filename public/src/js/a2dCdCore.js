@@ -63,10 +63,33 @@
 
   // ---- le suivi, pour une barre ----
   const LEARN_KEY = "a2d.cdLearn";
+  const LEARN_VER_KEY = "a2d.cdLearnVer";
   function median(a) { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; }
+  // Les durées apprises valent pour une version des tables : des tables
+  // refaites (un patch) repartent de zéro, sinon une recharge changée par le
+  // patch garde son ancienne durée plusieurs lancers.
+  function tableVersion() {
+    let h = 0;
+    const text = JSON.stringify(DATA.classes);
+    for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
+    return String(h >>> 0);
+  }
+  // La durée retenue : la dernière vue quand les deux dernières s'accordent
+  // (à 5 % près : un patch qui la change est suivi dès le 2e lancer), sinon la
+  // médiane des 5 dernières (un lancer mal mesuré ne la fausse pas).
+  function learnedOf(m) {
+    if (!m || !m.length) return 0;
+    const [a, b] = m.slice(-2);
+    if (m.length >= 2 && Math.abs(a - b) <= 0.05 * b) return b;
+    return median(m);
+  }
   function Tracker(store) {
     let learned = {};
     try { learned = JSON.parse(store?.getItem(LEARN_KEY) || "{}") || {}; } catch { learned = {}; }
+    try {
+      const ver = tableVersion();
+      if (store?.getItem(LEARN_VER_KEY) !== ver) { learned = {}; store?.setItem(LEARN_KEY, "{}"); store?.setItem(LEARN_VER_KEY, ver); }
+    } catch {}
     const cd = new Map(); // groupe -> { start, end }
     const used = new Map(); // groupe -> dernier lancer
     const buffs = new Map(); // instance -> { a, start, end, stacks }
@@ -76,8 +99,8 @@
     // La durée : apprise, sinon celle des tables (avec la spécialisation qui
     // la change, vc), réduite par la réduction de recharge.
     function cooldownOf(g, id) {
-      const m = learned[g];
-      if (m && m.length) return median(m);
+      const m = learnedOf(learned[g]);
+      if (m > 0) return m;
       const s = skill(g);
       if (!s) return 0;
       const base = id != null && s.vc && s.vc[id] != null ? s.vc[id] : s.ch && id != null && s.ch[id] ? s.ch[id][1] : s.cd;

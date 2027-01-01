@@ -441,3 +441,56 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .runDayFoot { grid-column: 1 / -1; display: flex; gap: 18px; align-items: baseline; font-size: 13px; }
 .runDayFoot .note { margin-left: auto; }
 .runDayFoot b.good { color: #46c29b; }
+
+/* Aion2DpsMeter : styles communs (remplacent les styles écrits dans a2dHub.js).
+   !important comme l'étaient les styles écrits dans les balises, pour que rien ne change. */
+.tTx { color: var(--tx) !important; } .tTeal { color: var(--teal) !important; } .tGold { color: var(--gold) !important; } .tRed { color: var(--red) !important; }
+.tag.isRed { background: var(--redBg) !important; color: var(--red) !important; }
+.tLeft { text-align: left !important; } .fw5 { font-weight: 500 !important; } .center { justify-content: center !important; }
+.m0 { margin: 0 !important; }
+.mt6 { margin-top: 6px !important; } .mt8 { margin-top: 8px !important; } .mt10 { margin-top: 10px !important; } .mt12 { margin-top: 12px !important; } .mt18 { margin-top: 18px !important; }
+.mb6 { margin-bottom: 6px !important; } .mb10 { margin-bottom: 10px !important; } .mb12 { margin-bottom: 12px !important; } .mb14 { margin-bottom: 14px !important; } .mb18 { margin-bottom: 18px !important; }
+.hstack { display: flex !important; gap: 6px; align-items: center; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+.subline { display: block; font-weight: 400; color: var(--sub); font-size: 11.5px; }
+.card.isWarn { border-color: var(--red); background: var(--redBg); }
+.cols2 { grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; }
+.cols4 { grid-template-columns: repeat(4, minmax(0,1fr)) !important; }
+.colsSide380 { grid-template-columns: minmax(0,1fr) 380px !important; }
+.colsSide330 { grid-template-columns: 330px minmax(0,1fr) !important; }
+.colsAuto { grid-template-columns: minmax(0,1fr) auto !important; }
+
+/* Aion2DpsMeter : fenêtre étroite (à côté du jeu, petit écran). Avant, les grilles
+   écrites dans les balises empêchaient .camp de passer sur une colonne. */
+@media (max-width: 1100px) {
+  .cols2, .colsSide380, .colsSide330 { grid-template-columns: 1fr !important; }
+  .cols4 { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
+}
+@media (max-width: 640px) {
+  .cols4 { grid-template-columns: 1fr 1fr !important; }
+  .toolbar .grow { display: none; }
+}
+/* Aion2DpsMeter : tuiles du Campement */
+.campTiles { margin: 0 0 16px; }
+.stat.isLink { cursor: pointer; transition: background .15s; }
+.stat.isLink:hover { background: var(--goldBg); }
+.stat small.subline { margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+/* Aion2DpsMeter : courbes de Ma fiche */
+.curves { margin: 8px 0 0; }
+.curveCard .spark { display: block; width: 100%; height: 56px; margin: 6px 0 2px; }
+.curveCard b small.subline { display: inline; margin-left: 6px; font-size: 11px; }
+/* Aion2DpsMeter : fenêtre étroite, la barre de gauche ne garde que les icônes */
+@media (max-width: 860px) {
+  .side { width: 60px; }
+  .crest { justify-content: center; padding: 14px 6px; }
+  .crest > div, .sideFoot > div { display: none; }
+  .sideFoot { justify-content: center; padding: 14px 6px; }
+  .sideNav button { font-size: 0; justify-content: center; padding: 10px 0; gap: 0; }
+  .sideNav button i { font-size: 17px; width: auto; }
+  .sideNav button .newDot { position: absolute; margin: -14px 0 0 18px; }
+}
+/* Aion2DpsMeter : assistant du premier lancement */
+.setupCard .lrow:last-child { grid-template-columns: 40px minmax(0,1fr) auto; }
+.setupCard .lrow:last-child > span:nth-child(3) { display: none; }
+.setupCard .btn { white-space: nowrap; }

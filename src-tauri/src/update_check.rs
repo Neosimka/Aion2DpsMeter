@@ -71,10 +71,40 @@ pub struct Manifest {
     pub data_serial: u64,
 }
 
+/// Aion2DpsMeter : la moitié publique de NOTRE clé de mise à jour (Ed25519,
+/// `tools/a2d/make-update-key.mjs`). Vide tant qu'elle n'est pas faite : le
+/// manifeste n'est alors pas vérifié. La moitié privée est le secret GitHub
+/// `UPDATE_SIGNING_KEY`, avec lequel release.yml et data-serial.yml signent
+/// latest.json (latest.json.sig).
+pub(crate) const OUR_UPDATE_PUBLIC_KEY_HEX: &str = "";
+/// Une fois quelques versions signées publiées sans souci : `true`, et un
+/// manifeste sans signature est refusé. Avant, il est accepté (avec un
+/// avertissement dans le journal), pour ne bloquer personne pendant la mise
+/// en place. Une signature présente et fausse est toujours refusée.
+const REQUIRE_OUR_SIGNATURE: bool = false;
+
 /// Fetch the manifest and read it.
 pub async fn fetch(client: &reqwest::Client) -> Result<Manifest, String> {
     let body = get(client, MANIFEST_URL, MAX_MANIFEST).await?.ok_or("no update manifest")?;
+    if !OUR_UPDATE_PUBLIC_KEY_HEX.is_empty() {
+        let sig_url = format!("{MANIFEST_URL}.sig");
+        let sig = get(client, &sig_url, MAX_SIGNATURE).await?;
+        check_signature(OUR_UPDATE_PUBLIC_KEY_HEX, &body, sig.as_deref(), REQUIRE_OUR_SIGNATURE)?;
+    }
     serde_json::from_slice(&body).map_err(|e| format!("update manifest: {e}"))
+}
+
+/// Aion2DpsMeter : le manifeste avec sa signature (ou sans, si on ne l'exige
+/// pas encore).
+fn check_signature(key_hex: &str, body: &[u8], signature: Option<&[u8]>, required: bool) -> Result<(), String> {
+    match signature {
+        Some(sig) => verify(key_hex, body, String::from_utf8_lossy(sig).trim()),
+        None if required => Err("the update manifest is not signed: not updating from it".into()),
+        None => {
+            tracing::warn!("update manifest not signed yet (latest.json.sig missing)");
+            Ok(())
+        }
+    }
 }
 
 /// The release notes for Settings › Quoi de neuf, as the page shows them:
@@ -166,6 +196,20 @@ pub fn newer(latest: &str, current: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// tools/sign-manifest.mjs (Node) et le meter (ed25519-dalek) s'accordent :
+    /// une clé d'essai, pas la nôtre.
+    #[test]
+    fn a_manifest_signed_by_the_node_tool_is_checked_here() {
+        const PUB: &str = "ab0c016c7cf50e72215fe2feb3746f7d968d3b570a77e21d3820882d8f1f7e88";
+        const SIG: &str = "d68c986d2f2958d843bd11f2ace415f17ec63482c84ac5a7f40e8666f6271f7e4bc7e29ac910c4b38b6007f17c329bcc72c9a93cc10d5dd2c677667c2f312d0c";
+        let body = b"{\"version\":\"2.1.98\"}\n";
+        assert!(check_signature(PUB, body, Some(SIG.as_bytes()), true).is_ok());
+        assert!(check_signature(PUB, b"{\"version\":\"9.9.9\"}\n", Some(SIG.as_bytes()), false).is_err(), "changed body");
+        assert!(check_signature(PUB, body, None, true).is_err(), "required");
+        assert!(check_signature(PUB, body, None, false).is_ok(), "not yet required");
+        assert!(check_signature(UPDATE_PUBLIC_KEY_HEX, body, Some(SIG.as_bytes()), false).is_err(), "another key");
+    }
+
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
 

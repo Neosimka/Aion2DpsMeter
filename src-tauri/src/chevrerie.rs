@@ -950,15 +950,49 @@ async fn try_send(state: &AppState, record: &FightRecord, category: Category) ->
     let mut names = entry(&state.app_data_dir, &record.id).names;
     resolve_with_members(record, &mut names, &member_list);
     let uploader = state.data_storage.local_character_name().unwrap_or_default();
-    let Some(payload) = build_payload(record, category, &members, &uploader, &names) else {
+    let Some(mut payload) = build_payload(record, category, &members, &uploader, &names) else {
         return Outcome::Drop("aucun membre de la légion dans ce combat".into());
     };
+    if LEAN.load(std::sync::atomic::Ordering::Relaxed) {
+        strip_extras(&mut payload);
+    }
+    let mut outcome = post_fight(state, &payload).await;
+    // Aion2DpsMeter 2.1.98 : un site qui refuse les champs ajoutés en 2.1.97
+    // (finalBoss, dmgCurve, skills) reçoit le combat sans eux, et le meter ne
+    // les envoie plus jusqu'au prochain lancement. Sans ça, le combat était perdu.
+    if let Outcome::Drop(_) = &outcome {
+        if has_extras(&payload) {
+            tracing::warn!("chevrerie: le site refuse les champs de la 2.1.97, combat renvoyé sans eux");
+            LEAN.store(true, std::sync::atomic::Ordering::Relaxed);
+            strip_extras(&mut payload);
+            outcome = post_fight(state, &payload).await;
+        }
+    }
+    outcome
+}
+
+/// Les champs ajoutés en 2.1.97 ne partent plus (le site les a refusés).
+static LEAN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn has_extras(p: &FightPayload) -> bool {
+    p.final_boss || !p.dmg_curve.is_empty() || p.players.iter().any(|l| !l.skills.is_empty())
+}
+
+fn strip_extras(p: &mut FightPayload) {
+    p.final_boss = false;
+    p.dmg_curve.clear();
+    for l in &mut p.players {
+        l.skills.clear();
+    }
+}
+
+async fn post_fight(state: &AppState, payload: &FightPayload) -> Outcome {
     let response = state
         .http
         .post(format!("{SITE_API}/fights"))
         .header("x-chevrerie-key", legion_key())
         .header("content-type", "application/json")
-        .body(serde_json::to_vec(&payload).unwrap_or_default())
+        .body(serde_json::to_vec(payload).unwrap_or_default())
         .timeout(Duration::from_secs(20))
         .send()
         .await;
@@ -1124,6 +1158,11 @@ mod tests {
         // 100 s en 20 tranches de 5 s : 300 dans la 1re, 300 de plus dans la 3e.
         assert_eq!(p.dmg_curve.len(), 20);
         assert_eq!((p.dmg_curve[0], p.dmg_curve[1], p.dmg_curve[2], p.dmg_curve[19]), (300, 300, 600, 600));
+        let mut lean = p.clone();
+        strip_extras(&mut lean);
+        assert!(has_extras(&p) && !has_extras(&lean));
+        let json = serde_json::to_value(&lean).unwrap();
+        assert!(json.get("dmgCurve").is_none() && json.get("finalBoss").is_none() && json["players"][0].get("skills").is_none(), "the 2.1.96 shape");
         assert!(build_payload(&record, Category::Boss, &HashSet::new(), "x", &HashMap::new()).is_none());
         // Le format attendu par netlify/lib/fights.mjs (validateFight) du site.
         let json = serde_json::to_value(&p).unwrap();
