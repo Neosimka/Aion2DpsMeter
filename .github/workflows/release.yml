@@ -7,6 +7,12 @@ name: Aion2DpsMeter - Compiler l'installateur Windows
 on:
   workflow_dispatch:
 
+# Aion2DpsMeter : deux releases pas en même temps (latest.json est écrit par
+# tools/a2d/push-manifest.sh, qui refait son commit si data-serial.yml a poussé).
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -17,6 +23,13 @@ jobs:
       run:
         shell: bash
     steps:
+      # Aion2DpsMeter : une release ne part que de main (lancée d'une autre
+      # branche, elle publierait un meter qui n'est pas sur main).
+      - name: Seulement depuis main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Lance ce workflow depuis la branche main (ici : ${GITHUB_REF})."
+          exit 1
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -71,6 +84,7 @@ jobs:
       - name: Publier la release et latest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
@@ -89,14 +103,12 @@ jobs:
               --notes "Installateur Windows d'Aion2DpsMeter ${VERSION}. Prérequis : Npcap (npcap.com), mode compatible WinPcap coché."
           fi
 
-          printf '{\n  "version": "%s",\n  "msiUrl": "%s",\n  "msiSha256": "%s"\n}\n' "$VERSION" "$URL" "$SHA" > latest.json
-          cat latest.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git checkout -- public/src/js/checkRelease.js public/src/js/core.js
-          git add latest.json
-          git commit -m "latest.json : ${VERSION}" || echo "latest.json inchangé"
-          git push origin HEAD:main
+          # latest.json sur main, signé : version, installateur, et la version
+          # d'A2Tools que contient ce meter (a2toolsBase, pour data-serial.yml).
+          # dataSerial est gardé.
+          BASE=$(node -p "require('./latest-v2.json').version")
+          export MANIFEST_PATCH=$(VERSION="$VERSION" URL="$URL" SHA="$SHA" BASE="$BASE" node -p 'JSON.stringify({version: process.env.VERSION, msiUrl: process.env.URL, msiSha256: process.env.SHA, a2toolsBase: process.env.BASE})')
+          bash tools/a2d/push-manifest.sh "latest.json : ${VERSION}"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,0 +1,54 @@
+name: Données du jeu (dataSerial)
+
+# Aion2DpsMeter : les données du jeu (noms, boss, compétences) arrivent entre
+# deux versions du meter (src-tauri/src/game_data.rs). Le meter les prend sur
+# le CDN d'A2Tools, signées avec la clé d'A2Tools qu'il contient déjà, dès que
+# notre latest.json annonce un numéro (dataSerial) plus récent que le sien.
+# Cette tâche recopie ce numéro depuis le manifeste d'A2Tools, sauf si le jeu
+# de données demande une version d'A2Tools plus récente que celle que nous
+# avons fusionnée (latest-v2.json à la racine, repris à chaque fusion).
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-serial
+  cancel-in-progress: true
+
+jobs:
+  serial:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+      - name: Mettre à jour dataSerial
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          UP=$(curl -fsSL --retry 3 https://raw.githubusercontent.com/taengu/A2Tools-DPS-Meter/main/latest-v2.json)
+          SERIAL=$(echo "$UP" | jq -r '.dataSerial // 0')
+          CUR=$(jq -r '.dataSerial // 0' latest.json)
+          # La version d'A2Tools que contient le meter PUBLIÉ (pas main : une
+          # fusion pas encore publiée ne compte pas).
+          BASE=$(jq -r '.a2toolsBase // ""' latest.json)
+          echo "A2Tools : données ${SERIAL} ; nous : ${CUR} ; A2Tools dans le meter publié : ${BASE:-inconnu}"
+          if [ "$SERIAL" -le "$CUR" ]; then echo "Rien de nouveau."; exit 0; fi
+          if [ -z "$BASE" ]; then
+            echo "::warning::latest.json ne dit pas quelle version d'A2Tools contient le meter publié (a2toolsBase) : rien n'est pris avant la prochaine release."
+            exit 0
+          fi
+          MIN=$(curl -fsSL --retry 3 "https://cdn.a2tools.app/data/${SERIAL}/index.json" | jq -r '.minMeter // ""')
+          if [ -n "$MIN" ] && [ "$(printf '%s\n%s\n' "$MIN" "$BASE" | sort -V | tail -n1)" != "$BASE" ]; then
+            echo "::warning::Les données ${SERIAL} demandent A2Tools ${MIN} ; le meter publié contient ${BASE}. Pas prises : fusionner A2Tools et publier d'abord."
+            exit 0
+          fi
+          export MANIFEST_PATCH="{\"dataSerial\": ${SERIAL}}"
+          bash tools/a2d/push-manifest.sh "latest.json : données du jeu ${SERIAL}"

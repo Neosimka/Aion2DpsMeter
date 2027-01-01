@@ -5748,6 +5748,7 @@ pub fn run() {
             crate::plugins::plugin_boss_timers,
             crate::a2d_events::a2d_character,
             crate::a2d_events::a2d_self_status,
+            crate::a2d_events::a2d_setup_status,
             crate::a2d_loot::a2d_loot_since,
             crate::a2d_loot::a2d_item_name,
             crate::a2d_nearby::a2d_nearby_players,

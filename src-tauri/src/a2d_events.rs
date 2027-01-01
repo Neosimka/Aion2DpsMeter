@@ -24,7 +24,29 @@ pub fn a2d_self_status(state: tauri::State<'_, crate::app::AppState>) -> Value {
     let storage = &state.data_storage;
     let now = crate::clock::now_ms();
     let combat = storage.last_damage_ms().is_some_and(|at| now - at < 3 * 60_000);
-    serde_json::json!({ "combat": combat, "known": storage.local_player_id().is_some() })
+    // En ville, les combats des autres joueurs suffisaient à lever l'alerte :
+    // elle ne compte plus que dans un donjon ou en groupe, là où tu combats.
+    let in_dungeon = storage.current_map_id().is_some_and(crate::combat::data_storage::is_dungeon_map);
+    let in_party = !storage.get_party_members().is_empty();
+    serde_json::json!({
+        "combat": combat && (in_dungeon || in_party),
+        "known": storage.local_player_id().is_some(),
+    })
+}
+
+/// Aion2DpsMeter : l'assistant du premier lancement (La Chevrerie). Npcap
+/// chargé, jeu lancé (processus ou fenêtre ; null où le meter ne sait pas le
+/// voir), trafic du jeu capté (des dégâts comptés depuis le lancement) et
+/// personnage reconnu.
+#[tauri::command]
+pub fn a2d_setup_status(state: tauri::State<'_, crate::app::AppState>) -> Value {
+    let storage = &state.data_storage;
+    serde_json::json!({
+        "npcap": crate::platform::pcap::library_available(),
+        "game": crate::platform::window_detector::game_running_for_meter_visibility(),
+        "captured": storage.last_damage_ms().is_some(),
+        "known": storage.local_player_id().is_some(),
+    })
 }
 
 /// Les timers des boss de terrain d'un serveur (flux d'a2tools.app), ou None

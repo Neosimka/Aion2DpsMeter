@@ -70,9 +70,14 @@
   // Le meter capte des combats mais ne sait pas quel personnage est le tien :
   // ton butin et ton farm du jour ne sont alors pas comptés (fiche de connexion
   // du jeu pas lue, comme après les patchs de fin décembre 2026).
+  // Et seulement après une minute de suite : le temps que le jeu envoie la fiche.
+  let unknownSince = 0;
   function selfWarning() {
-    if (!state.self?.combat || state.self.known) return "";
-    return `<div class="card selfWarn" style="margin-bottom:14px;border-color:var(--red);background:var(--redBg)"><div class="empty" style="text-align:left"><b style="color:var(--red)">⚠ Personnage non reconnu : butin non compté</b>Le meter voit des combats mais ne sait pas lequel des joueurs est toi. Ton butin, ton farm du jour et tes records ne sont pas comptés tant que ça dure. Reconnecte ton personnage (sélection du personnage, puis retour en jeu) : le jeu renvoie alors sa fiche de connexion. Si l'avertissement reste, le jeu l'a peut-être encore changée : préviens Renaud et mets le meter à jour dès qu'une version sort.</div></div>`;
+    const bad = !!state.self?.combat && !state.self.known;
+    if (!bad) { unknownSince = 0; return ""; }
+    if (!unknownSince) unknownSince = Date.now();
+    if (Date.now() - unknownSince < 60_000) return "";
+    return `<div class="card selfWarn isWarn mb14"><div class="empty tLeft"><b class="tRed">⚠ Personnage non reconnu : butin non compté</b>Le meter voit des combats mais ne sait pas lequel des joueurs est toi. Ton butin, ton farm du jour et tes records ne sont pas comptés tant que ça dure. Reconnecte ton personnage (sélection du personnage, puis retour en jeu) : le jeu renvoie alors sa fiche de connexion. Si l'avertissement reste, le jeu l'a peut-être encore changée : préviens Renaud et mets le meter à jour dès qu'une version sort.</div></div>`;
   }
   async function readFights() { try { state.fights = await invoke("get_fight_history"); } catch { state.fights = state.fights || []; } }
   // Le butin du jour (journal du meter, depuis la réinitialisation quotidienne).
@@ -275,7 +280,7 @@
   function marketHtml(now) {
     const tabs = marketTabs(now);
     const next = new Date(now); next.setMinutes(60, 0, 0);
-    if (!tabs.length) return `<div class="chron market"><h3>Le Marchand de Nuage noir <small class="note">renouvelé chaque heure</small></h3><p class="note" style="margin:0">Ouvre l'onglet Familiers d'un Marchand de Nuage noir en jeu : le meter lira ce qu'il vend, et la Ménagerie te dira lesquels te manquent. Prochain renouvellement dans ${left(next - now)}.</p></div>`;
+    if (!tabs.length) return `<div class="chron market"><h3>Le Marchand de Nuage noir <small class="note">renouvelé chaque heure</small></h3><p class="note m0">Ouvre l'onglet Familiers d'un Marchand de Nuage noir en jeu : le meter lira ce qu'il vend, et la Ménagerie te dira lesquels te manquent. Prochain renouvellement dans ${left(next - now)}.</p></div>`;
     return tabs.map((t) => `<div class="chron market"><h3>Le Marchand de Nuage noir · ${TAB_NAME[t.kind] || "onglet"} <small class="note">jusqu'à ${hhmm(t.refreshAt)} · lu à ${hhmm(t.at)}</small></h3>
       <div class="mgrid">${(t.goods || []).map((g) => {
         const it = state.items[g.itemId];
@@ -349,11 +354,11 @@
     const genusChips = `<button type="button" class="chipBtn${!state.petGenus ? " isOn" : ""}" data-pgenus="">Toutes</button>${GENUS.map(([g, n, col]) => `<button type="button" class="chipBtn${state.petGenus === g ? " isOn" : ""}" data-pgenus="${g}"><span class="cdot" style="--c:${col};display:inline-block;margin-right:6px"></span>${n}</button>`).join("")}`;
     return `<div class="chron farm"><h3>La carte de farm <small class="note">${cur.pets.size} familier${cur.pets.size > 1 ? "s" : ""} à farmer · ${fmt(cur.spawns)} points d'apparition</small></h3>
       <div class="farmBar"><label class="note">Carte <select data-farm-map>${maps.map((m) => `<option value="${m.id}"${m.id === cur.id ? " selected" : ""}>${esc(m.name)}${m.id === state.mapId ? " (tu es ici)" : ""} · ${m.pets.size}</option>`).join("")}</select></label><div class="chips2">${genusChips}</div></div>
-      <div class="fgrid">${farmMapSvg(cur)}<div class="fside"><div class="lbl" style="margin-bottom:6px">Les plus proches du niveau suivant ici</div>${farmNear(cur)}</div></div>
+      <div class="fgrid">${farmMapSvg(cur)}<div class="fside"><div class="lbl mb6">Les plus proches du niveau suivant ici</div>${farmNear(cur)}</div></div>
       <details class="fzones"><summary>Zone par zone (${zones.length})</summary><div class="zones">${zones.map((z) => `<div class="zone"><div class="zh"><b>${esc(z.name)}</b><small>${z.tp ? `TP ${esc(z.tp)} · ` : ""}${fmt(z.spawns)} points</small></div>
         ${[...z.mobs.values()].sort((a, b) => b.spawns - a.spawns).map((m) => `<div class="mob"><span class="ml">${esc(m.name)} <small>niv. ${m.level} · ${m.spawns} pts</small></span>
           ${m.pets.map((p) => `<div class="mp2">${petIco(p.pid)}<span class="mn"><b style="color:${colOf(p.pid)}">${esc(petName(p.pid))}</b><small>${p.l === 0 ? "pas obtenu" : `niveau ${p.l}`} · ${esc(p.chance || "")}</small></span><span class="ms">${p.pts}/${p.need}<div class="bar"><i style="width:${Math.min(100, (p.pts / p.need) * 100).toFixed(0)}%;background:${colOf(p.pid)}"></i></div></span></div>`).join("")}</div>`).join("")}</div>`).join("")}</div></details>
-      <p class="note" style="margin:10px 0 0">Carte et points d'apparition : A2Tools-Plugins (taengu), d'après la carte d'aion2timers.com. Clique un monstre à droite pour ne voir que ses points. Le radar (monstres à âme autour de toi) reste dans l'onglet Familiers du meter, détachable par-dessus le jeu.</p></div>`;
+      <p class="note mt10">Carte et points d'apparition : A2Tools-Plugins (taengu), d'après la carte d'aion2timers.com. Clique un monstre à droite pour ne voir que ses points. Le radar (monstres à âme autour de toi) reste dans l'onglet Familiers du meter, détachable par-dessus le jeu.</p></div>`;
   }
 
   // Recentre la carte sur les points du monstre choisi (ou garde le centre au zoom).
@@ -440,6 +445,62 @@
       <div class="vtl">${evs || `<span class="note">Horaires indisponibles.</span>`}</div></div>`;
   }
 
+  // ---------- Premier lancement : l'assistant (a2d_setup_status) ----------
+  // Il s'affiche en haut du Campement tant qu'il n'a pas été terminé, et se
+  // relance depuis Réglages › Général. Chaque étape se coche toute seule.
+  const SETUP_KEY = "a2d.setupDone";
+  let setupLater = false;
+  let setupPolling = false;
+  function setupShown() {
+    if (setupLater || store.get(SETUP_KEY) === "1") return false;
+    // Déjà des combats gardés : ce n'est pas un premier lancement, l'assistant ne s'impose pas.
+    if (store.get(SETUP_KEY) == null && (state.fights || []).length) { store.set(SETUP_KEY, "1"); return false; }
+    return true;
+  }
+  function pollSetup() {
+    if (setupPolling) return;
+    setupPolling = true;
+    const tick = async () => {
+      if (!setupShown()) { setupPolling = false; return; }
+      try { state.setup = await invoke("a2d_setup_status"); } catch {}
+      render();
+      setTimeout(tick, 3000);
+    };
+    tick();
+  }
+  function setupCard() {
+    if (!setupShown()) return "";
+    pollSetup();
+    const s = state.setup || {};
+    const step = (ok, title, help) => `<div class="lrow"><span class="ic ${ok ? "tTeal" : ok === false ? "tRed" : ""}">${ok ? "✓" : ok === false ? "✗" : "…"}</span><span class="nm"><b>${title}</b><small>${help}</small></span><span></span><span></span></div>`;
+    const all = s.npcap && s.captured && s.known;
+    return `<section class="ledger setupCard mb14"><header><h3>Bienvenue dans La Chevrerie</h3><small>${all ? "tout est prêt" : "quatre étapes, elles se cochent toutes seules"}</small></header>
+      ${step(s.npcap ?? null, "Npcap installé", s.npcap === false ? "Installe Npcap (npcap.com) en cochant « WinPcap API-compatible Mode », puis relance le meter." : "le pilote qui permet de lire le trafic du jeu")}
+      ${step(s.game ?? null, "AION 2 lancé", s.game === false ? "Lance le jeu : le meter le repère tout seul." : "le meter voit le jeu tourner")}
+      ${step(s.captured ? true : null, "Trafic du jeu capté", s.captured ? "le meter a déjà compté des dégâts" : "frappe un monstre ou un mannequin : le meter doit compter tes dégâts")}
+      ${step(s.known ? true : null, "Personnage reconnu", s.known ? "le meter sait lequel des joueurs est toi" : "si le jeu était déjà connecté, repasse par la sélection du personnage")}
+      <div class="lrow"><span></span><span class="nm"><small>Les envois au site de la légion, les overlays et les réglages se changent ensuite dans Réglages.</small></span><span></span><span class="hstack"><button type="button" class="btn sm" data-setup="later">Plus tard</button><button type="button" class="btn sm${all ? " isOn" : ""}" data-setup="done">${all ? "C'est parti" : "J'ai compris"}</button></span></div></section>`;
+  }
+
+  // ---------- Campement : les chiffres du jour d'un coup d'œil ----------
+  function campTiles(now) {
+    const c = state.char;
+    if (!c?.name) return "";
+    const f = (state.fights || [])[0];
+    const dps = f?.myDamage && f.durationMs ? short(f.myDamage / (f.durationMs / 1000)) : "";
+    const farm = state.farm;
+    const apd = window.A2dWeek?.apToday?.(c, now);
+    const me = siteGet("me", c.name).data;
+    const rank = me?.power ? `${me.power.rank === 1 ? "1er" : `${me.power.rank}e`}` : "—";
+    const tile = (lbl, val, sub, go) => `<div class="stat${go ? " isLink" : ""}"${go ? ` data-go="${go}" role="button" tabindex="0"` : ""}><span class="lbl">${lbl}</span><b>${val}</b>${sub ? `<small class="subline">${sub}</small>` : ""}</div>`;
+    return `<div class="stats campTiles">
+      ${tile("Dernier boss", dps ? `${dps}/s` : "—", f ? `${esc(f.bossName || "Combat")} · ${when(f.startTimeMs, now)}` : "aucun combat gardé", "combats")}
+      ${tile("Farm du jour", farm && (farm.kills || farm.kinah) ? `${fmt(farm.kills)} monstre${farm.kills > 1 ? "s" : ""}` : "—", farm?.kinah ? `${short(farm.kinah)} Kinah` : "depuis la réinitialisation", "familiers")}
+      ${tile("PA du jour", apd == null ? "—" : `+${short(apd)}`, "Points d'Abysse gagnés", "")}
+      ${tile("Dans la légion", rank, me?.power ? `en puissance, sur ${fmt(me.power.of)}` : "lu sur le site", "fiche")}
+    </div>`;
+  }
+
   // ---------- Campement (accueil) ----------
   function pageAccueil(now) {
     const c = state.char;
@@ -453,22 +514,22 @@
     const alerts = !c?.name ? "" : `<section class="ledger"><header><h3>À ne pas manquer</h3><small>${lost.length + wants.length ? `${lost.length + wants.length} alerte${lost.length + wants.length > 1 ? "s" : ""}` : "rien au plafond"}</small></header>
       ${wants.map((w) => lrow({ ic: "♞", name: `Le Marchand vend ${petName(w.pid)}`, scope: "marchand", sub: w.l === 0 ? `il te manque · en vente jusqu'à ${hhmm(w.until)}` : `niveau ${w.l} → ${w.l + 1} · en vente jusqu'à ${hhmm(w.until)}`, val: fmt(w.g.price), pct: null, per: "quotidien" }, { alert: w.l === 0 })).join("")}
       ${lost.map((x) => lrow({ ...x, sub: `${x.why} : utilise-le avant la prochaine recharge` }, { alert: true })).join("")}
-      ${!lost.length && !wants.length ? `<div class="lrow"><span class="ic" style="color:var(--teal)">✓</span><span class="nm"><b>Rien ne déborde</b><small>aucune réserve au plafond, rien chez le Marchand qui te manque</small></span><span></span><span></span></div>` : ""}</section>
+      ${!lost.length && !wants.length ? `<div class="lrow"><span class="ic tTeal">✓</span><span class="nm"><b>Rien ne déborde</b><small>aucune réserve au plafond, rien chez le Marchand qui te manque</small></span><span></span><span></span></div>` : ""}</section>
       ${pageChecklist(now, true)}`;
     const f = (state.fights || [])[0];
     const chron = `<div class="chron"><h3>Dernière chronique <a data-go="combats">toutes</a></h3>${f
-      ? `<b>${esc(f.bossName || "Combat")}</b> ${f.outcome === "kill" ? `<span class="tag">tué</span>` : f.outcome === "wipe" ? `<span class="tag" style="background:var(--redBg);color:var(--red)">wipe</span>` : ""}
+      ? `<b>${esc(f.bossName || "Combat")}</b> ${f.outcome === "kill" ? `<span class="tag">tué</span>` : f.outcome === "wipe" ? `<span class="tag isRed">wipe</span>` : ""}
          <div class="note">${when(f.startTimeMs, now)} · ${dur(f.durationMs)}</div>
          <div style="display:flex;gap:18px;margin-top:8px"><div class="big">${f.myDamage && f.durationMs ? short(f.myDamage / (f.durationMs / 1000)) : "—"}<small> /s toi</small></div><div class="big">${short(f.totalDamage)}<small> groupe</small></div></div>`
       : `<span class="note">Aucun combat gardé pour l'instant.</span>`}</div>`;
     const ps = petStats();
     const pets = `<div class="chron"><h3>La ménagerie <a data-go="familiers">voir</a></h3>${petsKnown()
       ? `<div class="big">${ps.owned}<small> / ${ps.total} familiers</small></div><div class="bar" style="margin:6px 0 8px"><i style="width:${((ps.owned / ps.total) * 100).toFixed(1)}%"></i></div>
-         ${ps.near.slice(0, 3).map((p) => `<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:13px"><span>${esc(petName(p.id))}</span><span style="color:var(--gold)">plus que ${p.miss} âme${p.miss > 1 ? "s" : ""}</span></div>`).join("")}`
+         ${ps.near.slice(0, 3).map((p) => `<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:13px"><span>${esc(petName(p.id))}</span><span class="tGold">plus que ${p.miss} âme${p.miss > 1 ? "s" : ""}</span></div>`).join("")}`
       : `<span class="note">Connecte-toi avec le meter ouvert : il lira ta collection.</span>`}</div>`;
     const lastNews = (state.news?.items || []).filter((it) => !isNoise(it))[0];
     const gaz = lastNews ? `<div class="chron"><h3>La gazette <a data-go="gazette">tout lire</a></h3><b>${esc(lastNews.title)}</b><div class="note">${esc(artDate(lastNews))}</div>${(lastNews.digest?.highlights || []).length ? `<div class="tags">${lastNews.digest.highlights.slice(0, 4).map((h) => `<span class="tag">${esc(typeof h === "string" ? h : h.text || h.label || "")}</span>`).join("")}</div>` : ""}</div>` : "";
-    return `${banner}${selfWarning()}<div class="camp"><div>${c?.name ? alerts : noChar}</div><div>${horloge(now)}${gaz}${chron}${pets}</div></div>`;
+    return `${banner}${setupCard()}${selfWarning()}${campTiles(now)}<div class="camp"><div>${c?.name ? alerts : noChar}</div><div>${horloge(now)}${gaz}${chron}${pets}</div></div>`;
   }
 
   // ---------- la semaine (a2dWeek.js) : farm et PA du jour, Transcendance, rappel ----------
@@ -520,8 +581,8 @@
     if (!c?.name) return embed ? "" : page("", "Routine", "Ce que le jeu compte pour toi, jour après jour.", noChar);
     const od = c.odyleEnergy, ap = c.abyssPoints;
     const top = `<div class="banner" style="grid-template-columns:auto minmax(0,1fr)">${rings(c)}<div class="note" style="font-size:13px">
-      ${od ? `Énergie d'Od : <b style="color:var(--tx)">${fmt(od.basic)} / 840</b> (+15 toutes les 3 h), pleine ${od.basic >= 840 ? "<b style='color:var(--red)'>maintenant</b>" : `dans <b style="color:var(--tx)">${left(Math.ceil((840 - od.basic) / 15) * 3 * 3600_000)}</b>`} · rechargée ${fmt(od.charged)} / 2 000<br>` : ""}
-      Kinah : <b style="color:var(--tx)">${c.kinahToday == null ? "—" : fmt(c.kinahToday)} / 1 000 000</b> aujourd'hui · Points d'Abysse : <b style="color:var(--tx)">${ap ? fmt(ap[0]) : "—"} / ${ap ? fmt(ap[1]) : "?"}</b> cette semaine</div></div>`;
+      ${od ? `Énergie d'Od : <b class="tTx">${fmt(od.basic)} / 840</b> (+15 toutes les 3 h), pleine ${od.basic >= 840 ? "<b style='color:var(--red)'>maintenant</b>" : `dans <b class="tTx">${left(Math.ceil((840 - od.basic) / 15) * 3 * 3600_000)}</b>`} · rechargée ${fmt(od.charged)} / 2 000<br>` : ""}
+      Kinah : <b class="tTx">${c.kinahToday == null ? "—" : fmt(c.kinahToday)} / 1 000 000</b> aujourd'hui · Points d'Abysse : <b class="tTx">${ap ? fmt(ap[0]) : "—"} / ${ap ? fmt(ap[1]) : "?"}</b> cette semaine</div></div>`;
     const reserves = `<section class="ledger"><header><h3>Les réserves</h3><small>entrées et clés qui se rechargent : dépense-les avant le plafond</small></header>
       ${STOCK.map(([id, ic, name, cap, scope]) => { const v = cnt(id); const full = v && v[0] >= cap; return lrow({ ic, name, scope, sub: full ? "au plafond : la prochaine recharge sera perdue" : v?.[1] ? `+${fmt(v[1])} en bonus` : "entrées restantes", val: v ? `${fmt(v[0])} / ${cap}` : "—", pct: v ? v[0] / cap : 0 }, { alert: full }); }).join("")}</section>`;
     const duty = cnt(0);
@@ -545,7 +606,7 @@
         <section class="ledger"><header><h3>Chaque semaine</h3><small>nouvelle semaine dans ${left(nextWeekly(now) - now)}</small><span class="grow"></span>${remindSelect()}</header>${semaine}</section>`;
     if (embed) return `${lists}${reserves}`;
     return page("", "Routine", `Ce que le jeu compte pour ${esc(c.name)}, jour après jour.`, `${top}${reserves}
-      <div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${lists}</div>`);
+      <div class="camp cols2">${lists}</div>`);
   }
 
   // ---------- Minuteurs ----------
@@ -576,7 +637,7 @@
     }).join("");
     if (!tlCache || now - tlCache.at >= 60_000 || tlCache.favSig !== favSig) tlCache = { at: now, html: lines, favSig };
     const ticks = [0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h ? hhmm(now + h * 3600_000) : "maintenant"}</span>`).join("");
-    const timeline = `<div class="card"><h3>Prochaines 24 heures <small>ton heure</small></h3><div class="tl"><div class="tlHead"><span></span><div>${ticks}</div></div>${lines}<div class="note" style="margin-top:8px">▮ en cours · ▮ à venir · ┆ réinitialisation quotidienne</div></div></div>`;
+    const timeline = `<div class="card"><h3>Prochaines 24 heures <small>ton heure</small></h3><div class="tl"><div class="tlHead"><span></span><div>${ticks}</div></div>${lines}<div class="note mt8">▮ en cours · ▮ à venir · ┆ réinitialisation quotidienne</div></div></div>`;
     const evList = `<div class="card"><h3>Événements <small>en cours d'abord</small></h3><div class="rows">${all.map(({ ev, next }) => {
       const l = next.start <= now;
       const where = (ev.where || []).map(text).filter(Boolean).join(", ");
@@ -600,8 +661,8 @@
       const where = (ev.where || []).map(text).filter(Boolean).join(", ");
       return `<div class="row ${l ? "live" : next.start - now < 15 * 60000 ? "soon" : ""}"><span class="ic">${STAR}</span><span class="who"><b>${esc(text(ev.name) || ev.id)}</b><small>${esc(where)}</small></span><span class="end">${l ? `en direct · ${span(next.end - now)}` : span(next.start - now)}<small>${when(next.start, now)}</small></span></div>`;
     }).concat(favB.map((b) => `<div class="row ${b.group === "up" ? "live" : b.group === "window" ? "soon" : ""}"><span class="ic">${STAR}</span><span class="who"><b>${esc(b.name)}</b><small>${esc(b.where)}</small></span><span class="end">${bossWhen(b, now)}${b.next && b.group !== "up" ? `<small>${hhmm(b.next)}</small>` : ""}</span></div>`)).join("");
-    const favCard = `<div class="card favCard" style="margin-bottom:18px"><h3>Tes favoris <small>les cloches allumées dans le meter</small></h3><div class="rows">${favRows || `<div class="row note">Aucun favori pour l'instant : allume la cloche d'un événement ou d'un boss dans l'onglet Événements du meter, il apparaîtra ici et au Campement.</div>`}</div></div>`;
-    return page("", "L'horloge", sub || "Événements, boss de terrain et réinitialisations, à ton heure.", `${favCard}${timeline}<div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:18px"><div>${evList}</div><div>${bosses}</div></div>`);
+    const favCard = `<div class="card favCard mb18"><h3>Tes favoris <small>les cloches allumées dans le meter</small></h3><div class="rows">${favRows || `<div class="row note">Aucun favori pour l'instant : allume la cloche d'un événement ou d'un boss dans l'onglet Événements du meter, il apparaîtra ici et au Campement.</div>`}</div></div>`;
+    return page("", "L'horloge", sub || "Événements, boss de terrain et réinitialisations, à ton heure.", `${favCard}${timeline}<div class="camp cols2 mt18"><div>${evList}</div><div>${bosses}</div></div>`);
   }
   function fieldBosses(now) {
     const s = side();
@@ -637,11 +698,11 @@
       <div class="rows">${html || `<div class="row note">Aucun combat ici.</div>`}</div></div>`;
     const f = all.find((x) => x.id === state.sel) || list[0];
     const right = f ? `<div class="card"><h3>${esc(f.bossName || "Combat")} <small>${when(f.startTimeMs, now)}</small></h3><div class="body">
-      <div class="tags">${f.outcome === "kill" ? `<span class="tag">tué</span>` : f.outcome === "wipe" ? `<span class="tag" style="background:var(--redBg);color:var(--red)">wipe</span>` : ""}${f.finalBoss ? `<span class="tag">boss final</span>` : ""}${f.raid ? `<span class="tag">raid</span>` : ""}</div>
+      <div class="tags">${f.outcome === "kill" ? `<span class="tag">tué</span>` : f.outcome === "wipe" ? `<span class="tag isRed">wipe</span>` : ""}${f.finalBoss ? `<span class="tag">boss final</span>` : ""}${f.raid ? `<span class="tag">raid</span>` : ""}</div>
       <div class="stats"><div class="stat"><span class="lbl">Durée</span><b>${dur(f.durationMs)}</b></div><div class="stat"><span class="lbl">Dégâts du groupe</span><b>${short(f.totalDamage)}</b></div><div class="stat"><span class="lbl">Tes dégâts</span><b>${f.myDamage ? short(f.myDamage) : "—"}</b></div><div class="stat"><span class="lbl">Ton DPS</span><b>${f.myDamage && f.durationMs ? `${short(f.myDamage / (f.durationMs / 1000))}/s` : "—"}</b></div></div>
-      <div class="lbl" style="margin-bottom:6px">Le groupe</div>${groupTable(f, now)}
+      <div class="lbl mb6">Le groupe</div>${groupTable(f, now)}
       <div class="btns"><button type="button" class="btn gold" data-open-fight="${esc(f.id)}">Ouvrir le détail (compétences, buffs, morts)</button>${f.dungeonId && !f.isTrain ? `<button type="button" class="btn" data-run-of="${esc(f.id)}">Bilan de la run</button>` : ""}<button type="button" class="btn" data-open-history>Historique complet</button><button type="button" class="btn" data-url="${SITE}">Voir sur le site de la légion</button></div>
-      <p class="note" style="margin-top:12px">Bientôt ici : le replay du combat (positions, incantations, morts) et le récap de mort.</p></div></div>`
+      <p class="note mt12">Bientôt ici : le replay du combat (positions, incantations, morts) et le récap de mort.</p></div></div>`
       : `<div class="card"><div class="empty"><b>Pas encore de combat</b>Le meter garde chaque combat de boss et de donjon.</div></div>`;
     return page("", "Chroniques", "Chaque combat mesuré et gardé sur ce PC.", `<div class="split">${left}${right}</div>`);
   }
@@ -677,7 +738,7 @@
       const all = ids.filter((id) => PETS.pets[id].genus === g);
       const mine = all.filter((id) => petLevel(id) >= 1);
       const max = all.filter((id) => petLevel(id) >= 3);
-      return `<div class="card"><span class="lbl" style="color:${col}">● ${n}</span><b>${mine.length} / ${all.length}</b><span class="note">${max.length} au niveau 3</span><div class="bar" style="margin-top:6px"><i style="width:${all.length ? ((mine.length / all.length) * 100).toFixed(0) : 0}%;background:${col}"></i></div></div>`;
+      return `<div class="card"><span class="lbl" style="color:${col}">● ${n}</span><b>${mine.length} / ${all.length}</b><span class="note">${max.length} au niveau 3</span><div class="bar mt6"><i style="width:${all.length ? ((mine.length / all.length) * 100).toFixed(0) : 0}%;background:${col}"></i></div></div>`;
     }).join("");
     const colOf = (id) => (GENUS.find((x) => x[0] === PETS.pets[id]?.genus) || [0, 0, "#aaa"])[2];
     const near = ps.near.slice(0, 30).map((p) => {
@@ -686,11 +747,11 @@
     }).join("");
     return page("", "La ménagerie", "Ta collection de familiers, et les âmes encore à farmer.", `
       ${marketHtml(Date.now())}
-      <div style="margin-bottom:12px"><b style="font-size:28px">${ps.owned}</b> <span class="note" style="font-size:14px">familiers obtenus sur ${ps.total}, ${ps.max} au niveau 3</span></div>
-      <div class="genus" style="grid-template-columns:repeat(4,minmax(0,1fr))">${genus}</div>
+      <div class="mb12"><b style="font-size:28px">${ps.owned}</b> <span class="note" style="font-size:14px">familiers obtenus sur ${ps.total}, ${ps.max} au niveau 3</span></div>
+      <div class="genus cols4">${genus}</div>
       ${farmHtml()}
       <div class="grid2"><div class="card"><h3>Les plus proches du niveau suivant <small>où farmer leurs âmes</small></h3><div class="rows">${near || `<div class="row note">Rien en cours.</div>`}</div></div>
-      <div class="col"><div class="card"><h3>Radar</h3><div class="body note">Le radar à familiers (monstres à âme autour de toi) reste dans l'onglet Familiers du meter, détachable par-dessus le jeu.<div class="btns" style="margin-top:10px"><button type="button" class="btn" data-pane="pets">Détacher le radar</button></div></div></div>
+      <div class="col"><div class="card"><h3>Radar</h3><div class="body note">Le radar à familiers (monstres à âme autour de toi) reste dans l'onglet Familiers du meter, détachable par-dessus le jeu.<div class="btns mt10"><button type="button" class="btn" data-pane="pets">Détacher le radar</button></div></div></div>
       <div class="card"><h3>Bientôt</h3><div class="body note">Carte de farm par zone.</div></div></div></div>`);
   }
 
@@ -705,7 +766,7 @@
     if (!d) return `<p class="note">Résumé indisponible : ouvre l'article officiel.</p>`;
     const hl = (d.highlights || []).slice(0, 6);
     return `${d.intro ? `<p class="artIntro">${esc(d.intro)}</p>` : ""}
-      ${hl.length ? `<div class="tags" style="margin:0 0 10px">${hl.map((h) => `<span class="tag">${esc(typeof h === "string" ? h : h.text || h.label || "")}</span>`).join("")}</div>` : ""}
+      ${hl.length ? `<div class="tags mb10">${hl.map((h) => `<span class="tag">${esc(typeof h === "string" ? h : h.text || h.label || "")}</span>`).join("")}</div>` : ""}
       ${(d.sections || []).map((sec) => `<div class="artSec">${sec.title ? `<b>${esc(sec.title)}</b>` : ""}<ul>${sec.points.map((pt) => `<li>${esc(pt)}</li>`).join("")}</ul></div>`).join("")}
       ${d.moreSections ? `<p class="note">… et ${d.moreSections} autre${d.moreSections > 1 ? "s" : ""} partie${d.moreSections > 1 ? "s" : ""} dans l'article.</p>` : ""}`;
   }
@@ -715,18 +776,18 @@
     const seg = `<div class="seg">${tabs.map(([k, n]) => `<button type="button" data-gz="${k}" class="${state.gz === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
     let body;
     if (state.gz === "roadmap") body = roadmapHtml(now);
-    else if (!state.news) body = `<div class="card"><div class="empty">${state.newsErr ? `<b>Gazette indisponible</b>Le site de la légion ne répond pas pour l'instant.<div class="btns" style="justify-content:center;margin-top:10px"><button type="button" class="btn" data-gz-retry>Réessayer</button></div>` : "Lecture des dernières nouvelles…"}</div></div>`;
+    else if (!state.news) body = `<div class="card"><div class="empty">${state.newsErr ? `<b>Gazette indisponible</b>Le site de la légion ne répond pas pour l'instant.<div class="btns center mt10"><button type="button" class="btn" data-gz-retry>Réessayer</button></div>` : "Lecture des dernières nouvelles…"}</div></div>`;
     else {
       const list = newsList(state.gz);
       const open = state.openArt ?? list[0]?.id;
-      body = `<div class="camp" style="grid-template-columns:330px minmax(0,1fr)"><section class="ledger artList">
-          <header><h3>${state.gz === "update" ? "Notes de version" : "Annonces"}</h3><small>${list.length}</small><span class="grow"></span>${state.gz === "notice" ? `<label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-gz-noise${state.hideRestrict ? " checked" : ""}>sans les restrictions de compte</label>` : ""}</header>
-          ${list.map((it) => `<div class="lrow artRow${it.id === open ? " isOn" : ""}" data-art="${esc(it.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span class="nm"><b>${esc(it.title)}</b><small>${esc(artDate(it))}</small></span>${Date.now() - Date.parse(it.date) < 3 * DAY ? `<span class="pill gold">nouveau</span>` : "<span></span>"}</div>`).join("") || `<div class="lrow"><span class="nm"><b>Rien pour l'instant</b></span></div>`}
+      body = `<div class="camp colsSide330"><section class="ledger artList">
+          <header><h3>${state.gz === "update" ? "Notes de version" : "Annonces"}</h3><small>${list.length}</small><span class="grow"></span>${state.gz === "notice" ? `<label class="note hstack"><input type="checkbox" data-gz-noise${state.hideRestrict ? " checked" : ""}>sans les restrictions de compte</label>` : ""}</header>
+          ${list.map((it) => `<div class="lrow artRow${it.id === open ? " isOn" : ""} colsAuto" data-art="${esc(it.id)}"><span class="nm"><b>${esc(it.title)}</b><small>${esc(artDate(it))}</small></span>${Date.now() - Date.parse(it.date) < 3 * DAY ? `<span class="pill gold">nouveau</span>` : "<span></span>"}</div>`).join("") || `<div class="lrow"><span class="nm"><b>Rien pour l'instant</b></span></div>`}
         </section>
-        ${(() => { const it = list.find((x) => x.id === open); return it ? `<article class="chron art"><div class="note">${esc(artDate(it))} · ${it.board === "update" ? "notes de version" : "annonce"} officielle</div><h2>${esc(it.title)}</h2>${digestHtml(it.digest)}<div class="btns" style="margin-top:12px"><button type="button" class="btn gold" data-url="${esc(it.url)}">Lire l'article officiel</button></div><p class="note" style="margin-top:10px">Résumé automatique : en cas de doute, l'article officiel fait foi.</p></article>` : ""; })()}
+        ${(() => { const it = list.find((x) => x.id === open); return it ? `<article class="chron art"><div class="note">${esc(artDate(it))} · ${it.board === "update" ? "notes de version" : "annonce"} officielle</div><h2>${esc(it.title)}</h2>${digestHtml(it.digest)}<div class="btns mt12"><button type="button" class="btn gold" data-url="${esc(it.url)}">Lire l'article officiel</button></div><p class="note mt10">Résumé automatique : en cas de doute, l'article officiel fait foi.</p></article>` : ""; })()}
       </div>`;
     }
-    return page("", "La gazette", "Les nouvelles officielles d'AION 2, en français : notes de version, annonces et feuille de route.", `<div style="margin-bottom:14px">${seg}</div>${body}`);
+    return page("", "La gazette", "Les nouvelles officielles d'AION 2, en français : notes de version, annonces et feuille de route.", `<div class="mb14">${seg}</div>${body}`);
   }
   function roadmapHtml(now) {
     const r = state.roadmap;
@@ -740,7 +801,7 @@
       const tag = past ? "passé" : cur ? "en ce moment" : `dans ${left(day(st.from) - now)}`;
       return `<div class="step ${cls}"><div class="when">${esc(st.when)}<small>${tag}</small></div><div class="what"><b>${esc(st.title)}</b><ul>${(st.items || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>`;
     }).join("")}</div>
-    <p class="note" style="margin-top:12px">${esc(r.note || "")} Mise à jour par la légion le ${esc(new Date(`${r.updated}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }))}. ${r.source ? `<a class="lk" data-url="${esc(r.source)}">Source officielle</a>` : ""}</p>`;
+    <p class="note mt12">${esc(r.note || "")} Mise à jour par la légion le ${esc(new Date(`${r.updated}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }))}. ${r.source ? `<a class="lk" data-url="${esc(r.source)}">Source officielle</a>` : ""}</p>`;
   }
   function gazetteDot() {
     const items = (state.news?.items || []).filter((it) => !isNoise(it));
@@ -777,8 +838,8 @@
     const name = myName();
     if (!name) return page("", "Ma fiche", "Ta progression et ton équipement, lus sur le site de la légion.", noChar);
     const seg = `<div class="seg">${[["prog", "Progression"], ["rec", "Mes records"], ["pvp", "PvP"], ["gear", "Équipement"]].map(([k, n]) => `<button type="button" data-fiche="${k}" class="${state.ficheTab === k ? "isOn" : ""}">${n}</button>`).join("")}</div>`;
-    const body = state.ficheTab === "gear" ? gearHtml(name) : state.ficheTab === "rec" ? recordsHtml(name, now) : state.ficheTab === "pvp" ? pvpHtml(now) : progHtml(name, now);
-    return page("", `La fiche de ${esc(name)}`, "Lue sur le site de la légion : relevés de chaque nuit, combats envoyés par le meter, armurerie officielle.", `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center">${seg}<span class="grow"></span><button type="button" class="btn sm" data-url="${SITE}#joueur/${encodeURIComponent(name)}">Ouvrir sur le site</button></div>${body}`);
+    const body = state.ficheTab === "gear" ? gearHtml(name) : state.ficheTab === "rec" ? dpsCurves(name) + recordsHtml(name, now) : state.ficheTab === "pvp" ? pvpHtml(now) : progHtml(name, now);
+    return page("", `La fiche de ${esc(name)}`, "Lue sur le site de la légion : relevés de chaque nuit, combats envoyés par le meter, armurerie officielle.", `<div class="toolbar">${seg}<span class="grow"></span><button type="button" class="btn sm" data-url="${SITE}#joueur/${encodeURIComponent(name)}">Ouvrir sur le site</button></div>${body}`);
   }
   const loadingBox = (r, what) => `<div class="card"><div class="empty">${r?.error ? `<b>${esc(what)} indisponible</b>${esc(r.error)}` : `Lecture ${esc(what)}…`}</div></div>`;
   function progHtml(name, now, other = false) {
@@ -795,9 +856,9 @@
       <div class="stat"><span class="lbl">Niveau d'objet</span><b>${p.now?.gs ? fmt(p.now.gs) : "—"}</b><small>${p.gs ? `${ord(p.gs.rank)} sur ${p.gs.of}` : ""}</small></div>
       <div class="stat"><span class="lbl">Progression</span><b style="color:${gain > 0 ? "var(--teal)" : "var(--tx)"}">${gain == null ? "—" : `${gain > 0 ? "+" : ""}${gain} %`}</b><small>${first ? `de puissance depuis le ${new Date(first[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : ""}</small></div></div>`;
     const bosses = (p.bosses || []).slice(0, 14).map((b) => `<div class="lrow bossRow" style="grid-template-columns:minmax(0,1.4fr) 130px 130px minmax(160px,.8fr)"><span class="nm"><b>${esc(b.bossName)}</b><small>${esc([b.dungeon, b.difficulty].filter(Boolean).join(" · "))} · ${b.kills} kill${b.kills > 1 ? "s" : ""}</small></span>
-      <span class="v">${short(b.best)}/s<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">moy. ${short(b.avg)}/s</small></span>
-      <span class="v" style="color:${b.rank === 1 ? "var(--gold)" : "var(--tx)"}">${b.rank === 1 ? "♛ 1er" : ord(b.rank)} / ${b.of}<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">${esc(classFr(b.classe))}</small></span>
-      <span>${b.top ? `<div class="bar"><i style="width:${b.pct}%"></i></div><small class="note">${b.pct} % de ${esc(b.top)}</small>` : `<span class="note" style="color:var(--gold)">${T.best}</span>`}</span></div>`).join("");
+      <span class="v">${short(b.best)}/s<small class="subline">moy. ${short(b.avg)}/s</small></span>
+      <span class="v" style="color:${b.rank === 1 ? "var(--gold)" : "var(--tx)"}">${b.rank === 1 ? "♛ 1er" : ord(b.rank)} / ${b.of}<small class="subline">${esc(classFr(b.classe))}</small></span>
+      <span>${b.top ? `<div class="bar"><i style="width:${b.pct}%"></i></div><small class="note">${b.pct} % de ${esc(b.top)}</small>` : `<span class="note tGold">${T.best}</span>`}</span></div>`).join("");
     return `${tiles}<div class="chron"><h3>${T.curve}</h3>${lineChart(h)}</div>
       <section class="ledger"><header><h3>${T.boss}</h3><small>${T.place}</small></header>${bosses || `<div class="lrow"><span class="nm"><b>Pas encore de kill envoyé au site</b><small>Les combats de boss partent tout seuls au site quand le partage est activé.</small></span></div>`}</section>`;
   }
@@ -836,13 +897,13 @@
       for (const sk of e.recap?.skills || []) { const nm = sk.name || `Compétence ${sk.id}`; b.skills[nm] = (b.skills[nm] || 0) + (Number(sk.damage) || 0); }
     }
     const nemesis = Object.entries(by).sort((a, b) => b[1].n - a[1].n || b[1].dmg - a[1].dmg).slice(0, 8);
-    const tiles = `<div class="camp" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px">${[["Kills", v.kills], ["Assists", v.assists], ["Morts", deaths.length], ["AP en PvP", v.pvpAp]].map(([l, n]) => `<div class="card"><div class="big">${fmt(n)}</div><small>${l}</small></div>`).join("")}</div>`;
+    const tiles = `<div class="camp cols4 mb14">${[["Kills", v.kills], ["Assists", v.assists], ["Morts", deaths.length], ["AP en PvP", v.pvpAp]].map(([l, n]) => `<div class="card"><div class="big">${fmt(n)}</div><small>${l}</small></div>`).join("")}</div>`;
     const top = (b) => Object.entries(b.skills).sort((x, y) => y[1] - x[1])[0]?.[0] || "";
-    const nemRows = nemesis.length ? nemesis.map(([k, b]) => `<div class="lrow"><span class="ic" style="color:var(--red)">☠</span><span class="nm"><b>${esc(k)}</b><small>${esc([PVP_CLASS[b.cls] || "", b.cp ? `${short(b.cp)} PC` : "", top(b) ? `surtout ${top(b)}` : ""].filter(Boolean).join(" · "))}</small></span><span>${b.n}×</span><span>${short(b.dmg)}</span></div>`).join("")
+    const nemRows = nemesis.length ? nemesis.map(([k, b]) => `<div class="lrow"><span class="ic tRed">☠</span><span class="nm"><b>${esc(k)}</b><small>${esc([PVP_CLASS[b.cls] || "", b.cp ? `${short(b.cp)} PC` : "", top(b) ? `surtout ${top(b)}` : ""].filter(Boolean).join(" · "))}</small></span><span>${b.n}×</span><span>${short(b.dmg)}</span></div>`).join("")
       : `<div class="lrow note">Personne ne t'a tué depuis le lancement du meter.</div>`;
     const lastRows = deaths.slice(0, 10).map((e) => `<div class="lrow"><span class="ic">☠</span><span class="nm"><b>Tué par ${esc(killer(e))}</b><small>${esc([hhmm(e.at), e.recap?.skills?.[0] ? `avec ${e.recap.skills[0].name || `Compétence ${e.recap.skills[0].id}`}` : "", e.recap?.hits ? `${e.recap.hits} coups` : ""].filter(Boolean).join(" · "))}</small></span><span></span><span>${short(e.recap?.damage)}</span></div>`).join("");
-    const kills = (v.players || []).slice(0, 8).map((p) => `<div class="lrow"><span class="ic" style="color:var(--teal)">⚔</span><span class="nm"><b>${esc(p.name || "joueur sans nom")}</b><small>${esc([p.kills ? `${p.kills} kill${p.kills > 1 ? "s" : ""}` : "", p.assists ? `${p.assists} assist${p.assists > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · "))}</small></span><span></span><span>${p.ap ? `+${fmt(p.ap)} AP` : ""}</span></div>`).join("");
-    return `${tiles}<div class="camp" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+    const kills = (v.players || []).slice(0, 8).map((p) => `<div class="lrow"><span class="ic tTeal">⚔</span><span class="nm"><b>${esc(p.name || "joueur sans nom")}</b><small>${esc([p.kills ? `${p.kills} kill${p.kills > 1 ? "s" : ""}` : "", p.assists ? `${p.assists} assist${p.assists > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · "))}</small></span><span></span><span>${p.ap ? `+${fmt(p.ap)} AP` : ""}</span></div>`).join("");
+    return `${tiles}<div class="camp cols2">
       <section class="ledger"><header><h3>Qui t'a tué</h3><small>depuis le lancement du meter</small></header>${nemRows}${lastRows ? `<header><h3>Tes dernières morts</h3></header>${lastRows}` : ""}</section>
       <section class="ledger"><header><h3>Tes victimes</h3><small>kills et assists de la session</small></header>${kills || `<div class="lrow note">Pas encore de kill cette session.</div>`}</section></div>`;
   }
@@ -879,6 +940,40 @@
     { k: "fastest", lbl: "kill le + rapide", val: (b) => dur(b.value), tip: "Ouvrir le combat du kill le plus rapide" },
     { k: "partyDps", lbl: "DPS du groupe", val: (b) => `${short(b.value)}/s`, tip: "Ouvrir le combat du meilleur DPS du groupe" },
   ];
+  // ---------- Ma fiche › Mes records : ta courbe de DPS par boss (combats gardés sur ce PC) ----------
+  function dpsCurves(name) {
+    const me = String(name || "").trim().toLowerCase();
+    const by = new Map();
+    for (const f of state.fights || []) {
+      if (f.isTrain || f.outcome !== "kill" || !(f.myDamage > 0) || !(f.durationMs >= 20_000)) continue;
+      if (String(f.myName || "").trim().toLowerCase() !== me) continue;
+      const k = `${f.bossName}|${f.dungeonId || 0}`;
+      if (!by.has(k)) by.set(k, { boss: f.bossName || "Boss", pts: [] });
+      by.get(k).pts.push([f.startTimeMs, f.myDamage / (f.durationMs / 1000)]);
+    }
+    const groups = [...by.values()].filter((g) => g.pts.length >= 3).sort((a, b) => b.pts.length - a.pts.length).slice(0, 4);
+    if (!groups.length) return "";
+    const W = 240, H = 64, P = 6;
+    const cards = groups.map((g) => {
+      const pts = g.pts.sort((a, b) => a[0] - b[0]).slice(-20);
+      const ys = pts.map((p) => p[1]);
+      const lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+      const xy = pts.map((p, i) => [P + (i / Math.max(1, pts.length - 1)) * (W - 2 * P), H - P - ((p[1] - lo) / span) * (H - 2 * P)]);
+      const avg = (a) => a.reduce((n, x) => n + x, 0) / a.length;
+      const n = Math.min(3, Math.floor(ys.length / 2));
+      const trend = n ? (avg(ys.slice(-n)) / avg(ys.slice(0, n)) - 1) * 100 : 0;
+      const last = xy[xy.length - 1];
+      const tcls = trend >= 2 ? "good" : trend <= -2 ? "bad" : "";
+      return `<div class="stat curveCard"><span class="lbl">${esc(g.boss)} · ${pts.length} kills</span>
+        <b class="${tcls}">${short(ys[ys.length - 1])}/s <small class="subline">${trend >= 0 ? "+" : ""}${Math.round(trend)} % depuis le début</small></b>
+        <svg viewBox="0 0 ${W} ${H}" class="spark" role="img" aria-label="DPS sur tes ${pts.length} derniers kills de ${esc(g.boss)}">
+          <polyline points="${xy.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.5" fill="var(--gold)"/></svg>
+        <small class="subline">de ${short(lo)} à ${short(hi)}/s</small></div>`;
+    }).join("");
+    return `<div class="card mb14"><h3>Ta courbe <small>ton DPS sur tes derniers kills, par boss</small></h3><div class="stats curves">${cards}</div></div>`;
+  }
+
   function recordsHtml(name, now) {
     readBests();
     if (!state.bests) return loadingBox(null, "de tes records");
@@ -890,7 +985,7 @@
     mine.sort((a, b) => last(b) - last(a));
     const freshBy = Object.fromEntries(REC_KINDS.map(({ k }) => [k, mine.filter((e) => isFresh(e[k])).length]));
     const fresh = mine.filter((e) => REC_KINDS.some(({ k }) => isFresh(e[k]))).length;
-    const sub = (t) => `<small style="display:block;font-weight:400;color:var(--sub);font-size:11.5px">${t}</small>`;
+    const sub = (t) => `<small class="subline">${t}</small>`;
     const rows = mine.slice(0, 40).map((e) => {
       // La Forge abyssale (raid Ludra, 600081–600083) n'a pas de nom dans les données du jeu.
       const dn = dungeonNames?.[String(e.dungeonId)] || ({ 600081: { name: "Forge abyssale" }, 600082: { name: "Forge abyssale" }, 600083: { name: "Forge abyssale", difficulty: "hard" } })[e.dungeonId];
@@ -904,7 +999,7 @@
         const b = e[k];
         if (!b) return `<span class="v">—${sub(lbl)}</span>`;
         const extra = k === "myDps" && b.job ? ` · ${esc(classFr(b.job))}` : "";
-        const star = isFresh(b) ? ` <span style="color:var(--gold)" title="Battu ces 7 derniers jours">★</span>` : "";
+        const star = isFresh(b) ? ` <span class="tGold" title="Battu ces 7 derniers jours">★</span>` : "";
         return `<span class="v" ${b.fightId ? `data-open-fight="${esc(b.fightId)}" title="${tip}" style="cursor:pointer"` : ""}>${val(b)}${star}${sub(lbl + extra)}</span>`;
       }).join("");
       return `<div class="lrow bossRow" style="grid-template-columns:minmax(0,1.4fr) 130px 110px 130px" ${fightId ? `data-open-fight="${esc(fightId)}" title="Ouvrir le combat du record"` : ""}>
@@ -926,11 +1021,11 @@
     if (g.status !== "ok") return `<div class="card"><div class="empty"><b>Pas de note pour l'instant</b>${g.status === "noclass" ? "Pas encore de build de référence pour ta classe." : "L'armurerie officielle n'a pas encore été lue."}</div></div>`;
     const slots = (g.slots || []).map((sl) => `<div class="lrow gearRow" style="grid-template-columns:40px minmax(0,1fr) 90px 160px 40px">${sl.icon ? `<img class="gIc" src="${esc(sl.icon)}" alt="">` : `<span class="ic">◇</span>`}
       <span class="nm"><b>${esc(sl.name || sl.slot)}</b><small>${esc(sl.group || sl.slot)}${(sl.missing || []).length ? ` · vise « ${esc(sl.missing[0].name)} »` : ""}</small></span>
-      <span class="v" style="font-weight:500">+${sl.enchant || 0}${sl.maxEnchant ? `<small style="color:var(--sub);font-weight:400"> / +${sl.maxEnchant}</small>` : ""}</span>
+      <span class="v fw5">+${sl.enchant || 0}${sl.maxEnchant ? `<small style="color:var(--sub);font-weight:400"> / +${sl.maxEnchant}</small>` : ""}</span>
       <span><div class="bar"><i style="width:${sl.score ?? 0}%;background:${LETTER_COL[sl.letter] || "var(--gold)"}"></i></div></span>
       <span class="v" style="color:${LETTER_COL[sl.letter] || "var(--tx)"}">${esc(sl.letter || "—")}</span></div>`).join("");
     const ups = (g.upgrades || []).slice(0, 6).map((u, i) => `<div class="up"><span class="upN">${i + 1}</span><div><b>${esc(u.text)}</b><small>${esc(u.name || u.slot)} · ${esc(u.why)}</small></div></div>`).join("");
-    return `<div class="camp"><section class="ledger" style="margin:0"><header><h3>Tes pièces</h3><small>comparées aux meilleurs ${esc(g.cls || "")}s</small></header>${slots}</section>
+    return `<div class="camp"><section class="ledger m0"><header><h3>Tes pièces</h3><small>comparées aux meilleurs ${esc(g.cls || "")}s</small></header>${slots}</section>
       <div><div class="chron gradeBox"><span class="lbl">Note d'équipement</span><div class="grade" style="color:${LETTER_COL[g.letter] || "var(--gold)"}">${esc(g.letter || "—")}</div><b>${g.score ?? "—"} / 100</b>${g.arcanaLetter ? `<div class="note">Arcanes : ${esc(g.arcanaLetter)} (${g.arcanaScore})</div>` : ""}${g.pending ? `<div class="note">${g.pending} pièce${g.pending > 1 ? "s" : ""} encore en lecture</div>` : ""}</div>
       <div class="chron"><h3>À améliorer d'abord</h3>${ups || `<p class="note">Rien d'urgent : ton équipement suit les meilleurs.</p>`}</div></div></div>`;
   }
@@ -957,7 +1052,7 @@
     const key = cur && dkey(cur) === dk ? cur.key : dsel.bosses[0].key;
     const b = bosses.find((x) => x.key === key);
     const chips = `<label class="note rkPick">Donjon <select data-rk-dungeon>${dlist.map((d) => `<option value="${esc(d.k)}"${d.k === dk ? " selected" : ""}>${esc(d.name)}${d.diff ? ` · ${esc(d.diff)}` : ""} (${d.kills})</option>`).join("")}</select></label>
-      <div class="chips2" style="margin-top:8px">${dsel.bosses.map((x) => `<button type="button" class="chipBtn${x.key === key ? " isOn" : ""}" data-rk="${esc(x.key)}">${esc(x.bossName)}<small>${x.kills}</small></button>`).join("")}</div>`;
+      <div class="chips2 mt8">${dsel.bosses.map((x) => `<button type="button" class="chipBtn${x.key === key ? " isOn" : ""}" data-rk="${esc(x.key)}">${esc(x.bossName)}<small>${x.kills}</small></button>`).join("")}</div>`;
     const classes = (b.classes || []).filter((c) => !state.rkMine || classFr(c.classe) === myCls);
     const cards = classes.map((c) => {
       const cls = classFr(c.classe);
@@ -966,7 +1061,7 @@
     }).join("");
     return page("", "Le classement", "Les meilleurs DPS de la légion, boss par boss et classe par classe, avec les combats envoyés par le meter.", `
       <div>${chips}</div>
-      <div style="display:flex;align-items:center;gap:12px;margin:12px 0"><b style="font-family:var(--serif);font-size:22px;color:var(--gold2)">${esc(b.bossName)}</b><span class="note">${esc([b.dungeon, b.difficulty].filter(Boolean).join(" · "))} · ${b.kills} kills</span><span class="grow"></span>${myCls ? `<label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rk-mine${state.rkMine ? " checked" : ""}>seulement ${esc(myCls)}</label>` : ""}</div>
+      <div style="display:flex;align-items:center;gap:12px;margin:12px 0"><b style="font-family:var(--serif);font-size:22px;color:var(--gold2)">${esc(b.bossName)}</b><span class="note">${esc([b.dungeon, b.difficulty].filter(Boolean).join(" · "))} · ${b.kills} kills</span><span class="grow"></span>${myCls ? `<label class="note hstack"><input type="checkbox" data-rk-mine${state.rkMine ? " checked" : ""}>seulement ${esc(myCls)}</label>` : ""}</div>
       <div class="rkGrid">${cards || `<div class="card"><div class="empty">Personne de ta classe sur ce boss.</div></div>`}</div>`);
   }
 
@@ -998,10 +1093,10 @@
       <input class="search" id="hubLegionSearch" style="width:200px" placeholder="Chercher un membre" value="${esc(state.lq)}">
       <label class="note">Trier <select data-leg-sort>${LEG_SORTS.map(([k, n]) => `<option value="${k}"${L.sort === k ? " selected" : ""}>${n}</option>`).join("")}</select></label>
       <label class="note">Grade <select data-leg-grade><option value="">tous</option>${grades.map((g) => `<option${L.grade === g ? " selected" : ""}>${esc(g)}</option>`).join("")}</select></label>
-      <label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-leg-online${L.online ? " checked" : ""}>en ligne seulement</label></div>
+      <label class="note hstack"><input type="checkbox" data-leg-online${L.online ? " checked" : ""}>en ligne seulement</label></div>
       <div class="chips2" style="margin:8px 0 12px"><button type="button" class="chipBtn${!L.cls ? " isOn" : ""}" data-leg-cls="">Toutes les classes<small>${rows.length}</small></button>${classes.map((k) => `<button type="button" class="chipBtn${L.cls === k ? " isOn" : ""}" data-leg-cls="${esc(k)}"><span class="cdot" style="--c:${CLASS_COLOR[k] || "var(--mute)"};display:inline-block;margin-right:6px"></span>${esc(k)}<small>${rows.filter((m) => m.clsFr === k).length}</small></button>`).join("")}</div>`;
     const LC = { S: "var(--gold)", A: "var(--teal)", B: "#8fcf6a", C: "#e0a24f", D: "var(--red)" };
-    const table = `<section class="ledger" style="margin:0"><div class="legH"><span></span><span>Membre</span><span>Puissance</span><span>Équip.</span><span>Meilleur DPS</span><span>Kills 7 j</span><span>Dernier kill</span></div>
+    const table = `<section class="ledger m0"><div class="legH"><span></span><span>Membre</span><span>Puissance</span><span>Équip.</span><span>Meilleur DPS</span><span>Kills 7 j</span><span>Dernier kill</span></div>
       ${list.map((m) => `<div class="legR${nkey(m.name) === me ? " meRow" : ""}${L.sel === m.name ? " isOn" : ""}" data-leg-sel="${esc(m.name)}">
         <span class="onl${m.a.online ? " on" : ""}" title="${m.a.online ? "meter lancé" : m.a.seen ? `meter vu ${ago(m.a.seen, now)}` : "pas de meter vu"}"></span>
         <span class="nm"><b>${esc(m.name)}</b><small><span class="cdot" style="--c:${CLASS_COLOR[m.clsFr] || "var(--mute)"};display:inline-block;margin-right:5px"></span>${esc(m.clsFr || "classe inconnue")}${m.grade ? ` · ${esc(m.grade)}` : ""}</small></span>
@@ -1011,14 +1106,14 @@
         <span>${m.a.kills7 || "—"}</span>
         <span class="last">${m.a.lastKill ? `${ago(m.a.lastKill, now)}<small>${esc(m.a.lastBoss || "")}</small>` : "<small>aucun</small>"}</span></div>`).join("") || `<div class="lrow"><span class="nm"><b>Personne</b><small>Aucun membre ne correspond.</small></span></div>`}</section>`;
     const side = L.sel ? memberPanel(L.sel, now) : `<div class="chron"><h3>La légion en un coup d'œil</h3>
-        <div class="stats2"><div><b style="color:var(--teal)">${online}</b><small>meter lancé</small></div><div><b>${rows.length}</b><small>membres</small></div><div><b>${kills7}</b><small>kills en 7 j</small></div></div>
-        <p class="note" style="margin:10px 0 0">Clique sur un membre pour voir sa fiche : sa puissance, sa courbe, ses boss et son équipement.</p></div>
+        <div class="stats2"><div><b class="tTeal">${online}</b><small>meter lancé</small></div><div><b>${rows.length}</b><small>membres</small></div><div><b>${kills7}</b><small>kills en 7 j</small></div></div>
+        <p class="note mt10">Clique sur un membre pour voir sa fiche : sa puissance, sa courbe, ses boss et son équipement.</p></div>
       <div class="chron"><h3>Ton profil</h3><b style="font-size:16px">${esc(c?.name || "Personnage inconnu")}</b><div class="note">${esc(classFr(c?.class || ""))}</div>
-        <div class="btns" style="margin-top:10px">${c?.name ? `<button type="button" class="btn gold" data-leg-sel="${esc(c.name)}">Ma fiche</button>` : ""}<button type="button" class="btn" data-url="${SITE}">Le site</button></div></div>`;
+        <div class="btns mt10">${c?.name ? `<button type="button" class="btn gold" data-leg-sel="${esc(c.name)}">Ma fiche</button>` : ""}<button type="button" class="btn" data-url="${SITE}">Le site</button></div></div>`;
     const body = state.rosterErr && !r
-      ? `<div class="card"><div class="empty"><b>Liste indisponible</b>Le site de la légion ne répond pas pour l'instant.<div class="btns" style="justify-content:center;margin-top:10px"><button type="button" class="btn" data-roster>Réessayer</button></div></div></div>`
+      ? `<div class="card"><div class="empty"><b>Liste indisponible</b>Le site de la légion ne répond pas pour l'instant.<div class="btns center mt10"><button type="button" class="btn" data-roster>Réessayer</button></div></div></div>`
       : !r ? `<div class="card"><div class="empty">Lecture de la liste de la légion…</div></div>`
-      : `${toolbar}<div class="camp" style="grid-template-columns:minmax(0,1fr) 380px">${table}<div>${side}</div></div>`;
+      : `${toolbar}<div class="camp colsSide380">${table}<div>${side}</div></div>`;
     return page("", "La légion", `${rows.length} membres dans La Chevrerie${online ? ` · ${online} avec le meter lancé` : ""}.`, body);
   }
   function memberPanel(name, now) {
@@ -1037,7 +1132,7 @@
   function pageReglages() {
     const nav = `<div class="setNav">${SET.map(([k, n, s]) => `<button type="button" data-set="${k}" class="${state.setTab === k ? "isOn" : ""}"><b>${n}</b><small>${s}</small></button>`).join("")}</div>`;
     let body = "";
-    if (state.setTab === "general") body = `<div class="card"><h3>Aion2DpsMeter <small>les mises à jour viennent de notre GitHub</small></h3><div class="body"><div class="kv2"><span>Version</span><b>${esc(state.version || "?")}</b><span>Réglages complets</span><div><button type="button" class="btn" data-settings>Ouvrir les réglages du meter</button></div><span>Dépôt</span><div><button type="button" class="btn" data-url="https://github.com/Neosimka/Aion2DpsMeter/releases">Nouveautés sur GitHub</button></div></div></div></div>`;
+    if (state.setTab === "general") body = `<div class="card"><h3>Aion2DpsMeter <small>les mises à jour viennent de notre GitHub</small></h3><div class="body"><div class="kv2"><span>Version</span><b>${esc(state.version || "?")}</b><span>Réglages complets</span><div><button type="button" class="btn" data-settings>Ouvrir les réglages du meter</button></div><span>Dépôt</span><div><button type="button" class="btn" data-url="https://github.com/Neosimka/Aion2DpsMeter/releases">Nouveautés sur GitHub</button></div><span>Premier lancement</span><div><button type="button" class="btn" data-setup="again">Relancer l'assistant</button></div></div></div></div>`;
     else if (state.setTab === "overlays") body = `<div class="card"><h3>Overlays par-dessus le jeu <small>chacun se détache en petite fenêtre</small></h3><div class="rows">${[["events", "Événements", "Failles, invasions, festivals, sièges"], ["bosses", "Boss", "Boss de terrain et boss à horaire fixe"], ["pets", "Familiers", "Radar des monstres à âme"], ["tasks", "Tâches", "Compteurs du jour et de la semaine"], ["loot", "Butin", "Timer de farm"]].map(([k, n, s]) => `<div class="row"><span class="who"><b>${n}</b><small>${s}</small></span><button type="button" class="btn" data-pane="${k}">Détacher</button></div>`).join("")}</div></div>`;
     else body = `<div class="card"><h3>Tes données et les risques</h3><div class="body"><div class="warn"><b>Un outil non officiel, à tes risques.</b> Aion2DpsMeter n'est ni conçu ni approuvé par NCSOFT. Il lit le trafic du jeu sur ton PC, ne modifie jamais le jeu ni sa mémoire et n'envoie rien à ses serveurs.</div>
       <div class="kv2"><span>Reste sur ce PC</span><div>Tes combats, ta checklist, tes familiers, tes réglages et le journal.</div><span>Envoyé au site</span><div>Les combats de boss et de donjon des membres de La Chevrerie, si le partage est activé.</div><span>Mises à jour</span><div>Depuis notre dépôt GitHub uniquement.</div><span>Jamais</span><div>Publicité ou pistage.</div></div></div></div>`;
@@ -1047,6 +1142,8 @@
   // ---------- montage ----------
   const PAGES = { fiche: pageFiche, classement: pageClassement, gazette: pageGazette, accueil: pageAccueil, combats: pageCombats, checklist: pageChecklist, minuteurs: pageMinuteurs, familiers: pageFamiliers, recharges: (now) => window.A2D_HUB_CD?.page(now) || "", bilans: (now) => window.A2D_HUB_RUN?.page(now) || "", legion: pageLegion, reglages: pageReglages };
   window.A2D_HUB = { render: () => render(), page, char: () => state.char };
+  // Pour les tests (tests/hub-pages.test.mjs) : l'état et les pages, sans le DOM.
+  if (window.A2D_HUB_TEST) window.A2D_HUB_TEST.hub = { state, PAGES };
   let lastHtml = "";
   function render() {
     const now = Date.now();
@@ -1084,6 +1181,15 @@
   window.addEventListener("storage", (e) => { if (e.key === FAV_KEY) { tlCache = null; render(); } });
 
   document.addEventListener("click", (e) => {
+    const su = e.target.closest("[data-setup]");
+    if (su) {
+      const v = su.dataset.setup;
+      if (v === "done") store.set(SETUP_KEY, "1");
+      else if (v === "later") setupLater = true;
+      else if (v === "again") { store.set(SETUP_KEY, "0"); setupLater = false; go("accueil"); return; }
+      render();
+      return;
+    }
     const t = e.target.closest("[data-fnpc],[data-fzoom],[data-pgenus],[data-leg-sel],[data-leg-cls],[data-leg-online],[data-leg-tab],[data-fiche],[data-rk],[data-rk-mine],[data-gz],[data-gz-retry],[data-gz-noise],[data-art],[data-roster],[data-page],[data-go],[data-agenda],[data-filter],[data-fight],[data-open-fight],[data-open-history],[data-url],[data-settings],[data-pane],[data-set],[data-check]");
     if (!t) return;
     const d = t.dataset;
