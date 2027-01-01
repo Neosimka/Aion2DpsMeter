@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.1.98",
+      "date": "2027-01-01",
+      "notes": {
+        "fr": [
+          "Les données du jeu (boss, compétences, noms) arrivent maintenant entre deux versions, dès qu’A2Tools les publie après un patch.",
+          "Recharges : après un patch, les barres ne gardent plus les anciennes durées ; une nouvelle durée est suivie dès le 2e lancer.",
+          "La Chevrerie : tuiles du jour au Campement, courbe de ton DPS par boss dans Ma fiche, assistant du premier lancement, et une mise en page qui tient dans une fenêtre étroite.",
+          "Plus fiable : un combat refusé par le site est renvoyé au lieu d’être perdu, et l’alerte « Personnage non reconnu » ne s’affiche plus en ville."
+        ],
+        "en": [
+          "Game data (bosses, skills, names) now arrives between releases, as soon as A2Tools publishes it after a patch.",
+          "Cooldowns: after a patch, bars no longer keep old durations; a new duration is followed from the 2nd cast.",
+          "La Chevrerie: daily tiles in the Camp, your DPS curve per boss in My sheet, a first-launch assistant, and a layout that fits a narrow window.",
+          "More reliable: a fight the site refuses is resent instead of lost, and the “Character not recognised” warning no longer shows in town."
+        ]
+      }
+    },
+    {
       "version": "2.1.97",
       "date": "2026-12-31",
       "notes": {
@@ -75,20 +93,6 @@
         "en": [
           "Meter sticks to edges: dropped within 24 px of a screen edge (above the taskbar), it snaps to it, to both edges near a corner, on every screen.",
           "Quieter target name at the top of the meter: 12 px and lighter, in every overlay style."
-        ]
-      }
-    },
-    {
-      "version": "2.1.92",
-      "date": "2026-12-26",
-      "notes": {
-        "fr": [
-          "Nombres flottants seuls : dans Paramètres › Nombres flottants, décoche « Afficher le meter » pour ne garder que les nombres flottants par-dessus le jeu. Le meter revient avec le raccourci Afficher/masquer ou l'icône près de l'horloge de Windows.",
-          "Onglet Boss : tous les boss dans une seule liste (Abysses et boss de terrain réunis, sans catégories), en vie d'abord, puis par heure."
-        ],
-        "en": [
-          "Floating numbers only: in Settings › Floating Numbers, untick \"Show the meter\" to keep only the floating numbers over the game. The meter comes back with the Show/Hide hotkey or the icon by the Windows clock.",
-          "Boss tab: every boss in one list (Abyss and field bosses together, no categories), alive first, then by time."
         ]
       }
     }
