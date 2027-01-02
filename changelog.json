@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "2.1.99",
+      "date": "2027-01-02",
+      "notes": {
+        "fr": [
+          "Mode Boss : le meter reste sur le boss que tu combats quand deux sont combattus en même temps (il basculait sans arrêt entre les deux).",
+          "Un joueur qui quitte le groupe après un kill garde son CP, son score d’équipement et son percentile sur le meter.",
+          "Meter vide (après un redémarrage, une mise à jour ou un changement de zone) : une carte montre ton dernier combat de boss, avec un bouton vers son détail."
+        ],
+        "en": [
+          "Boss mode: the meter stays on the boss you are fighting when two are fought at once (it kept flipping between them).",
+          "A player who leaves the party after a kill keeps their combat power, gear score and percentile on the meter.",
+          "Empty meter (after a restart, an update or a zone change): a card shows your last boss fight, with a button to its details."
+        ]
+      }
+    },
+    {
       "version": "2.1.98",
       "date": "2027-01-01",
       "notes": {
@@ -79,20 +95,6 @@
         ],
         "en": [
           "Neon names (DPS menu): player names take their class colour, brightened, with a soft glow. Off by default."
-        ]
-      }
-    },
-    {
-      "version": "2.1.93",
-      "date": "2026-12-26",
-      "notes": {
-        "fr": [
-          "Meter collé aux bords : lâché à moins de 24 px d'un bord de l'écran (au-dessus de la barre des tâches), il s'y colle, aux deux bords près d'un coin, sur chaque écran.",
-          "Nom de la cible plus discret en haut du meter : 12 px et moins gras, dans tous les styles d'overlay."
-        ],
-        "en": [
-          "Meter sticks to edges: dropped within 24 px of a screen edge (above the taskbar), it snaps to it, to both edges near a corner, on every screen.",
-          "Quieter target name at the top of the meter: 12 px and lighter, in every overlay style."
         ]
       }
     }
