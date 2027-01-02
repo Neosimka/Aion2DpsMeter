@@ -11,15 +11,9 @@ Un overlay DPS en temps réel pour **AION 2** (client PC Windows), en français 
 
 **[⬇️ Télécharger la dernière version](https://github.com/Neosimka/Aion2DpsMeter/releases/latest)** · [Nouveautés](changelog.json) · [Signaler un problème](https://github.com/Neosimka/Aion2DpsMeter/issues)
 
-<!--
-  CAPTURES D'ÉCRAN — à ajouter ici, c'est ce qui vend le plus un meter.
-  Trois images suffisent, dans cet ordre :
-  1. docs/img/overlay-combat.png   — l'overlay en plein combat de boss
-  2. docs/img/ma-fiche.png         — Ma fiche, avec la courbe DPS par boss
-  3. docs/img/campement.png        — le Campement et ses tuiles du jour
-  Puis décommenter la ligne ci-dessous :
-  ![Aion2DpsMeter en combat](docs/img/overlay-combat.png)
--->
+![Aion2DpsMeter en combat, thème Éther doré](docs/img/overlay-combat.svg)
+
+*Aperçu de l'overlay en combat, thème Éther doré — données d'exemple.*
 
 ---
 
@@ -64,12 +58,20 @@ Le moteur de capture et de décodage vient d'[A2Tools DPS Meter](https://github.
 - **Onglet PvP** : kills, morts, qui t'a tué, avec quelle compétence principale — et sa classe quand le jeu cache son nom, comme en Outland
 - Les noms de tes coéquipiers restent **sur ton PC** dans l'Historique, et c'est désactivable dans *Paramètres › Confidentialité*
 
+![Ma fiche : courbe de progression DPS par boss et suivi PvP](docs/img/ma-fiche.svg)
+
+*Ma fiche : ta progression boss par boss, tes records et ton PvP — aperçu, données d'exemple.*
+
 ### Pour la légion
 
 - **Campement** : les tuiles du jour et l'état de ta session au même endroit
 - **Envois au site de la légion** enrichis : courbe des dégâts, boss final de la run et compétences principales de chacun — de quoi comparer les runs les plus rapides, les PV des boss et les builds
 - Un combat refusé par le site est **renvoyé au lieu d'être perdu**
 - **Overlay OBS sur un second PC** : le meter sert son affichage sur ton réseau local, à ajouter comme source navigateur dans OBS, avec le nom que tu veux montrer en stream
+
+![Le Campement : tuiles du jour et réinitialisations](docs/img/campement.svg)
+
+*Le Campement : ce qu'il reste à faire aujourd'hui — aperçu, données d'exemple.*
 
 ### Confort, au quotidien
 

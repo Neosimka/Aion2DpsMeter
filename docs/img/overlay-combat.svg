@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121c34"/><stop offset="1" stop-color="#070a14"/></linearGradient></defs>
+<rect x="0" y="0" width="1200" height="800" rx="0" fill="url(#bg)" stroke="none" stroke-width="1"/>
+<text x="48" y="72" font-size="30" fill="#c8d7f0" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">AION 2</text>
+<text x="48" y="102" font-size="17" fill="#b4c3dc" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">overlay en combat · thème Éther doré</text>
+<rect x="330" y="110" width="540" height="536" rx="12" fill="#0a1020" stroke="#e8c46a" stroke-width="2"/>
+<rect x="330" y="110" width="540" height="64" rx="12" fill="#e8c46a" fill-opacity="0.16" stroke="none" stroke-width="1"/>
+<text x="350" y="152" font-size="27" fill="#f1d58a" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">Ludra éternel</text>
+<text x="850" y="146" font-size="22" fill="#efe9df" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">02:47</text>
+<text x="850" y="168" font-size="14" fill="#46c29b" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">ping 23 ms</text>
+<rect x="350" y="182" width="500" height="16" rx="4" fill="#000000" fill-opacity="0.55" stroke="none" stroke-width="1"/>
+<rect x="350" y="182" width="190.0" height="16" rx="4" fill="#b8862b" stroke="none" stroke-width="1"/>
+<text x="600" y="195" font-size="13" fill="#fff1cf" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">PV du boss · 38 %</text>
+<rect x="344" y="212" width="512" height="44" rx="6" fill="#ffffff" fill-opacity="0.05" stroke="none" stroke-width="1"/>
+<rect x="344" y="212" width="512.0" height="44" rx="6" fill="#b8862b" fill-opacity="0.9" stroke="none" stroke-width="1"/>
+<text x="360" y="240" font-size="16" fill="#fff1cf" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">1</text>
+<text x="382" y="233" font-size="18" fill="#ffffff" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Brume</text>
+<text x="382" y="251" font-size="12" fill="#f0e6d2" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Sorcier</text>
+<text x="760" y="233" font-size="18" fill="#fff1cf" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">184 200</text>
+<text x="844" y="233" font-size="16" fill="#efe9df" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">21,4 %</text>
+<text x="844" y="251" font-size="12" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">DPS</text>
+<rect x="344" y="264" width="512" height="44" rx="6" fill="#ffffff" fill-opacity="0.05" stroke="none" stroke-width="1"/>
+<rect x="344" y="264" width="477.67209554831703" height="44" rx="6" fill="#2fd3c6" fill-opacity="0.9" stroke="none" stroke-width="1"/>
+<text x="360" y="292" font-size="16" fill="#fff1cf" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">2</text>
+<text x="382" y="285" font-size="18" fill="#ffffff" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Toi</text>
+<text x="382" y="303" font-size="12" fill="#f0e6d2" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Gladiateur</text>
+<text x="760" y="285" font-size="18" fill="#fff1cf" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">171 850</text>
+<text x="844" y="285" font-size="16" fill="#efe9df" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">20,0 %</text>
+<text x="844" y="303" font-size="12" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">DPS</text>
+<rect x="344" y="316" width="512" height="44" rx="6" fill="#ffffff" fill-opacity="0.05" stroke="none" stroke-width="1"/>
+<rect x="344" y="316" width="440.3700325732899" height="44" rx="6" fill="#b8862b" fill-opacity="0.9" stroke="none" stroke-width="1"/>
+<text x="360" y="344" font-size="16" fill="#fff1cf" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">3</text>
+<text x="382" y="337" font-size="18" fill="#ffffff" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Kaelith</text>
+<text x="382" y="355" font-size="12" fill="#f0e6d2" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Assassin</text>
+<text x="760" y="337" font-size="18" fill="#fff1cf" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">158 430</text>
+<text x="844" y="337" font-size="16" fill="#efe9df" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">18,4 %</text>
+<text x="844" y="355" font-size="12" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">DPS</text>
+<rect x="344" y="368" width="512" height="44" rx="6" fill="#ffffff" fill-opacity="0.05" stroke="none" stroke-width="1"/>
+<rect x="344" y="368" width="392.6723127035831" height="44" rx="6" fill="#b8862b" fill-opacity="0.9" stroke="none" stroke-width="1"/>
+<text x="360" y="396" font-size="16" fill="#fff1cf" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">4</text>
+<text x="382" y="389" font-size="18" fill="#ffffff" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Sora</text>
+<text x="382" y="407" font-size="12" fill="#f0e6d2" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Rôdeur</text>
+<text x="760" y="389" font-size="18" fill="#fff1cf" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">141 270</text>
+<text x="844" y="389" font-size="16" fill="#efe9df" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">16,4 %</text>
+<text x="844" y="407" font-size="12" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">DPS</text>
+<rect x="344" y="420" width="512" height="44" rx="6" fill="#ffffff" fill-opacity="0.05" stroke="none" stroke-width="1"/>
+<rect x="344" y="420" width="274.51205211726386" height="44" rx="6" fill="#b8862b" fill-opacity="0.9" stroke="none" stroke-width="1"/>
+<text x="360" y="448" font-size="16" fill="#fff1cf" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">5</text>
+<text x="382" y="441" font-size="18" fill="#ffffff" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Mélisande</text>
+<text x="382" y="459" font-size="12" fill="#f0e6d2" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Spiritualiste</text>
+<text x="760" y="441" font-size="18" fill="#fff1cf" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">98 760</text>
+<text x="844" y="441" font-size="16" fill="#efe9df" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">11,5 %</text>
+<text x="844" y="459" font-size="12" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">DPS</text>
+<rect x="344" y="472" width="512" height="44" rx="6" fill="#ffffff" fill-opacity="0.05" stroke="none" stroke-width="1"/>
+<rect x="344" y="472" width="178.47730727470142" height="44" rx="6" fill="#b8862b" fill-opacity="0.9" stroke="none" stroke-width="1"/>
+<text x="360" y="500" font-size="16" fill="#fff1cf" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">6</text>
+<text x="382" y="493" font-size="18" fill="#ffffff" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Toran</text>
+<text x="382" y="511" font-size="12" fill="#f0e6d2" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Templier</text>
+<text x="760" y="493" font-size="18" fill="#fff1cf" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">64 210</text>
+<text x="844" y="493" font-size="16" fill="#efe9df" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">7,5 %</text>
+<text x="844" y="511" font-size="12" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">DPS</text>
+<rect x="344" y="524" width="512" height="44" rx="6" fill="#ffffff" fill-opacity="0.05" stroke="none" stroke-width="1"/>
+<rect x="344" y="524" width="116.43691639522258" height="44" rx="6" fill="#b8862b" fill-opacity="0.9" stroke="none" stroke-width="1"/>
+<text x="360" y="552" font-size="16" fill="#fff1cf" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">7</text>
+<text x="382" y="545" font-size="18" fill="#ffffff" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Liane</text>
+<text x="382" y="563" font-size="12" fill="#f0e6d2" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Clerc</text>
+<text x="760" y="545" font-size="18" fill="#fff1cf" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">41 890</text>
+<text x="844" y="545" font-size="16" fill="#efe9df" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">4,9 %</text>
+<text x="844" y="563" font-size="12" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">DPS</text>
+<text x="350" y="602" font-size="15" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">DPS du groupe</text>
+<text x="850" y="604" font-size="20" fill="#f3d98f" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">860 610</text>
+<rect x="0" y="766" width="1200" height="34" rx="0" fill="#000000" fill-opacity="0.65" stroke="none" stroke-width="1"/><text x="16" y="788" font-size="15" fill="#e6dcc8" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Aion2DpsMeter — overlay DPS</text><text x="1184" y="788" font-size="15" fill="#c8bea9" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">Aperçu · données d'exemple</text>
+</svg>

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
+<rect x="0" y="0" width="1400" height="900" rx="0" fill="#13110e" stroke="none" stroke-width="1"/>
+<rect x="0" y="0" width="300" height="900" rx="0" fill="#100e0b" stroke="none" stroke-width="1"/>
+<circle cx="58" cy="56" r="30" fill="#e3bd62" fill-opacity=".12" stroke="#e3bd62" stroke-width="2"/>
+<text x="58" y="65" font-size="24" fill="#e3bd62" text-anchor="middle" style="font-family:Georgia,'Times New Roman',serif">LC</text>
+<text x="104" y="52" font-size="28" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">La Chevrerie</text>
+<text x="104" y="78" font-size="16" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Aion2DpsMeter</text>
+<rect x="14" y="120" width="272" height="44" rx="10" fill="#e3bd62" fill-opacity="0.16" stroke="none" stroke-width="1"/>
+<rect x="14" y="120" width="4" height="44" rx="0" fill="#e3bd62" stroke="none" stroke-width="1"/>
+<text x="40" y="148" font-size="20" fill="#e3bd62" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="149" font-size="20" fill="#f3d98f" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Campement</text>
+<text x="40" y="200" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="201" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Ma fiche</text>
+<text x="40" y="252" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="253" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Horloge</text>
+<text x="40" y="304" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="305" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Gazette</text>
+<text x="40" y="356" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="357" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Chroniques</text>
+<text x="40" y="408" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="409" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Bilans</text>
+<text x="40" y="460" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="461" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Classement</text>
+<text x="40" y="512" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="513" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Ménagerie</text>
+<text x="40" y="564" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="565" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Recharges</text>
+<text x="40" y="616" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="617" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Légion</text>
+<text x="40" y="668" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="669" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Réglages</text>
+<circle cx="37" cy="835" r="7" fill="#46c29b"/>
+<text x="58" y="834" font-size="17" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">En jeu</text>
+<text x="58" y="858" font-size="14" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">personnage reconnu</text>
+<text x="340" y="72" font-size="42" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">Campement</text>
+<text x="340" y="102" font-size="17" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Ce qu'il reste à faire aujourd'hui, au même endroit.</text>
+<rect x="340" y="130" width="324" height="156" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<rect x="340" y="130" width="5" height="156" rx="0" fill="#46c29b" stroke="none" stroke-width="1"/>
+<text x="364" y="174" font-size="20" fill="#46c29b" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">◆</text>
+<text x="402" y="174" font-size="19" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Donjons du jour</text>
+<text x="364" y="222" font-size="24" fill="#46c29b" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">2 / 3 terminés</text>
+<rect x="364" y="246" width="276" height="10" rx="5" fill="#ffffff" fill-opacity="0.1" stroke="none" stroke-width="1"/>
+<rect x="364" y="246" width="182.16" height="10" rx="5" fill="#46c29b" stroke="none" stroke-width="1"/>
+<rect x="688" y="130" width="324" height="156" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<rect x="688" y="130" width="5" height="156" rx="0" fill="#e3bd62" stroke="none" stroke-width="1"/>
+<text x="712" y="174" font-size="20" fill="#e3bd62" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">◆</text>
+<text x="750" y="174" font-size="19" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Boss de monde</text>
+<text x="712" y="222" font-size="24" fill="#e3bd62" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">dans 1 h 24</text>
+<rect x="712" y="246" width="276" height="10" rx="5" fill="#ffffff" fill-opacity="0.1" stroke="none" stroke-width="1"/>
+<rect x="712" y="246" width="96.6" height="10" rx="5" fill="#e3bd62" stroke="none" stroke-width="1"/>
+<rect x="1036" y="130" width="324" height="156" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<rect x="1036" y="130" width="5" height="156" rx="0" fill="#b99be6" stroke="none" stroke-width="1"/>
+<text x="1060" y="174" font-size="20" fill="#b99be6" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">◆</text>
+<text x="1098" y="174" font-size="19" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Récolte</text>
+<text x="1060" y="222" font-size="24" fill="#b99be6" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">quota à 78 %</text>
+<rect x="1060" y="246" width="276" height="10" rx="5" fill="#ffffff" fill-opacity="0.1" stroke="none" stroke-width="1"/>
+<rect x="1060" y="246" width="215.28" height="10" rx="5" fill="#b99be6" stroke="none" stroke-width="1"/>
+<rect x="340" y="306" width="324" height="156" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<rect x="340" y="306" width="5" height="156" rx="0" fill="#e0614f" stroke="none" stroke-width="1"/>
+<text x="364" y="350" font-size="20" fill="#e0614f" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">◆</text>
+<text x="402" y="350" font-size="19" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">PvP / Abysse</text>
+<text x="364" y="398" font-size="24" fill="#e0614f" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">3 victoires</text>
+<rect x="364" y="422" width="276" height="10" rx="5" fill="#ffffff" fill-opacity="0.1" stroke="none" stroke-width="1"/>
+<rect x="364" y="422" width="138.0" height="10" rx="5" fill="#e0614f" stroke="none" stroke-width="1"/>
+<rect x="688" y="306" width="324" height="156" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<rect x="688" y="306" width="5" height="156" rx="0" fill="#7fa6e8" stroke="none" stroke-width="1"/>
+<text x="712" y="350" font-size="20" fill="#7fa6e8" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">◆</text>
+<text x="750" y="350" font-size="19" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Recharges</text>
+<text x="712" y="398" font-size="24" fill="#7fa6e8" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">prêtes</text>
+<rect x="712" y="422" width="276" height="10" rx="5" fill="#ffffff" fill-opacity="0.1" stroke="none" stroke-width="1"/>
+<rect x="712" y="422" width="276.0" height="10" rx="5" fill="#7fa6e8" stroke="none" stroke-width="1"/>
+<rect x="1036" y="306" width="324" height="156" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<rect x="1036" y="306" width="5" height="156" rx="0" fill="#e3bd62" stroke="none" stroke-width="1"/>
+<text x="1060" y="350" font-size="20" fill="#e3bd62" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">◆</text>
+<text x="1098" y="350" font-size="19" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Objectif de légion</text>
+<text x="1060" y="398" font-size="24" fill="#e3bd62" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">run rapide ce soir</text>
+<rect x="1060" y="422" width="276" height="10" rx="5" fill="#ffffff" fill-opacity="0.1" stroke="none" stroke-width="1"/>
+<rect x="1060" y="422" width="124.2" height="10" rx="5" fill="#e3bd62" stroke="none" stroke-width="1"/>
+<rect x="340" y="500" width="640" height="330" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<text x="360" y="536" font-size="24" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">Aujourd'hui</text>
+<rect x="368" y="590" width="26" height="26" rx="6" fill="#46c29b" fill-opacity="0.25" stroke="#46c29b" stroke-width="2"/>
+<text x="381" y="610" font-size="18" fill="#46c29b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">✓</text>
+<text x="414" y="610" font-size="18" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Terminer la Chasse de Ludra</text>
+<rect x="368" y="646" width="26" height="26" rx="6" fill="none" stroke="#46c29b" stroke-width="2"/>
+<text x="414" y="666" font-size="18" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Boss de monde avec la légion</text>
+<rect x="368" y="702" width="26" height="26" rx="6" fill="none" stroke="#46c29b" stroke-width="2"/>
+<text x="414" y="722" font-size="18" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Envoyer la run du soir au site de la légion</text>
+<rect x="368" y="758" width="26" height="26" rx="6" fill="#46c29b" fill-opacity="0.25" stroke="#46c29b" stroke-width="2"/>
+<text x="381" y="778" font-size="18" fill="#46c29b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">✓</text>
+<text x="414" y="778" font-size="18" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Vérifier les recharges avant le raid</text>
+<rect x="1000" y="500" width="360" height="330" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<text x="1020" y="536" font-size="24" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">Réinitialisations</text>
+<text x="1028" y="606" font-size="16" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Quotidienne</text>
+<text x="1028" y="640" font-size="24" fill="#f3d98f" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">dans 6 h 12</text>
+<text x="1028" y="678" font-size="16" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Hebdomadaire</text>
+<text x="1028" y="712" font-size="24" fill="#f3d98f" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">dans 2 j 4 h</text>
+<text x="1028" y="750" font-size="16" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Boss de monde</text>
+<text x="1028" y="784" font-size="24" fill="#f3d98f" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">dans 1 h 24</text>
+<rect x="0" y="866" width="1400" height="34" rx="0" fill="#000000" fill-opacity="0.65" stroke="none" stroke-width="1"/><text x="16" y="888" font-size="15" fill="#e6dcc8" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Aion2DpsMeter — Campement</text><text x="1384" y="888" font-size="15" fill="#c8bea9" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">Aperçu · données d'exemple</text>
+</svg>

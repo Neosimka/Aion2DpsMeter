@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
+<rect x="0" y="0" width="1400" height="900" rx="0" fill="#13110e" stroke="none" stroke-width="1"/>
+<rect x="0" y="0" width="300" height="900" rx="0" fill="#100e0b" stroke="none" stroke-width="1"/>
+<circle cx="58" cy="56" r="30" fill="#e3bd62" fill-opacity=".12" stroke="#e3bd62" stroke-width="2"/>
+<text x="58" y="65" font-size="24" fill="#e3bd62" text-anchor="middle" style="font-family:Georgia,'Times New Roman',serif">LC</text>
+<text x="104" y="52" font-size="28" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">La Chevrerie</text>
+<text x="104" y="78" font-size="16" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Aion2DpsMeter</text>
+<text x="40" y="148" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="149" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Campement</text>
+<rect x="14" y="172" width="272" height="44" rx="10" fill="#e3bd62" fill-opacity="0.16" stroke="none" stroke-width="1"/>
+<rect x="14" y="172" width="4" height="44" rx="0" fill="#e3bd62" stroke="none" stroke-width="1"/>
+<text x="40" y="200" font-size="20" fill="#e3bd62" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="201" font-size="20" fill="#f3d98f" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Ma fiche</text>
+<text x="40" y="252" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="253" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Horloge</text>
+<text x="40" y="304" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="305" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Gazette</text>
+<text x="40" y="356" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="357" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Chroniques</text>
+<text x="40" y="408" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="409" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Bilans</text>
+<text x="40" y="460" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="461" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Classement</text>
+<text x="40" y="512" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="513" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Ménagerie</text>
+<text x="40" y="564" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="565" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Recharges</text>
+<text x="40" y="616" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="617" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Légion</text>
+<text x="40" y="668" font-size="20" fill="#6f675b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif">•</text>
+<text x="72" y="669" font-size="20" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Réglages</text>
+<circle cx="37" cy="835" r="7" fill="#46c29b"/>
+<text x="58" y="834" font-size="17" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">En jeu</text>
+<text x="58" y="858" font-size="14" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">personnage reconnu</text>
+<text x="340" y="72" font-size="42" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">Ma fiche</text>
+<text x="340" y="102" font-size="17" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Ta progression, boss par boss — pas juste un chiffre du soir.</text>
+<rect x="340" y="124" width="1020" height="100" rx="12" fill="#1a2230" stroke="#e8c46a" stroke-width="1"/>
+<text x="368" y="152" font-size="13" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">PERSONNAGE</text>
+<text x="368" y="196" font-size="30" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Ton personnage</text>
+<text x="760" y="160" font-size="14" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Classe</text>
+<text x="760" y="192" font-size="20" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Gladiateur</text>
+<text x="960" y="160" font-size="14" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Légion</text>
+<text x="960" y="192" font-size="20" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">La Chevrerie</text>
+<text x="1160" y="160" font-size="14" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Record DPS</text>
+<text x="1160" y="192" font-size="20" fill="#f3d98f" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">184 200</text>
+<rect x="340" y="244" width="640" height="396" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<text x="360" y="280" font-size="24" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">Courbe DPS par boss</text>
+<text x="960" y="278" font-size="15" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">Ludra éternel · 8 semaines</text>
+<line x1="390" y1="340" x2="930" y2="340" stroke="#ffffff" stroke-opacity=".12"/>
+<text x="380" y="345" font-size="13" fill="#6f675b" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">180k</text>
+<line x1="390" y1="400" x2="930" y2="400" stroke="#ffffff" stroke-opacity=".12"/>
+<text x="380" y="405" font-size="13" fill="#6f675b" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">160k</text>
+<line x1="390" y1="460" x2="930" y2="460" stroke="#ffffff" stroke-opacity=".12"/>
+<text x="380" y="465" font-size="13" fill="#6f675b" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">140k</text>
+<line x1="390" y1="520" x2="930" y2="520" stroke="#ffffff" stroke-opacity=".12"/>
+<text x="380" y="525" font-size="13" fill="#6f675b" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">120k</text>
+<line x1="390" y1="580" x2="930" y2="580" stroke="#ffffff" stroke-opacity=".12"/>
+<text x="380" y="585" font-size="13" fill="#6f675b" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">100k</text>
+<polygon points="390,532 467,511 544,524 621,476 698,455 775,441 852,404 930,369 930,580 390,580" fill="#46c29b" fill-opacity=".18"/>
+<polyline points="390,532 467,511 544,524 621,476 698,455 775,441 852,404 930,369" fill="none" stroke="#46c29b" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="390" cy="532" r="6" fill="#13110e" stroke="#46c29b" stroke-width="3"/>
+<circle cx="467" cy="511" r="6" fill="#13110e" stroke="#46c29b" stroke-width="3"/>
+<circle cx="544" cy="524" r="6" fill="#13110e" stroke="#46c29b" stroke-width="3"/>
+<circle cx="621" cy="476" r="6" fill="#13110e" stroke="#46c29b" stroke-width="3"/>
+<circle cx="698" cy="455" r="6" fill="#13110e" stroke="#46c29b" stroke-width="3"/>
+<circle cx="775" cy="441" r="6" fill="#13110e" stroke="#46c29b" stroke-width="3"/>
+<circle cx="852" cy="404" r="6" fill="#13110e" stroke="#46c29b" stroke-width="3"/>
+<circle cx="930" cy="369" r="6" fill="#13110e" stroke="#46c29b" stroke-width="3"/>
+<text x="930" y="347.33333333333337" font-size="18" fill="#46c29b" text-anchor="middle" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">179k</text>
+<text x="390" y="616" font-size="17" fill="#46c29b" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">+52 % depuis la première semaine suivie</text>
+<text x="930" y="616" font-size="15" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">record : 184 200</text>
+<rect x="1000" y="244" width="360" height="196" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<text x="1020" y="280" font-size="24" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">PvP</text>
+<text x="1340" y="278" font-size="15" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">cette semaine</text>
+<text x="1028" y="338" font-size="17" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Kills</text>
+<text x="1332" y="338" font-size="22" fill="#46c29b" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">47</text>
+<text x="1028" y="378" font-size="17" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Morts</text>
+<text x="1332" y="378" font-size="22" fill="#e0614f" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">31</text>
+<text x="1028" y="418" font-size="17" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Ratio</text>
+<text x="1332" y="418" font-size="22" fill="#f3d98f" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">1,52</text>
+<rect x="1000" y="460" width="360" height="180" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<text x="1020" y="496" font-size="24" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">Tué par</text>
+<text x="1340" y="494" font-size="15" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">dernier affrontement</text>
+<text x="1028" y="562" font-size="22" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">Assassin</text>
+<text x="1028" y="592" font-size="15" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">compétence principale identifiée</text>
+<text x="1028" y="616" font-size="15" fill="#a99f90" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">même quand le jeu cache le nom (Outland)</text>
+<rect x="340" y="660" width="1020" height="170" rx="12" fill="#1b1814" stroke="#e8c46a" stroke-width="1"/>
+<text x="360" y="696" font-size="24" fill="#f3d98f" text-anchor="start" style="font-family:Georgia,'Times New Roman',serif">Records récents</text>
+<text x="368" y="752" font-size="17" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Ludra éternel</text>
+<text x="900" y="752" font-size="17" fill="#f3d98f" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">184 200 DPS</text>
+<text x="1332" y="752" font-size="15" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">hier</text>
+<text x="368" y="784" font-size="17" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Rahu</text>
+<text x="900" y="784" font-size="17" fill="#f3d98f" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">162 480 DPS</text>
+<text x="1332" y="784" font-size="15" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">il y a 3 jours</text>
+<text x="368" y="816" font-size="17" fill="#efe9df" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Ketu</text>
+<text x="900" y="816" font-size="17" fill="#f3d98f" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif" font-weight="700">151 930 DPS</text>
+<text x="1332" y="816" font-size="15" fill="#a99f90" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">la semaine dernière</text>
+<rect x="0" y="866" width="1400" height="34" rx="0" fill="#000000" fill-opacity="0.65" stroke="none" stroke-width="1"/><text x="16" y="888" font-size="15" fill="#e6dcc8" text-anchor="start" style="font-family:'Segoe UI',system-ui,sans-serif">Aion2DpsMeter — Ma fiche</text><text x="1384" y="888" font-size="15" fill="#c8bea9" text-anchor="end" style="font-family:'Segoe UI',system-ui,sans-serif">Aperçu · données d'exemple</text>
+</svg>
