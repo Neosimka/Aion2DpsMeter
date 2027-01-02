@@ -1,7 +1,7 @@
 {
-  "version": "2.1.99",
-  "msiUrl": "https://github.com/Neosimka/Aion2DpsMeter/releases/download/v2.1.99/Aion2DpsMeter-2.1.99-x64.msi",
-  "msiSha256": "da0be8e863d957877c9415018bd08970a44fddf366d0d14543db08f9106bc42f",
+  "version": "2.1.100",
+  "msiUrl": "https://github.com/Neosimka/Aion2DpsMeter/releases/download/v2.1.100/Aion2DpsMeter-2.1.100-x64.msi",
+  "msiSha256": "de2fe65029b4602581b3c143332778fff826088bd936f1529b203ff601dd4eae",
   "dataSerial": 2026123000,
   "a2toolsBase": "2.1.33"
 }
