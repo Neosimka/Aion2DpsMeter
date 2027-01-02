@@ -112,7 +112,7 @@
         <div class="dcWho"><b>${esc(c.name || "Ton personnage")}</b><small>${[k, c.level ? `niv. ${c.level}` : ""].filter(Boolean).map(esc).join(" · ") || "lance AION 2"}</small></div>
         <button type="button" class="dcBtn dcBilan" title="Le bilan de ta dernière run">✦ BILAN</button>
         <div class="dcCp">${c.combatPower ? `<b>${short(c.combatPower)}</b>` : ""}<small>${c.combatPower ? "puissance" : ""}</small></div></div>
-      <div class="dcStats">
+      <div class="dcStats a2dRetire" hidden>
         <div><b>${kills.length}</b><small>BOSS</small></div>
         <div><b>${runs}</b><small>RUNS</small></div>
         <div title="${best ? esc(best.f.bossName || "") : ""}"><b class="dcBest">${best ? short(best.dps) : "—"}${bp != null ? `<span class="dcP ${tier(bp)}">${bp}</span>` : ""}</b><small>MEILLEUR DPS</small></div>

@@ -1267,6 +1267,8 @@ html:has(.a2dPaneBody), .a2dPaneBody { margin: 0; height: 100%; overflow: hidden
 .a2dDayCard .dcStats > div + div { border-left: 1px solid rgba(255,255,255,.08); }
 .a2dDayCard .dcStats b { font-size: 14px; display: flex; align-items: center; gap: 3px; }
 .a2dDayCard .dcStats small { font-size: 9px; letter-spacing: .04em; }
+/* 2.1.100 : rangée BOSS / RUNS / MEILLEUR DPS / EN COMBAT retirée (cachée, code gardé). */
+.a2dDayCard .dcStats.a2dRetire { display: none !important; }
 .a2dDayCard .dcBest { color: #e268a8; }
 .a2dDayCard .dcP { font-size: 10px; padding: 0 3px; border-radius: 4px; background: rgba(0,0,0,.35); }
 .a2dDayCard .dcFoot { display: flex; gap: 12px; align-items: baseline; font-size: 11px; }
