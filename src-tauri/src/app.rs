@@ -4588,7 +4588,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
-            // Native message boxes open over Settings or the meter (Windows).
+            // Native message boxes open over Settings or the meter.
             platform::dialog::set_app(app.handle());
             if let Some(main) = app.get_webview_window("main") {
                 platform::window::joined(&main, platform::ProcessGroup::Meter);
@@ -5744,6 +5744,7 @@ pub fn run() {
             crate::plugins::widgets::plugin_widget_place,
             set_meter_shown,
             meter_shown,
+            crate::plugins::plugin_pick_file,
             crate::plugins::plugin_storage_get,
             crate::plugins::plugin_boss_timers,
             crate::a2d_events::a2d_character,
