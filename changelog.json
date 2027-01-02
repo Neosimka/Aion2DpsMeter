@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "version": "2.1.100",
+      "date": "2027-01-02",
+      "notes": {
+        "fr": [
+          "Fiche du jour : la rangée BOSS / RUNS / MEILLEUR DPS / EN COMBAT est retirée."
+        ],
+        "en": [
+          "Day card: the BOSS / RUNS / BEST DPS / IN COMBAT row is removed."
+        ]
+      }
+    },
+    {
       "version": "2.1.99",
       "date": "2027-01-02",
       "notes": {
@@ -83,18 +95,6 @@
           "Game data updated (A2Tools, Dec 26–27): Ludra's Challenge fights (Rahu, Ketu, Fusion Reactor, Eternal Ludra) now save to History.",
           "Each dungeon's final boss and Transcendence stages fixed; new content ready (Void Arkanis, Frostwind Canyon Transcendence, Chalice of Muspel Easy, Frozen Lament raid).",
           "Fixed: your own row keeps your name when the meter starts inside a dungeon."
-        ]
-      }
-    },
-    {
-      "version": "2.1.94",
-      "date": "2026-12-27",
-      "notes": {
-        "fr": [
-          "Noms fluo (menu DPS) : les pseudos prennent la couleur de leur classe, éclaircie, avec un léger halo lumineux. Décoché par défaut."
-        ],
-        "en": [
-          "Neon names (DPS menu): player names take their class colour, brightened, with a soft glow. Off by default."
         ]
       }
     }
