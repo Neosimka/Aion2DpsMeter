@@ -1412,3 +1412,20 @@ body.a2dNeonNames .list .item .name {
   -webkit-text-stroke: 1.6px rgba(0, 0, 0, .6);
   text-shadow: 0 0 4px var(--class-fill, #5fd4ff), 0 0 10px var(--class-fill, #5fd4ff);
 }
+/* Aion2DpsMeter : le dernier combat de boss quand le meter est vide (a2dLastBoss.js) */
+.a2dLastBoss { margin: 4px 6px 6px; padding: 7px 9px 8px; border-radius: 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); font-size: 12px; font-variant-numeric: tabular-nums; }
+.a2dLastBoss[hidden] { display: none; }
+.a2dLbHead { display: flex; align-items: center; justify-content: space-between; }
+.a2dLbTitle { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.5); }
+.a2dLbX { background: none; border: 0; color: rgba(255,255,255,.5); font-size: 15px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.a2dLbX:hover { color: #fff; }
+.a2dLbBoss { display: flex; align-items: baseline; gap: 6px; margin: 3px 0 5px; }
+.a2dLbBoss b { font-size: 13px; color: var(--title, #fff); }
+.a2dLbBoss small { margin-left: auto; color: rgba(255,255,255,.55); font-size: 11px; }
+.a2dLbTag { font-size: 10px; padding: 0 5px; border-radius: 4px; background: rgba(70,194,155,.18); color: #6fdc8c; }
+.a2dLbTag.isWipe { background: rgba(224,82,63,.18); color: #f0806f; }
+.a2dLbNums { display: flex; align-items: center; gap: 14px; }
+.a2dLbNums b { font-size: 14px; color: var(--title, #fff); }
+.a2dLbNums small { margin-left: 2px; color: rgba(255,255,255,.55); font-size: 10.5px; }
+.a2dLbOpen { margin-left: auto; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: rgba(255,255,255,.9) !important; border-radius: 6px; font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer; }
+.a2dLbOpen:hover { background: rgba(255,255,255,.14); }

@@ -13,6 +13,12 @@
 .dockBar > :not(.dockTabs) {
   margin-top: 7px;
 }
+.dockBar .pluginOpacity {
+  opacity: 0.85;
+}
+.dockBar .pluginOpacity:is(:hover, :focus-visible) {
+  opacity: 1;
+}
 .dockTabs {
   flex: 1 1 auto;
   min-width: 0;
@@ -32,9 +38,9 @@
   padding: 0;
   border: 0;
   border-bottom: 2px solid transparent;
-  border-radius: 6px 6px 0 0;
-  background: none;
-  color: hsl(var(--mark-hue, 210) 60% 62% / 0.55);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  color: hsl(var(--mark-hue, 210) 60% 62% / 0.85);
   font: 600 13px/1 inherit;
   cursor: pointer;
   transition: color 120ms ease, background-color 120ms ease;
@@ -46,15 +52,17 @@
 .dockTab:hover,
 .dockTab:focus-visible {
   color: hsl(var(--mark-hue, 210) 75% 68%);
-  background: rgba(255, 255, 255, 0.05);
+  background-color: rgba(255, 255, 255, 0.09);
 }
 .dockTab:focus-visible {
   outline: 2px solid var(--theme-accent, #8fc2ff);
   outline-offset: -2px;
 }
-.dockTabActive {
+.dockTabActive,
+.dockTabActive:is(:hover, :focus-visible) {
   color: hsl(var(--mark-hue, 210) 80% 70%);
-  background: rgba(255, 255, 255, 0.06);
+  border-radius: 5px 5px 0 0;
+  background-color: hsl(var(--mark-hue, 210) 72% 55% / 0.24);
   border-bottom-color: var(--theme-accent, #8fc2ff);
 }
 /* A plugin showing an alert (it asked for its window to fit one). */

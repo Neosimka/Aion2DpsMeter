@@ -614,6 +614,13 @@ impl DpsCalculator {
 
         // Filter and compute DPS
         let party_members = self.data_storage.get_party_members();
+        // Gear score and combat power from the roster a fight's saves take
+        // them from (fight_roster): members who leave the party after the
+        // boss falls keep theirs on the meter as in the saved fight. Three
+        // of a Fire Temple party left 12 s after the kill, and their rows
+        // lost their CP and their parse by CP (2027-01-01). Who is in the
+        // party (a world boss's party and Others) is still `party_members`.
+        let roster = self.data_storage.fight_roster();
         // Yours when no roster names you (solo): your row's by your entity
         // ids or your character's name, never over a roster's.
         let own_cp = self.data_storage.own_combat_power();
@@ -628,7 +635,7 @@ impl DpsCalculator {
             }
             // Combat power joins on the character name: the roster carries an
             // account-level dbid, not the session entity id keyed here.
-            let member = party_members.get(&data.nickname);
+            let member = roster.get(&data.nickname);
             data.combat_power = member.map(|m| m.combat_power).unwrap_or(0);
             let is_self = local_ids.as_ref().is_some_and(|ids| ids.contains(&uid))
                 || own_name.as_deref().is_some_and(|n| !n.trim().is_empty() && n.trim() == data.nickname.trim());
@@ -835,7 +842,8 @@ impl DpsCalculator {
         if roster.is_empty() {
             return;
         }
-        let party = self.data_storage.get_party_members();
+        // Members who have left keep their badge, as their CP (get_dps).
+        let party = self.data_storage.fight_roster();
         let local_server = self.data_storage.fight_server_id();
         for row in dps_data.map.values_mut() {
             let name = row.nickname.trim();
@@ -953,9 +961,7 @@ impl DpsCalculator {
                     .map(|(&tid, _)| tid)
                     .collect();
 
-                if let Some(&best) = boss_targets.iter()
-                    .max_by_key(|&&tid| combat_data.get(&tid).map(|td| td.last_damage_time).unwrap_or(0))
-                {
+                if let Some(best) = self.pick_boss(&boss_targets, combat_data, us.local.as_ref(), summon_data) {
                     let name = self.resolve_target_name(best);
                     (HashSet::from([best]), name, best)
                 } else {
@@ -1034,6 +1040,64 @@ impl DpsCalculator {
                 }
             }
         }
+    }
+
+    /// Boss mode's boss among `bosses` (ours, by `fight_is_ours`): the one
+    /// you are fighting. It was the one hit last by anyone, and with the
+    /// party split between two bosses the meter went to the other every
+    /// time a party member's hit on it came last: 48 changes in 39 s in a
+    /// Fire Temple run, where the player fought Red Spark Ignus and a
+    /// Sorcerer took Silver Blade Rotan next to it (2027-01-01).
+    ///
+    /// The boss shown stays while your hits on it (yours or your summons')
+    /// are within `HOLD_MS` of your latest on any boss, so one area hit
+    /// landing on the other changes nothing; when you hit no boss (healing,
+    /// dodging), while anyone hits it within `HOLD_MS` of the latest hit.
+    /// Otherwise the boss you hit last, else the one hit last. A dead boss
+    /// gives way to the living, so the next boss of a run shows as soon as
+    /// the last falls; your hits count only from `YOURS_MS` back, so a boss
+    /// you fought minutes ago does not take the meter from your party's.
+    fn pick_boss(
+        &self,
+        bosses: &[i32],
+        combat_data: &HashMap<i32, TargetCombatData>,
+        local: Option<&HashSet<i32>>,
+        summon_data: &HashMap<i32, i32>,
+    ) -> Option<i32> {
+        const HOLD_MS: i64 = 2_000;
+        const YOURS_MS: i64 = 20_000;
+        let last = |tid: i32| combat_data.get(&tid).map_or(0, |td| td.last_damage_time);
+        let alive: Vec<i32> = bosses.iter().copied().filter(|&t| !self.data_storage.is_entity_dead(t)).collect();
+        let pool = if alive.is_empty() { bosses.to_vec() } else { alive };
+        let now = pool.iter().map(|&t| last(t)).max()?;
+        let yours = |tid: i32| -> Option<i64> {
+            let ids = local?;
+            combat_data
+                .get(&tid)?
+                .actors
+                .iter()
+                .filter(|&(&actor, _)| ids.contains(&actor) || ids.contains(&summon_resolver::resolve(actor, summon_data)))
+                .map(|(_, a)| a.last_damage_time)
+                .max()
+                .filter(|&at| at >= now - YOURS_MS)
+        };
+        let your_latest = pool.iter().filter_map(|&t| yours(t)).max();
+        let shown = self.current_target;
+        if pool.contains(&shown) {
+            let held = match your_latest {
+                Some(latest) => yours(shown).is_some_and(|at| at >= latest - HOLD_MS),
+                None => last(shown) >= now - HOLD_MS,
+            };
+            if held {
+                return Some(shown);
+            }
+        }
+        // Ties go to the boss shown, then the lower id: the choice was the
+        // map's order, which changes with every copy of it.
+        pool.iter().copied().max_by_key(|&t| {
+            let mine = if your_latest.is_some() { yours(t).unwrap_or(i64::MIN) } else { 0 };
+            (mine, last(t), t == shown, std::cmp::Reverse(t))
+        })
     }
 
     /// In an instance the party roster names each member's class. For a class
@@ -2251,6 +2315,102 @@ mod tests {
         assert_eq!(with_own_cp(90_000, true, Some(141_421)), 90_000);
         assert_eq!(with_own_cp(0, false, Some(141_421)), 0);
         assert_eq!(with_own_cp(0, true, None), 0);
+    }
+
+    /// Members who leave the party after the boss falls keep their gear
+    /// score and combat power on the meter, as the saved fight keeps them:
+    /// three of a Fire Temple party left 12 s after the kill, and their rows
+    /// lost their CP and their parse by CP (2027-01-01).
+    #[test]
+    fn members_who_leave_after_the_kill_keep_their_combat_power() {
+        use crate::combat::data_storage::PartyMember;
+        let storage = Arc::new(DataStorage::new());
+        storage.set_local_player_id(Some(2259));
+        storage.set_local_character_name(Some("Naicha".into()));
+        storage.append_nickname_authoritative(2259, "Naicha");
+        storage.append_nickname_authoritative(2260, "Faffy");
+        let naicha = || ("Naicha".to_string(), PartyMember { slot: 1, gear_score: 2_472, combat_power: 148_436, ..Default::default() });
+        let oppi = || ("Oppi".to_string(), PartyMember { slot: 3, gear_score: 2_845, combat_power: 137_942, ..Default::default() });
+        let faffy = ("Faffy".to_string(), PartyMember { slot: 2, gear_score: 2_385, combat_power: 96_774, ..Default::default() });
+        storage.set_party_roster(vec![naicha(), faffy, oppi()], true);
+        storage.append_damage(hit(2259, 50_000, 1_000));
+        storage.append_damage(hit(2260, 50_000, 1_100));
+        let mut calc = meter(&storage);
+        calc.set_target_selection_mode("lastHitByMe");
+        assert_eq!(calc.get_dps().map.get(&2260).map(|r| r.combat_power), Some(96_774));
+
+        // Faffy leaves: out of the party, but their row keeps what it had.
+        storage.set_party_roster(vec![naicha(), oppi()], true);
+        assert!(!storage.get_party_members().contains_key("Faffy"));
+        let rows = calc.get_dps();
+        assert_eq!(rows.map.get(&2260).map(|r| (r.combat_power, r.gear_score)), Some((96_774, 2_385)));
+        assert_eq!(rows.map.get(&2259).map(|r| r.combat_power), Some(148_436));
+    }
+
+    /// Two bosses at once, the party split between them: Boss mode stays on
+    /// the one you fight (a Fire Temple run of 2027-01-01 changed 48 times
+    /// in 39 s), moves on when you do or when it falls, and with you hitting
+    /// neither keeps the one shown while it is fought.
+    #[test]
+    fn boss_mode_stays_on_the_boss_you_fight() {
+        use crate::combat::data_storage::PartyMember;
+        let (ignus, rotan) = (38_369, 114_483);
+        let setup = || {
+            let npcs = Arc::new(NpcLookup::new());
+            npcs.load_from_json(r#"{"2300311": {"name": "Red Spark Ignus", "isBoss": true},
+                                    "2300310": {"name": "Silver Blade Rotan", "isBoss": true}}"#);
+            let storage = Arc::new(DataStorage::new());
+            storage.set_local_player_id(Some(12_968));
+            storage.append_nickname_authoritative(12_968, "Naicha");
+            storage.append_nickname_authoritative(12_636, "Oppi");
+            storage.append_nickname_authoritative(14_577, "Faffy");
+            storage.set_party_roster(vec![
+                ("Naicha".into(), PartyMember { slot: 1, ..Default::default() }),
+                ("Oppi".into(), PartyMember { slot: 2, ..Default::default() }),
+                ("Faffy".into(), PartyMember { slot: 3, ..Default::default() }),
+            ], true);
+            storage.append_mob(ignus, 2300311);
+            storage.append_mob(rotan, 2300310);
+            let calc = DpsCalculator::new(storage.clone(), Arc::new(SkillLookup::new()), npcs, Arc::new(PingTracker::new()));
+            (storage, calc)
+        };
+        let (storage, mut calc) = setup();
+        let mut shown = |at: i64, actor: i32, target: i32| {
+            storage.append_damage(hit(actor, target, at));
+            calc.get_dps().target_id
+        };
+
+        // You on Ignus; Oppi's hit on Rotan lands after each of yours.
+        for i in 0..10 {
+            assert_eq!(shown(1_000 + i * 500, 12_968, ignus), ignus);
+            assert_eq!(shown(1_100 + i * 500, 12_636, rotan), ignus, "Oppi's hit at {}", 1_100 + i * 500);
+        }
+        // One area hit of yours on both: still Ignus.
+        shown(6_000, 12_968, rotan);
+        assert_eq!(shown(6_000, 12_968, ignus), ignus);
+        // You turn to Rotan: it shows once Ignus has had none of yours for 2 s.
+        assert_eq!(shown(7_000, 12_968, rotan), ignus);
+        assert_eq!(shown(8_100, 12_968, rotan), rotan);
+        // And back, by the same rule.
+        assert_eq!(shown(9_000, 12_968, ignus), rotan);
+        assert_eq!(shown(10_200, 12_968, ignus), ignus);
+        // Ignus falls: Rotan at once, whoever hits it.
+        storage.mark_entity_dead(ignus);
+        assert_eq!(shown(10_300, 12_636, rotan), rotan);
+
+        // A healer hitting neither: the boss shown stays while it is fought.
+        let (storage, mut calc) = setup();
+        let mut shown = |at: i64, actor: i32, target: i32| {
+            storage.append_damage(hit(actor, target, at));
+            calc.get_dps().target_id
+        };
+        assert_eq!(shown(1_000, 12_636, ignus), ignus);
+        for i in 0..6 {
+            assert_eq!(shown(1_100 + i * 300, 14_577, rotan), ignus);
+            assert_eq!(shown(1_200 + i * 300, 12_636, ignus), ignus);
+        }
+        // Nobody on Ignus for 2 s: Rotan.
+        assert_eq!(shown(4_800, 14_577, rotan), rotan);
     }
 
     fn hit(actor: i32, target: i32, at: i64) -> ParsedDamagePacket {
